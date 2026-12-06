@@ -3,7 +3,7 @@
 // prop costs one instanced draw per material however many copies there are.
 import * as THREE from 'three';
 import { RNG } from '../core/noise.js';
-import { pick, bakeImpostors, crossGeo, quadCards, cableGeo, makeClearance, bleedTexture, makeInside } from './dress_util.js';
+import { pick, bakeImpostors, crossGeo, quadCards, cableGeo, makeClearance, bleedTexture, makeInside, coverageMips } from './dress_util.js';
 import { Simplex } from '../core/noise.js';
 import { crownOf } from '../run/scatter.js';
 import { dressLot } from './dress_lot.js';
@@ -30,6 +30,13 @@ import { dressSigns, SIGN_STYLE } from './dress_signs.js';   // [sign]
 
 const _c = new THREE.Color();
 const BLED = new Map();
+const COVER_MIPS = { on: false };   // [polishN] set per map in dressRoadside: on for every nature map unless NATURE[id].coverMips === false
+const COVER_SOLID = 0.06;           // [polishN] the shader's alpha gain per mip level once the texture carries coverage mips (was 0.25-0.32)
+// [polishN] pop-in (user's playtests on Coastal Cliffs and Highland Pass: "plants spawning in last second in front of you, coming out
+// of the ground"): the small planting ran out at 55-110 m (grass) and 150-230 m (shrubs), growing out of the ground over the last
+// quarter of that, right where the car was looking. Every map now draws it out to at least these reaches (m, [base, + x scatter
+// quality]), with the growth spread tuft by tuft over the outer half, where a tuft or a shrub is a few pixels tall.
+const POP = { grass: [130, 40], bush: [280, 60], fern: 130, scrub: 340, sap: 240 };
 
 // [nat] ---------------------------------------------------------------------------------------------------------
 // Per-biome planting. Species are grouped into stands (a low-frequency noise decides which stand owns a spot) so the
@@ -189,8 +196,8 @@ NATURE.heights = { ...NATURE.heights, treeScale: AGES(0.26, 0.12), lean: 0.015, 
 // Coastal Cliffs: the scrub was one round card shrub, tinted (from the road and the air it read as green dots); now coastal
 // sage scrub of the wild-rooibos scans (fine-leaved grey-green clumps, the closest form in the library) with the card shrub
 // as coyote brush among them, and the grove trees with an age spread
-NATURE.coast = { ...NATURE.coast, treeScale: AGES(0.2, 0.12), lean: 0.05,
-  bush: { ...NATURE.coast.bush, kinds: [['rr_sage_lo', 2.4], ['rr_sage', 1.2], ['bush', 1.3]] } };
+NATURE.coast = { ...NATURE.coast, treeScale: AGES(0.2, 0.12), lean: 0.05, forest: { ...NATURE.coast.forest, base: 0.026, mask: 0.14, patch: 2.2 },   // [polishN] the hillside: groves in clumps with open slopes between (was a thin even scatter)
+  bush: { ...NATURE.coast.bush, kinds: [['rr_sage_lo', 2.4], ['rr_sage', 0.5], ['bush', 1.8]], clump: 1.6 } };   // [polishN] fewer of the 2.7k-triangle full scan now they reach 320 m
 // pass 2: coast live oaks from the user's library (Southline "Oak Tree 1", the three trees of the row as pn_liveoak_a/b/c, 6.2k
 // triangles each: dense, broad, low-crowned) in the gullies and the oak groves, where the gnarled oak scan stood alone
 NATURE.coast.stands = [
@@ -237,6 +244,7 @@ async function source(A, name, cache) {
     const m = p.material.clone(); m.userData = {}; m.name = p.material.name;
     // [nat] leaf cards: fill the colour under the alpha edge (no pale fringe), once per texture per session
     if (m.map && (m.alphaTest > 0 || m.transparent)) { if (!BLED.has(m.map)) BLED.set(m.map, bleedTexture(m.map)); m.map = BLED.get(m.map); }
+    if (COVER_MIPS.on && m.map && m.alphaTest > 0) m.map = coverageMips(m.map, m.alphaTest);   // [polishN] NATURE[id].coverMips: alpha-coverage mips (no thin, dotted plants at distance)
     // [isl] modelled (opaque) fronds, e.g. the palms: both faces, and no glossy glints that crawl from pixel to pixel at distance
     if (LEAF.test(m.name || '') && !(m.alphaTest > 0) && !m.transparent) { m.side = THREE.DoubleSide; m.roughness = Math.max(m.roughness ?? 1, 0.75); if (m.roughnessMap) m.roughnessMap = null; }
     return { lods: [{ geometry: p.geometry }], material: m };
@@ -283,7 +291,7 @@ async function buildGrass(level, A, rng, N, noise, rockSpots) {
   const G = N.grass; if (!G || !A.loadGrassCards) return;
   const tex = await A.loadGrassCards(); if (!tex) return;
   const C = A.GRASS_CARDS, strips = [C.strip_a, C.strip_b, C.strip_c], clumps = [C.clump_a, C.clump_b, C.clump_c, C.clump_d, C.clump_e], weeds = [C.weed_a, C.weed_b, C.weed_c, C.weed_d];
-  const mat = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.38, side: THREE.FrontSide, roughness: 0.9, metalness: 0 }); mat.name = 'grasscards';
+  const mat = new THREE.MeshStandardMaterial({ map: COVER_MIPS.on ? coverageMips(tex, 0.38) : tex, alphaTest: 0.38, side: THREE.FrontSide, roughness: 0.9, metalness: 0 }); mat.name = 'grasscards';   // [polishN] coverage mips
   const V = 3, geo = { tuft: [], tall: [], weed: [], seed: [] };
   for (let v = 0; v < V; v++) {
     geo.tuft.push(cardGeo(strips, rng, { n: 3, spread: 0.5, scale: 1.25 }));
@@ -291,9 +299,9 @@ async function buildGrass(level, A, rng, N, noise, rockSpots) {
     geo.weed.push(cardGeo(weeds, rng, { n: 3, spread: 0.5, scale: 1.3 }));
     geo.seed.push(cardGeo(clumps, rng, { n: 3, spread: 0.35, scale: 1.3 }));
   }
-  const { track: tr, terrain, def, scatter, road } = level, q = Math.min(1.3, level.q.scatter), D = G.far ? G.far * (0.75 + 0.25 * q) : 55 + 55 * q;   // [hlpolish] G.far: a map's own reach (m)
+  const { track: tr, terrain, def, scatter, road } = level, q = Math.min(1.3, level.q.scatter), D = Math.max(G.far ? G.far * (0.75 + 0.25 * q) : 55 + 55 * q, POP.grass[0] + POP.grass[1] * q);   // [hlpolish] G.far: a map's own reach (m)   [polishN] never nearer than POP.grass: no grass growing out of the ground in front of the car
   const sA = tr.loop ? tr.s0 : 0, sB = tr.loop ? tr.s1 : tr.length;   // a closed lap is planted once: the copies at the join would double everything
-  const fx = { wind: [0.055, 0.45, 0.012], transl: 0.8, solid: 0.25, fade: [-2, -1, G.thin ? D * 0.3 : D * 0.6, D], shrink: true, thin: !!G.thin }, opts = { range: D + 400, back: D + 400, dist: [0, D + 2], maxInst: 6000, cast: false, fx }, clearance = level.natClearanceK || level.natClearance || (() => Infinity), railOff = def.road.railOffset ?? 1.2;   // [hlpolish] G.thin: thinned with distance (scatter fx.thin)
+  const fx = { wind: [0.055, 0.45, 0.012], transl: 0.8, solid: COVER_MIPS.on ? COVER_SOLID : 0.25, fade: [-2, -1, D * 0.45, D], shrink: true, thin: true }, opts = { range: D + 400, back: D + 400, dist: [0, D + 2], maxInst: 14000,   /* [polishN] every map thins its grass tuft by tuft over a long band (was a ring of growing cards at 0.6 D on most maps), more instances for the longer reach */ cast: false, fx }, clearance = level.natClearanceK || level.natClearance || (() => Infinity), railOff = def.road.railOffset ?? 1.2;   // [hlpolish] G.thin: thinned with distance (scatter fx.thin)
   const col = new THREE.Color(), nrm = new THREE.Vector3(), rw0 = (s) => tr.val('rw', s);
   const one = (s, x, z, kind, scale, dryness) => {
     const cK = clearance(x, z, 18); if (cK < (G.minClear ?? 0.4)) return;   // never on the tarmac or the curbs of any leg of the course
@@ -377,6 +385,7 @@ async function buildCutouts(level, rng) {
 export async function dressRoadside(level, A, progress) {
   const { track: tr, terrain, def, road, scatter } = level, id = def.id;
   const rng = new RNG(id.length * 131 + 7), SRC = new Map();
+  COVER_MIPS.on = !!NATURE[id] && NATURE[id].coverMips !== false;   // [polishN] alpha-coverage mips on every nature map's foliage
   const range = Math.min(level.q.treeDist, 760), s0 = tr.s0, s1 = tr.s1;
   const white = (v = 1) => _c.setScalar(v);
   const railT = (s) => tr.val('rw', s) + (def.road.railOffset ?? 1.2);
@@ -420,7 +429,7 @@ export async function dressRoadside(level, A, progress) {
   const lodH = Math.round(Math.max(50, lod * 0.5));                  // heavy scans (the broadleaf oaks, 1.9-2.9k triangles) hand over to their impostor earlier
   const heavy = (name) => { const i = A.propInfo && A.propInfo(name); return !!i && i.tris > ((N && N.heavyAt) || 1800); };   // [assets] N.heavyAt: maps whose main trees should keep the full mesh range
   const popFx = (fx) => (N && N.popFade ? { ...fx, pop: true } : fx);   // [gapB] whole-tree hand-over to the impostor, no dither (NATURE[id].popFade)
-  const leafFx = (L, snow) => (N && N.leafTransl != null ? { ...FXDEF.leaf(L, snow), transl: N.leafTransl, ...(N.leafSolid != null ? { solid: N.leafSolid } : {}) } : FXDEF.leaf(L, snow));   // [koora2] N.leafTransl: a map's own leaf translucency   [koora-gum] N.leafSolid: the per-mip alpha gain (fx.solid)
+  const leafFx = (L, snow) => (N && N.leafTransl != null ? { ...FXDEF.leaf(L, snow), transl: N.leafTransl, ...(N.leafSolid != null ? { solid: N.leafSolid } : {}) } : { ...FXDEF.leaf(L, snow), ...(COVER_MIPS.on ? { solid: COVER_SOLID } : {}) });   // [polishN] coverage mips: no per-pixel alpha gain on top   // [koora2] N.leafTransl: a map's own leaf translucency   [koora-gum] N.leafSolid: the per-mip alpha gain (fx.solid)
   const treeFxFor = (L) => (leaf) => popFx(leaf ? leafFx(L, N && N.snow) : FXDEF.bark(L, N && N.snow));
   const treeFx = treeFxFor(lod), treeFxH = treeFxFor(lodH);
   const wide = { range: 1e7, back: 1e7, maxInst: 900 };             // tree meshes: picked by true camera distance from the whole map
@@ -527,16 +536,16 @@ export async function dressRoadside(level, A, progress) {
   }
   if (N && (N.bush || N.saplings)) {
     // ---- undergrowth between the grass and the trees: bushes in clumps, ferns near the road, saplings
-    const B = N.bush, D = Math.min(lod + 60, 230), o = { range: D + 400, back: D + 400, dist: [0, D + 2], maxInst: 3000 };
-    const fxB = { wind: [0.05, 1.0, 0.012], transl: 0.5, snow: (B && B.snow) || 0, fade: [-2, -1, D * 0.75, D], shrink: true };
-    const fxFern = { wind: [0.03, 0.3, 0.008], transl: 0.6, fade: [-2, -1, 55, 75], shrink: true };
+    const B = N.bush, D = Math.max(Math.min(lod + 60, 230), POP.bush[0] + POP.bush[1] * q), o = { range: D + 400, back: D + 400, dist: [0, D + 2], maxInst: 7000 };   // [polishN] POP.bush: shrubs reach far enough that they never rise out of the ground in view of the car
+    const fxB = { wind: [0.05, 1.0, 0.012], transl: 0.5, snow: (B && B.snow) || 0, fade: [-2, -1, D * 0.6, D], shrink: true, ...(COVER_MIPS.on ? { solid: COVER_SOLID } : {}) };
+    const fxFern = { wind: [0.03, 0.3, 0.008], transl: 0.6, fade: [-2, -1, POP.fern * 0.7, POP.fern], shrink: true, ...(COVER_MIPS.on ? { solid: COVER_SOLID } : {}) };   // [polishN] ferns out to POP.fern (was 55-75 m)
     for (let s = sA; s < sB; s += 2.2) for (const side of [-1, 1]) {
       const u = rng.next(), off = (N.bushClear ?? 1.6) + Math.pow(u, 1.5) * 46, ss = s + (rng.next() - 0.5) * 2.2, tt = side * (railT(ss) + off);
       if (inRiver(ss, tt)) continue;   // [isl4] bushClear: the crowns kept off the rail
       const p = at(ss, tt), cl = noise(p.x * 0.03 + 77, p.z * 0.03), f = terrain.mask(p.x, p.z, 1);
       if (N.noInfield && inside(p.x, p.z)) continue;
       if (N.avoid && N.avoid(level, p.x, p.z)) continue;   // [sak]
-      if (rng.next() > (0.2 + 0.5 * Math.max(0, cl) + 0.3 * f) * q * (B ? B.rate : 0.5)) continue;
+      if (rng.next() > (0.2 + 0.5 * Math.max(0, cl) + 0.3 * f) * q * (B ? B.rate : 0.5) * (B && B.clump ? (B.clump + 1) * Math.pow(Math.min(1, Math.max(0, (cl + 0.35) / 0.9)), B.clump) : 1)) continue;   // [polishN] B.clump: shrubs in drifts and clumps with open grass between (same mean density)
       terrain.normal(p.x, p.z, _n, 2.5); if (_n.y < 0.68) continue; if (N.treeTop && terrain.height(p.x, p.z) > N.treeTop + 25) continue;
       const r = rng.next(), tv = 0.82 + rng.next() * 0.32;
       if (B && r < 0.6) {
@@ -544,10 +553,10 @@ export async function dressRoadside(level, A, progress) {
         await put(B.kinds ? pick(B.kinds, rng.next()) : B.dry && rng.next() < B.dry ? 'bush_dry' : 'bush', ss, p.x, p.z,   // [polishN] B.kinds: a map's own shrub species
           rng.next() * 6.283, sc, { sink: 0.14 * sc, rgb: B.tints[Math.floor(rng.next() * B.tints.length)], tint: tv, sy: 0.8 + rng.next() * 0.4, ...o, fx: fxB, clear: N.bushClear });
       } else if (B && B.fern && r < 0.6 + 0.22 * B.fern && off < 24 && q >= 0.9) {
-        await put(rng.next() < 0.5 ? 'fern' : 'fern_b', ss, p.x, p.z, rng.next() * 6.283, 1.3 + rng.next() * 1.1, { sink: 0.02, tint: tv, rgb: [0.8, 0.9, 0.6], range: 480, back: 480, dist: [0, 77], maxInst: 600, cast: false, fx: fxFern });
+        await put(rng.next() < 0.5 ? 'fern' : 'fern_b', ss, p.x, p.z, rng.next() * 6.283, 1.3 + rng.next() * 1.1, { sink: 0.02, tint: tv, rgb: [0.8, 0.9, 0.6], range: 480, back: 480, dist: [0, POP.fern + 2], maxInst: 1600, cast: false, fx: fxFern });
       } else if (N.saplings) {
         const name = pick(N.saplings, rng.next()), sc = 0.15 + rng.next() * 0.22; if (perched(p.x, p.z, terrain.height(p.x, p.z), 0.7)) continue;   // [coll]
-        await put(name, ss, p.x, p.z, rng.next() * 6.283, sc, { sink: (name.startsWith('pine') ? 1.0 : 0.2) * sc, tint: tv, sy: 0.85 + rng.next() * 0.3, tag: 'sap', range: 600, back: 600, maxInst: 600, dist: [0, Math.min(lod, 170)], fx: treeFx });
+        await put(name, ss, p.x, p.z, rng.next() * 6.283, sc, { sink: (name.startsWith('pine') ? 1.0 : 0.2) * sc, tint: tv, sy: 0.85 + rng.next() * 0.3, tag: 'sap', range: 600, back: 600, maxInst: 1500, dist: [0, POP.sap + 2], fx: treeFxFor(POP.sap) });   // [polishN] saplings out to POP.sap (was the tree mesh range, <= 170 m, with no impostor behind it)
       }
     }
   }
@@ -600,8 +609,8 @@ export async function dressRoadside(level, A, progress) {
   // brush are now the user's dried-sagebrush clumps (rr_sagebrush), with the odd young cactus near the road; the saguaros and
   // junipers themselves are planted as trees (NATURE.redrock.stands: meshes near, impostors far).
   if (id === 'redrock') {
-    const D = 250, o = { range: D + 400, back: D + 400, dist: [0, D + 2], maxInst: 3000 }, fxS = { wind: [0.03, 1.0, 0.01], transl: 0.2, fade: [-2, -1, D * 0.75, D], shrink: true }, fxC = { fade: [-2, -1, D * 0.75, D], shrink: true };
-    const oS = { ...o, dist: [0, 150], maxInst: 2500 }, fxSS = { ...fxS, fade: [-2, -1, 115, 150] };   // [imp] the sagebrush clumps (1.1k tris) only out to 150 m
+    const D = POP.scrub, o = { range: D + 400, back: D + 400, dist: [0, D + 2], maxInst: 6000 }, fxS = { wind: [0.03, 1.0, 0.01], transl: 0.2, fade: [-2, -1, D * 0.6, D], shrink: true, ...(COVER_MIPS.on ? { solid: COVER_SOLID } : {}) }, fxC = { fade: [-2, -1, D * 0.75, D], shrink: true };
+    const oS = { ...o, dist: [0, 262], maxInst: 5000 }, fxSS = { ...fxS, fade: [-2, -1, 170, 260] };   // [polishN] out to 260 m (was 150: they rose out of the ground ahead)   // [imp] the sagebrush clumps (1.1k tris) only out to 150 m
     const plants = [['sage', 5], ['ephedra', 3], ['ephedra_lo', 2.4], ['black', 2.2], ['dead', 1.6], ['yucca', 0.5]];   // [rr2] Utah agave only now and then; the cacti (prickly pear, cholla) and banana yucca are dress_redrock.js (no saguaro look-alikes)
     for (let s = sA; s < sB; s += 2.0) for (const side of [-1, 1]) for (let rep2 = 0; rep2 < 2; rep2++) {
       const u = rng.next(), kind = pick(plants, rng.next());

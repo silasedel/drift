@@ -26,6 +26,7 @@ import { buildMoor } from './highland_moor.js';   // [bgv2]
 import { edgePosts } from './highland_edge.js';   // [hlpolish]
 import { sunShafts } from './highland_rays.js';   // [hlpolish]
 export { HIGHLAND_NATURE };
+HIGHLAND_NATURE.avoid = (level, x, z) => hlAvoid(level, x, z);   // [hlpolish3] nothing planted through the walls, bridges or buildings
 
 const UP = new THREE.Vector3(0, 1, 0);
 const sm = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
@@ -67,7 +68,7 @@ export async function dressHighland(level, A) {
   try { stats.herds = await buildHerds(level, lochY); } catch (e) { console.warn('[highland] herds', e); }   // [bgv2] animated cattle and sheep (highland_life.js)
   try { if (!stats.herds || !stats.herds.sheep) stats.sheep = buildSheep(level, lochY); } catch (e) { console.warn('[highland] sheep', e); }
   try { stats.bracken = await buildBracken(level, A, lochY); } catch (e) { console.warn('[highland] bracken', e); }
-  try { stats.moor = await buildMoor(level, lochY); } catch (e) { console.warn('[highland] moor', e); }   // [bgv2] heather / bracken / moor-grass cards from the user's atlas
+  try { stats.moor = await buildMoor(level, lochY, { avoid: (l, x, z) => hlAvoid(l, x, z, 0.2) }); } catch (e) { console.warn('[highland] moor', e); }   // [bgv2] heather / bracken / moor-grass cards from the user's atlas
   try { stats.groves = await buildGroves(level, A, lochY); } catch (e) { console.warn('[highland] groves', e); }
   try { stats.boulders = await buildBoulders(level, A, lochY); } catch (e) { console.warn('[highland] boulders', e); }
   try { if (stats.castle && stats.castle.model && level._hlDonanRubble && level._hlDonanRubble.length) stats.castle.rocks = await instProp(level, A, 'boulder_a', level._hlDonanRubble, { chunk: 300, far: 2500, cast: false, tintAll: 0x7a7c76 }); } catch (e) { console.warn('[highland] donan rubble', e); }   // [hlpolish] rubble along the skirt's foot
@@ -78,7 +79,7 @@ export async function dressHighland(level, A) {
     // the middle shore across the loch as Highland hillside: ribbed with gullies (gully), heather / moor grass / rock
     // and scree in patches (cover), the summits capped lower (no cone), bluer with distance (blue), a shingle beach and rocky
     // points above the wet line (shore.beach)
-    gully: 45, cap: 0.72, spire: 10, footCap: 1.2, rise: [0.5, 0.85], cover: [0x2e2226, 0x2f3a1e, 0x4c4d4e], coverK: 0.85, blue: 0.85,
+    gully: 45, cap: 0.72, spire: 10, footCap: 1.2, footVar: 0.85, rise: [0.5, 0.85], cover: [0x2e2226, 0x2f3a1e, 0x4c4d4e], coverK: 0.85, blue: 0.85,
     fog: 0.45,   // (their own colour through the low loch mist: at the full fog the near shore was all mist, a tan wash)
     rect: true, rstep: 1.016, smooth: 1, shore: Number.isFinite(lochY) ? { y: lochY, band: 3, beach: 2.6 } : null, mirror: Number.isFinite(lochY) ? { y: lochY } : null }); } catch (e) { console.warn('[highland] ranges', e); }   // [bgv2] the far shores in the map's own air (fog: 1), a wet line at the water
   try { stats.fog = hillFog(level); } catch (e) { console.warn('[highland] hill fog', e); }
@@ -101,6 +102,33 @@ export async function dressHighland(level, A) {
 // Each run of wall samples (a side, contiguous) is one mesh: the face toward the road stands exactly on the barrier line (the
 // hidden collision wall) and leans back a little (a dry-stone batter), a rounded top, the back face, closed ends. The top
 // line wanders; a row of cope stones set on edge along it.
+// [hlpolish3] the user: "plants going through the brick walls". Every plant (the nature planting's grass, bushes and trees
+// through HIGHLAND_NATURE.avoid, and this file's bracken, moor cards and pines) keeps clear of the dry-stone dykes (their
+// footprint off the barrier line, plus a plant's half-width), of the bridges with their parapets and wings, and of the
+// croft / bothy / cairn footprints. Built lazily from the road's own barrier line, so it works before this file has run.
+export function hlAvoid(level, x, z, pad = 0) {
+  const K = level._hlKeep || (level._hlKeep = buildKeepOut(level)); if (!K) return false;
+  const gx = Math.floor(x / 4), gz = Math.floor(z / 4), R = 1.25 + pad;
+  for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) { const L = K.grid.get((gx + dx) * 73856 + (gz + dz)); if (L) for (let k = 0; k < L.length; k += 2) if ((L[k] - x) ** 2 + (L[k + 1] - z) ** 2 < R * R) return true; }
+  for (const b of K.boxes) { const co = Math.cos(b.yaw), so = Math.sin(b.yaw), lx = (x - b.x) * co - (z - b.z) * so, lz = (x - b.x) * so + (z - b.z) * co; if (Math.abs(lx) < b.hx + 1 + pad && Math.abs(lz) < b.hz + 1 + pad) return true; }
+  const q = level.track.project(x, z, -1, {});
+  for (const g of K.humps) if (q.s > g.s0 && q.s < g.s1 && q.d < level.track.val('rw', q.s) + 5 + pad) return true;
+  return false;
+}
+function buildKeepOut(level) {
+  const tr = level.track, road = level.road; if (!tr || !road || !road.rails || !road.rails[0]) return null;
+  const grid = new Map(), add = (x, z) => { const key = Math.floor(x / 4) * 73856 + Math.floor(z / 4); let L = grid.get(key); if (!L) grid.set(key, (L = [])); L.push(x, z); }, ds = tr.ds;
+  for (let sd = 0; sd < 2; sd++) {
+    const R = road.rails[sd], side = sd ? 1 : -1;
+    for (let i = (road.iMin ?? 0); i < (road.iMax ?? road.n - 1); i++) {
+      if (!isWall(tr, sd, i * ds) || !isWall(tr, sd, (i + 1) * ds)) continue;
+      const h = tr.heading(i * ds), nx = -Math.cos(h) * side, nz = Math.sin(h) * side, ax = R[i * 2], az = R[i * 2 + 1], bx = R[i * 2 + 2], bz = R[i * 2 + 3], L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / 0.6));
+      for (let k = 0; k <= n; k++) { const f = k / n, x = ax + (bx - ax) * f + nx * DYKE.base / 2, z = az + (bz - az) * f + nz * DYKE.base / 2; add(x, z); }   // the wall's middle line
+    }
+  }
+  const humps = (tr.tags || []).filter((g) => g.tag === 'hump').map((g) => ({ s0: g.s0 - HB.wing - 3, s1: g.s1 + HB.wing + 3 }));
+  return { grid, humps, boxes: level._hlKeepBoxes || [] };
+}
 function isWall(tr, sd, s) {
   const side = sd ? 1 : -1;
   if ((tr.tags || []).some((g) => g.tag === 'hump' && s > g.s0 - HB.wing - 1 && s < g.s1 + HB.wing + 1)) return false;   // the bridges draw their own
@@ -452,6 +480,7 @@ async function buildBracken(level, A, lochY) {
     if (y > lochY + 120 || y < lochY + 0.8) continue;                                     // the glen and the lower slopes
     const cl = Math.sin(p.x * 0.031 + 1.3) * Math.sin(p.z * 0.027 + 0.4); if (cl < 0.05) continue;   // in drifts
     if (tr.project(p.x, p.z, -1, {}).d < tr.val('rw', s) + 3) continue;
+    if (hlAvoid(level, p.x, p.z, 0.3)) continue;   // [hlpolish3]
     T.normal(p.x, p.z, n3, 2); if (n3.y < 0.75) continue;
     list.push([p.x, y - 0.05, p.z, rnd() * 6.283, 0.9 + rnd() * 0.7, rnd() < 0.5 ? 0x9a5a2c : 0xa8682e]);
   }
@@ -471,6 +500,7 @@ async function buildGroves(level, A, lochY) {
       const r = spread * Math.sqrt(rnd()) * (0.5 + 0.5 * rnd()), a = rnd() * 6.283, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r, y = T.height(x, z);
       if (y < lochY + 1.0) continue;
       const q = tr.project(x, z, -1, {}), rw = tr.val('rw', q.s); if (q.d < rw + 6.5) continue;
+      if (hlAvoid(level, x, z, 1.5)) continue;   // [hlpolish3] crowns clear of the walls
       T.normal(x, z, n3, 3); if (n3.y < 0.8) continue;
       const name = ['pine_a', 'pine_b', 'pine_c'][Math.floor(rnd() * 3)], sc = 0.75 + rnd() * 0.6;
       kinds[name].push([x, y - 0.9 * sc, z, rnd() * 6.283, sc]); N++;
