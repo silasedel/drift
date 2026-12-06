@@ -585,7 +585,7 @@ function tune(scene, info) {
         // texture on the GPU: the first one loaded is kept for every later prop that names it
         const nm = m[k].name || '';
         if (nm.startsWith('share:')) { const key = nm + '|' + m[k].colorSpace + '|' + m[k].channel; const c = SHARED_TEX.get(key); if (c && c !== m[k]) { m[k].dispose(); m[k] = c; } else SHARED_TEX.set(key, m[k]); }
-        m[k].anisotropy = 4;
+        m[k].anisotropy = foliage && (k === 'map' || k === 'normalMap') ? 8 : 4;   // [polishN] foliage cards seen edge-on at distance: 8x (was 4x, blurred and grainy)
       }
       // foliage cards: hard alpha-test (sorts correctly, writes depth, casts cut-out shadows, lights both faces);
       // fine wire mesh (manifest alpha: 'blend') keeps real blending because alpha-test mips eat thin wires at distance
