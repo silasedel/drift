@@ -339,10 +339,11 @@ function probes(L, G, o) {
           const h = h0 - side * a;
           place(sw, t, h + side * slip * Math.PI / 180, sp); focus(L, sw);
           if (slip) { v.vx = Math.sin(h) * sp; v.vz = Math.cos(h) * sp; v.wRear = sp * Math.cos(slip * Math.PI / 180) / v.S.wheelR; v.wFront[0] = v.wFront[1] = v.wRear; }   // [karstv3] a slide: moving along h, the body turned off it
-          const y0 = v.y; let lift = 0, imp = 0, minSp = sp, stuck = 0, tMax = 0, tipped = false, over = -9, hitK = -1, hitSp = sp, sp04 = null, spPrev = sp;
+          const y0 = v.y; let gTop = v.y ?? -1e9, climb = 0;   // [axlefix] climb: above the highest ground it has been over (a wall pushing it up), not lift's drop-off
+          let lift = 0, imp = 0, minSp = sp, stuck = 0, tMax = 0, tipped = false, over = -9, hitK = -1, hitSp = sp, sp04 = null, spPrev = sp;
           for (let k = 0; k < 240 * 1.6; k++) {
             G.acc = 0; G.simulate(1 / 240, inp, false);
-            r.surface(v.x, v.z, v.hintS, S); const dy = (v.y ?? S.y) - S.y; if (dy > lift) lift = dy;
+            r.surface(v.x, v.z, v.hintS, S); const dy = (v.y ?? S.y) - S.y; if (dy > lift) lift = dy; climb = Math.max(climb, (v.y ?? S.y) - gTop); gTop = Math.max(gTop, S.y);
             if (v.lastImpact > imp) imp = v.lastImpact; minSp = Math.min(minSp, v.speed);
             if (v.lastImpact > 0.5 && hitK < 0) { hitK = k; hitSp = spPrev; } if (hitK >= 0 && k === hitK + 96) sp04 = v.speed; spPrev = v.speed;   // the hit itself: speed before it and 0.4 s after
             { const j = Math.max(0, Math.min(r.n - 1, Math.round((v.hintS ?? sw) / tr.ds))), sdj = (v.t ?? 0) > 0 ? 1 : 0, P0 = r.pt(j, 0, 0, {}), Rj = r.rails && r.rails[sdj], lj = Rj && !(r.railOpen && r.railOpen[sdj][j]) ? Math.hypot(Rj[j * 2] - P0.x, Rj[j * 2 + 1] - P0.z) : 99; over = Math.max(over, Math.abs(v.t ?? 0) - lj); }   // past the edge line where the car is
@@ -351,7 +352,7 @@ function probes(L, G, o) {
             if (G.run && (G.run.fall || G.run.sink != null)) break;
           }
           const fell = !!(G.run && (G.run.fall || G.run.sink != null)), lim = r.rails && r.rails[sd] ? Math.abs((r.rails[sd][i * 2] - r.pose(sw, 0, {}).x) * (-Math.cos(h0)) + (r.rails[sd][i * 2 + 1] - r.pose(sw, 0, {}).z) * Math.sin(h0)) : 99;
-          const through = over > 0.3, rec = { over: +over.toFixed(2), s: rel(r, s), side, deg, kmh: Math.round(sp * 3.6), lim: +lim.toFixed(1), tMax: +tMax.toFixed(1), lift: +lift.toFixed(2), imp: +imp.toFixed(1), endKmh: Math.round(v.speed * 3.6), minKmh: Math.round(minSp * 3.6) };
+          const through = over > 0.3, rec = { over: +over.toFixed(2), s: rel(r, s), side, deg, kmh: Math.round(sp * 3.6), lim: +lim.toFixed(1), tMax: +tMax.toFixed(1), lift: +lift.toFixed(2), climb: +climb.toFixed(2), imp: +imp.toFixed(1), endKmh: Math.round(v.speed * 3.6), minKmh: Math.round(minSp * 3.6) };
           const flags = []; if (fell) flags.push('fell'); if (through) flags.push('through'); if (lift > 0.5) flags.push('launch'); if (tipped) flags.push('tip');
           if (deg <= 15 && sp04 !== null && sp04 < hitSp * 0.5) flags.push('snag');      // a glancing hit keeps most of its speed (run-off drag before or after it is not the hit's)
           if (v.speed < 0.5 && deg <= 40 && hitK >= 0 && Math.abs(v.t ?? 0) > lim - 2.5) flags.push('stuck');   // stopped against the edge
