@@ -91,7 +91,7 @@ function crownGeo(seed, kind, lod) {
     T.set(-Math.sin(az), 0, Math.cos(az)); B.copy(T).applyAxisAngle(A, roll).normalize();
     const g = kind === 2 ? [0.95 + r() * 0.2, 0.82 + r() * 0.1, 0.42] : kind === 1 ? [0.92 + r() * 0.15, 0.95, 0.6 + r() * 0.1] : [0.7 + r() * 0.3, 0.8 + r() * 0.25, 0.62 + r() * 0.2];
     const k = lod ? 1 + (c % 4) : r() < 0.2 ? 0 : 1 + Math.floor(r() * 4);
-    card(k, at, A, B, len * (k === 0 ? 0.75 : 1), g, out);
+    card(k, at, A, B, len * (k === 0 ? 0.75 : 1), k === 0 ? g.map((c) => c * 0.62) : g, out);   // (the set's spray is a bright lime: toned to the atlas sprays)
   }
   if (kind !== 2) for (let c = 0; c < (lod ? 1 : 3); c++) {   // the tip: a plume arching over
     const a2 = r() * TAU, droop = 0.9 + r() * 0.5; at.set(0, 0.985, 0);
@@ -149,7 +149,7 @@ export async function karstBamboo(level, groves, { far = 520, near = 110, seed =
   const mCulm = new THREE.MeshStandardMaterial({ map: tex('karst_bamboo_culm.jpg'), normalMap: tex('karst_bamboo_culm_nrm.jpg', false), vertexColors: true, roughness: 0.42, metalness: 0, envMapIntensity: 0.55 }); mCulm.name = 'karst:bamboo-culm';
   mCulm.normalScale.set(0.6, 0.6);
   const crownT = tex('karst_bamboo_crown.png'); crownT.wrapS = crownT.wrapT = THREE.ClampToEdgeWrapping;
-  const mLeaf = new THREE.MeshStandardMaterial({ map: crownT, alphaTest: 0.42, side: THREE.DoubleSide, vertexColors: true, roughness: 0.82, metalness: 0, envMapIntensity: 0.35 }); mLeaf.name = 'karst:bamboo-leaf';
+  const mLeaf = new THREE.MeshStandardMaterial({ map: crownT, color: 0x8c9c7c, alphaTest: 0.42, side: THREE.DoubleSide, vertexColors: true, roughness: 0.82, metalness: 0, envMapIntensity: 0.35 }); mLeaf.name = 'karst:bamboo-leaf';
   const mLitter = new THREE.MeshStandardMaterial({ map: crownT, alphaTest: 0.4, vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 0.15, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }); mLitter.name = 'karst:bamboo-litter';
   const NCV = 4, NKV = 6;
   const culmN = [], culmF = culmGeo(4, 2, 18, 0, 5), crownN = [], crownF = [];
@@ -157,7 +157,7 @@ export async function karstBamboo(level, groves, { far = 520, near = 110, seed =
   for (let v = 0; v < NKV; v++) { const kind = v < 4 ? 0 : v === 4 ? 1 : 2; crownN.push(crownGeo(500 + v * 13, kind, false)); crownF.push(crownGeo(500 + v * 13, kind, true)); }
   const R = rng(seed), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), AX = new THREE.Vector3();
   const culmL = culmN.map(() => []), crownL = crownN.map(() => []), litL = [], fallenL = [], culms = [];
-  const TONE = { young: [1.12, 1.18, 0.95], mature: [0.92, 0.98, 0.86], old: [1.2, 1.12, 0.62], dead: [1.32, 1.08, 0.5] };
+  const TONE = { young: [0.98, 1.02, 0.84], mature: [0.8, 0.85, 0.76], old: [1.02, 0.96, 0.6], dead: [1.18, 1.0, 0.56] };   // on the scan's green: fresh, grey-green, yellowing, straw
   for (const gv of groves) {
     const top = 9 + R() * 10, rad = (gv.r || 2.6 + R() * 2.2), nc = Math.round((26 + R() * 34) * density * Math.min(1, rad / 3.5 + 0.35));
     let placed = 0;
@@ -239,7 +239,7 @@ export async function karstBamboo(level, groves, { far = 520, near = 110, seed =
   for (const c of brk) {
     // [kveg] a breakaway post to the car (impacts.js: speed lost by the hit's speed and the culm's girth, a slight jolt); the
     // fall is ours (o.onBreak)
-    const lo = 0.08 + c.r * 2.4, hi = 0.25 + c.r * 9;   // m/s at 0 and at 30 m/s: ~1.5-4 % of the car's speed per culm
+    const lo = 0.02 + c.r * 0.8, hi = 0.25 + c.r * 9;   // m/s at 0 and at 30 m/s: ~1.5-4 % of the car's speed per culm, about the same share slow
     const o = { x: c.x, z: c.z, r: Math.max(0.05, c.r), breakaway: true, loss: [lo, hi], y0: c.y - 0.5, y1: c.y + c.h, culm: c, onBreak, sound: 'bamboo' };
     level.solids.push(o); c.solid = o;
   }

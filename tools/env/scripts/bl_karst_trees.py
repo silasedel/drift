@@ -1,5 +1,5 @@
 # [kveg] Karst Peaks' near and mid trees (real 3D, never cards by the road) from the user's gravel-rally tree pack
-# (gravel_rally_tree_pack.glb, 27 trees x 3 seasons, summer): the black pines and the pine stand in for Masson / Huangshan pine,
+# (gravel_rally_tree_pack.glb, 27 trees x 3 seasons, summer): the black pine and the pine stand in for Masson / Huangshan pine,
 # the cypress for the Chinese weeping cypress, the beech and the hornbeam (dense, dark, round-crowned in summer) for the
 # camphor and the evergreen oaks of the South China hills. Each is exported alone at the origin (foot at y 0), leaf cards kept
 # as they are (no decimation: it tears cards), textures halved to 512 (1024 for the needles and leaves).
@@ -8,7 +8,7 @@ import bpy, sys
 from mathutils import Vector
 argv = sys.argv[sys.argv.index('--') + 1:]
 SRC, OUT = argv[0], argv[1]
-PICK = {'Black pine (summer)': 'kt_blackpine', 'Tall black pine (summer)': 'kt_tallpine', 'Pine (summer)': 'kt_pine',
+PICK = {'Black pine (summer)': 'kt_blackpine', 'Pine (summer)': 'kt_pine',
         'Cypress (summer)': 'kt_cypress', 'Beech (summer)': 'kt_beech', 'Hornbeam (summer)': 'kt_hornbeam', 'Walnut (summer)': 'kt_walnut'}
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=SRC)

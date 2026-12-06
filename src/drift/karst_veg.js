@@ -92,31 +92,31 @@ export function edgeWalls(level) {
 }
 
 // keys of the generic planting this pass checks (dress.js): grass cards, the bushes and ferns, the banyans and their impostors
-const TIDY_RE = /^(grass:|prop:(bush|bush_dry|fern|fern_b|banyan)$|imp:banyan$)/;
+const TIDY_RE = /^(grass:|prop:(bush|bush_dry|fern|fern_b|banyan):|imp:banyan$)/;   // (prop keys: prop:<name>:<part>)
 export function tidyScatter(level, Gd, W, overKeep, stats = {}) {
   const sc = level.scatter; if (!sc || !sc.keys) return stats;
-  const tr = level.track, o = {}; let nIn = 0, nWall = 0, nOver = 0, nCover = 0, nSteep = 0, nSnap = 0, nAir = 0;
+  const tr = level.track, o = {}; const by = {}; let nIn = 0, nWall = 0, nOver = 0, nCover = 0, nSteep = 0, nSnap = 0, nAir = 0;
   for (const k of sc.keys.values()) {
     if (!TIDY_RE.test(k.id)) continue;
-    const grass = k.id.startsWith('grass:'), tree = /banyan/.test(k.id), fern = /fern/.test(k.id);
+    const grass = k.id.startsWith('grass:'), tree = /banyan/.test(k.id), fern = /fern/.test(k.id), kk = grass ? 'grass' : tree ? 'tree' : fern ? 'fern' : 'bush', B = by[kk] || (by[kk] = { in: 0, wall: 0, over: 0, cover: 0, coverUp: 0, steep: 0 });
     const pts = [];
     for (const ch of k.chunks) {
       const L = ch.list; if (!L || !ch.n) continue;
       const keep = [];
       for (let i = 0; i < L.length; i += 19) {
-        nIn++;
+        nIn++; B.in++;
         const x = L[i + 12], y = L[i + 13], z = L[i + 14], s0 = Math.hypot(L[i], L[i + 1], L[i + 2]);
         // the reach from its stem through the barrier (m): a grass card ~0.4 x scale, a fern ~0.4, the bush prop 0.8; a banyan
         // its trunk and buttress roots (its crown may hang over a wall, as a real one does)
         const reach = grass ? 0.35 * s0 : fern ? 0.4 * s0 : tree ? 1.2 * s0 : 0.8 * s0;
         const e = W.at(x, z), at = Math.abs(e.t);
-        if (e.wall && at > e.rw - 0.3 && at < e.wall[1] + reach + (grass ? 0.45 : 0.35)) { nWall++; continue; }   // through the barrier, or between it and the road
-        if (overKeep(x, z)) { nOver++; continue; }   // on an overhang's roof or the gallery
+        if (e.wall && at > e.rw - 0.3 && at < e.wall[1] + reach + (grass ? 0.45 : 0.35)) { nWall++; B.wall++; continue; }   // through the barrier, or between it and the road
+        if (overKeep(x, z)) { nOver++; B.over++; continue; }   // on an overhang's roof or the gallery
         const g = Gd.drop(x, z, y + 4, y - 30);
         if (!g) { nAir++; continue; }   // over nothing (past the baked ground)
-        if (g.y > y + 0.2) { nCover++; continue; }   // rock over it: grown into the stone (a roof's lip, a wall's face)
-        if (!tree && Gd.cover(x, g.y, z, grass ? 1.6 : 2.6)) { nCover++; continue; }   // under a lip it cannot reach
-        if (g.rock && g.ny < (tree ? 0.85 : 0.7)) { nSteep++; continue; }   // on steep rock
+        if (g.rock && g.y > y + 0.35) { nCover++; B.cover++; continue; }   // rock over it: grown into the stone (a roof's lip, a wall's face)
+        if (!tree && Gd.cover(x, g.y, z, grass ? 1.6 : 2.6)) { nCover++; B.coverUp++; continue; }   // under a lip it cannot reach
+        if (g.rock && g.ny < (tree ? 0.85 : 0.7)) { nSteep++; B.steep++; continue; }   // on steep rock
         if (y - g.y > 0.12) { L[i + 13] = g.y - (grass ? 0.03 : tree ? 0.4 : 0.1); nSnap++; }   // standing off the ground: down onto it
         for (let j = 0; j < 19; j++) keep.push(L[i + j]);
         pts.push(x, keep[keep.length - 19 + 13], z);
@@ -126,7 +126,7 @@ export function tidyScatter(level, Gd, W, overKeep, stats = {}) {
     if (pts.length) vegDbg(level, 'scatter:' + k.id, new Float32Array(pts), grass ? 'grass' : tree ? 'tree' : 'plant');
   }
   for (const [key, arr] of sc.treeGrid || []) sc.treeGrid.set(key, arr.filter((t) => !overKeep(t.x, t.z)));
-  Object.assign(stats, { in: nIn, wall: nWall, over: nOver, cover: nCover, steep: nSteep, air: nAir, snapped: nSnap });
+  Object.assign(stats, { by, in: nIn, wall: nWall, over: nOver, cover: nCover, steep: nSteep, air: nAir, snapped: nSnap });
   void tr; void o;
   return stats;
 }

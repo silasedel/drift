@@ -34,7 +34,7 @@ export async function dressKarst(level, A) {
   const lipPlants = [];   // [kveg] the overhangs' and the gallery's plants, [list, far]
   if (T.kVerge) {
     const cliff = await A.loadTexSet('karst_cliff', { aniso: 12 });
-    const mOver = rockMaterial({ rock: cliff, lichen, moss, det }, { floor, name: 'karst:overhang-rock', tile: 8.5, detTile: 3.2, tint: 0xe8dccb, flute: 0.25, moss: 0.55 });
+    const mOver = rockMaterial({ rock: cliff, lichen, moss, det }, { floor, name: 'karst:overhang-rock', tile: 8.5, detTile: 3.2, tint: 0xe8dccb, flute: 0.25, moss: 0.85 });   // [kveg] moss 0.85: grown on the roof's ledges and joints (the plants hung off its lip are gone)
     const O = karstOverhangs(level, T.kVerge, mOver), keeps = [];
     if (O) { keeps.push(O.keep); stats.overhangs = { zones: O.zones, skipped: O.skipped, tris: O.tris, colliders: O.colliders, plants: O.plants.length }; if (O.plants.length) lipPlants.push([O.plants, 300]); }   // [kveg] planted once the ground is known (below: only what sits on the rock)
     // [karstv7] the Hanging Gallery (maps_karst.js KARST_GALLERY)
@@ -263,7 +263,7 @@ export async function dressKarst(level, A) {
       if (!Gd.inBake(px, pz)) continue;   // [kveg] past the baked ground the drawn ground falls away under it (the floating forest at the route's ends)
       const fl0 = floorAt(px, pz); if (!(h > fl0 - 5)) continue; if (h < fl0 + 70 && RF() < 0.55) continue;   // [karstv3] the gorge floors forested too (sparser: bigger crowns), not a pale plain under the mist
       const gx = T.height(px + 3, pz) - T.height(px - 3, pz), gz = T.height(px, pz + 3) - T.height(px, pz - 3); if (Math.hypot(gx, gz) / 6 > 0.75) continue;   // the faces stay rock
-      { const rd = roadDist(px, pz, 1300); if (rd < 45 || rd >= 1300) continue; }   // ([karstv5] 45 m: close up the crowns read as faceted green boulders)   // [karstv3] (out to 1.3 km: the mountains beyond read through the mist)
+      { const rd = roadDist(px, pz, 1300); if (rd < 120 || rd >= 1300) continue; }   // [kveg] (120 m: the 3D forest stands nearer)   // ([karstv5] 45 m: close up the crowns read as faceted green boulders)   // [karstv3] (out to 1.3 km: the mountains beyond read through the mist)
       const r = 6.5 + RF() * 5, fl = 0.45 + RF() * 0.25, sh = 0.26 + RF() * 0.34, key = Math.floor(px / CH) * 1000 + Math.floor(pz / CH), rot = RF() * TAU0;
       let c = chunks.get(key); if (!c) chunks.set(key, (c = { pos: [], col: [] }));
       for (let i = 0; i < ip.count; i++) {
@@ -443,9 +443,9 @@ export async function dressKarst(level, A) {
             const g = slopeAt(p.x, p.z); if (g > 1.1) continue;
             const y = onGround(p.x, p.z, h); if (y === null) continue;
             const u = RF2(), steep = g > 0.45;   // pines on the steep ground and the ridges, broadleaves in the hollows
-            const kind = steep ? (u < 0.42 ? 'kt_blackpine' : u < 0.66 ? 'kt_pine' : u < 0.8 ? 'kt_tallpine' : u < 0.9 ? 'kt_cypress' : 'kt_hornbeam')
+            const kind = steep ? (u < 0.5 ? 'kt_blackpine' : u < 0.78 ? 'kt_pine' : u < 0.9 ? 'kt_cypress' : 'kt_hornbeam')
               : (u < 0.3 ? 'kt_beech' : u < 0.52 ? 'kt_hornbeam' : u < 0.66 ? 'kt_walnut' : u < 0.82 ? 'kt_blackpine' : u < 0.92 ? 'kt_pine' : 'kt_cypress');
-            t3.push([kind, p.x, y, p.z, RF2() * 6.283, g]);
+            t3.push([kind, p.x, y - Math.min(0.8, g * 0.45), p.z, RF2() * 6.283, g]);   // (sunk by the slope: the trunk's downhill side stood off it)
           }
           for (let k = 0; k < 2; k++) {   // the far forest: the atlas cards, only past 140 m from every leg
             const off = tr.val('rw', s0) + CARD_MIN + Math.pow(RF2(), 1.1) * 130, p = road.pose(s0, sd * off), h = T.height(p.x, p.z);
@@ -469,11 +469,11 @@ export async function dressKarst(level, A) {
       if (ferns.length) stats.ferns3d = await clingPlants(level, A, ferns, { far: 240 }).catch(() => 0);
       vegDbg(level, 'cards', trees.map((t) => [t[0], t[1], t[2]]), 'card'); vegDbg(level, 'ferns', ferns);
       // the 3D trees: per species, instanced with a clustered far version, a deep damp green each
-      const KT = { kt_blackpine: [0.95, 1.5], kt_pine: [0.95, 1.45], kt_tallpine: [0.75, 1.05], kt_cypress: [0.9, 1.35], kt_beech: [0.95, 1.45], kt_hornbeam: [1.05, 1.6], kt_walnut: [0.9, 1.3] };
+      const KT = { kt_blackpine: [0.95, 1.5], kt_pine: [0.95, 1.45], kt_cypress: [0.9, 1.35], kt_beech: [0.95, 1.45], kt_hornbeam: [1.05, 1.6], kt_walnut: [0.9, 1.3] };
       const RT3 = rng(9191), byKind = new Map(); let nCol = 0;
       for (const [kind, x, y, z, yaw] of t3) {
-        const [lo, hi] = KT[kind], sc = lo + RT3() * (hi - lo), pine = /pine|cypress/.test(kind), t = 0.8 + RT3() * 0.22;
-        const col = new THREE.Color(t * (pine ? 0.86 : 0.9), t * (pine ? 0.96 : 1.0), t * (pine ? 0.9 : 0.86));
+        const [lo, hi] = KT[kind], sc = lo + RT3() * (hi - lo), pine = /pine|cypress/.test(kind), t = 0.66 + RT3() * 0.2;   // the pack's summer greens are light: a damp, deep evergreen
+        const col = new THREE.Color(t * (pine ? 0.84 : 0.8), t * (pine ? 0.95 : 0.95), t * (pine ? 0.9 : 0.86));
         (byKind.get(kind) || byKind.set(kind, []).get(kind)).push([x, y - 0.25 * sc, z, yaw, sc, col.getHex()]);
         if (roadDist(x, z, 24) < 24) { level.solids.push({ x, z, r: Math.max(0.25, 0.22 * sc), rigid: true }); nCol++; }   // a trunk within reach: solid
       }

@@ -21,10 +21,11 @@ try {
   p.on('pageerror', (e) => errs.push('PAGEERR ' + String(e.stack || e).slice(0, 600)));
   const flags = process.env.KVEG_FLAGS ? JSON.parse(process.env.KVEG_FLAGS) : {};
   await p.addInitScript(([f, q]) => { Object.assign(window, f); if (q) { try { localStorage.setItem('driftworld.save.v1', JSON.stringify({ settings: { quality: q }, assistV3: 1 })); } catch (e) { /* none */ } } }, [flags, process.env.KARST_Q || null]);
-  await p.goto(`http://127.0.0.1:${port}/?mute&dev&map=karst`, { waitUntil: 'load' });
+  const MAP = process.env.KVEG_MAP || 'karst';   // (another map for a GPU comparison: KVEG_MAP=valley)
+  await p.goto(`http://127.0.0.1:${port}/?mute&dev&map=${MAP}`, { waitUntil: 'load' });
   await p.waitForFunction(() => window.__game, null, { timeout: 90000 });
   const t0 = Date.now();
-  await p.evaluate(() => window.__game.start('karst'));
+  await p.evaluate((m) => window.__game.start(m), MAP);
   await p.waitForFunction(() => !['loading', 'menu', 'boot', 'title'].includes(window.__game.state), null, { timeout: 300000 });
   console.log('load', ((Date.now() - t0) / 1000).toFixed(1), 's');
   for (const step of plan) {

@@ -221,8 +221,8 @@ Poly Haven (https://polyhaven.com, CC0), 2K JPG sets (diffuse, normal GL, ARM, d
   (`tools/env/scripts/build_karst_tex6.py`). The Chinese banyan by the road: Southline "Banyan Tree 1" (already in the library).
 - `ks_fern` (Karst Peaks' hanging ferns): the user's Southline library, "Fern 1 - Four Lush Fern Plants With Alpha Cards"
   (Poly Haven fern_02, CC0), textures reduced to 768 px by `tools/env/scripts/bl_karst_plants.py`.
-- [kveg] Karst Peaks' near and mid trees `kt_blackpine`, `kt_tallpine`, `kt_pine`, `kt_cypress`, `kt_beech`, `kt_hornbeam`,
-  `kt_walnut`: the summer Black pine, Tall black pine, Pine, Cypress, Beech, Hornbeam and Walnut of
+- [kveg] Karst Peaks' near and mid trees `kt_blackpine`, `kt_pine`, `kt_cypress`, `kt_beech`, `kt_hornbeam`,
+  `kt_walnut`: the summer Black pine, Pine, Cypress, Beech, Hornbeam and Walnut of
   "gravel-rally-tree-pack-27-trees-3-seasons" (user download, licensed by the user; author / licence page not included in the
   zip), exported singly (`tools/env/scripts/bl_karst_trees.py`), textures halved, tinted in the game. The bamboo crown atlas
   `karst_bamboo_crown.png` (`tools/env/scripts/build_karst_bamboo_tex.py`): the "free bamboo set" leaf and four sprays cut from
