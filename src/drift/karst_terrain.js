@@ -74,7 +74,7 @@ export function karstSurface(T, o) {
     // [karstv3] the mountains (the user: "a lot more mountainous ... just a few pillars"): away from every leg of the road and
     // every structure the valley floor rises into steep forested quartzite massifs and ridges, 250-560 m over the floor, cut by
     // gorges; the road's own valleys (the drops under the bridges, round the coils) stay open
-    { const dAll = Math.min(dm, kx.length ? nearSky(x, z, 700) : 700), mk = ss(120, 400, dAll + (fbm2(x * 0.004 + 9, z * 0.004 - 3, 3) - 0.5) * 160);   // (from 120 m: the valleys between are gorges, not a plain)
+    { const dAll = Math.min(dm, kx.length ? nearSky(x, z, 700) : 700), mk = ss(170, 460, dAll + (fbm2(x * 0.004 + 9, z * 0.004 - 3, 3) - 0.5) * 160);   // (from 120 m: the valleys between are gorges, not a plain)
       // [karstv4] the bake's edge: the terrain shader clamps the side map there and repeats the edge row out to the horizon (the
       // "pale slabs" seen from above were mountain tops and floor stretched flat into the cloud band). The last 280 m sink
       // under the valley mist (floor - 90 m), so what repeats beyond lies in the sea of cloud the horizon strip shows
