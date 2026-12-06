@@ -17,7 +17,10 @@ const seenRes = new Set(), newRes = async () => { const all = await p.evaluate((
 await p.goto(`http://localhost:${PORT}/?mute`, { waitUntil: 'load' });
 await p.waitForFunction(() => window.__game, null, { timeout: 60000 });
 const ids = await p.evaluate(() => window.__game.maps().map(m => m.id));
-if (RES) { await p.waitForFunction(() => window.__game && window.__game.state !== 'boot', null, { timeout: 120000 }).catch(() => {}); res.boot = await newRes(); }
+// (the garage scene loads in the background just after the title: its files are the boot's, not the first map's)
+if (RES) { await p.waitForFunction(() => window.__game && window.__game.state !== 'boot', null, { timeout: 120000 }).catch(() => {});
+  await p.evaluate(async () => { const g = window.__game; for (let i = 0; i < 40 && !g._garageP; i++) await new Promise((r) => setTimeout(r, 50)); if (g._garageP) await Promise.race([g._garageP, new Promise((r) => setTimeout(r, 30000))]); }).catch(() => {});
+  res.boot = await newRes(); }
 console.log('maps', ids.join(','));
 for (const id of argv.length ? argv : ids) {
   const t0 = Date.now();

@@ -378,7 +378,19 @@ cycle 1059 -> 2224 before, 807 -> 1170 after (6-7 car GLBs parsed at any time, ~
 the 4 maps 937 MB before, 1068 MB after (the 160 MB car-bytes cache). Network: the prefetcher started 0 requests outside the
 menus; ~366 MB of cars plus two maps took ~27 s at 100 Mbit/s.
 
-Open: the garage's first frame still builds ~20-40 programs (showroom pass variants and a 512 px probe variant of the car's
-materials); Karst logs `karst:rock` VALIDATE_STATUS errors when it loads after Night City in one session, on `main` too
-(the lamp-pool stand-in pushes that material past 16 texture units; `dress_kit.js poolCheck` only drops it after the
-failed compile).
+Open: the garage's first frame still builds ~40 programs. `dev/preload_trace.mjs` shows them compiled with one more point
+light and two more cookie spot lights (5 / 5 / 4 maps) than the garage scene holds when the prewarm compiles it, and when
+the garage turns on (4 / 3 / 2); so they are drawn by a pass that sees other lights (the floor mirror or the probe faces
+are the suspects), plus showroom post-pass variants. Matching the car's night lights and pre-compiling the passes in
+`prewarmGarage` did not remove them, so that change was not kept.
+
+**Texture units (`[preload2]`).** The lamp-pool stand-in (`dress_kit.js poolStandIns`) adds one sampler to every lit
+material on a map with street lamps. Materials already at 16 (Karst's `karst:rock`, and since the preload work the wall
+scuff decals, which now exist before the map's patch runs) went to 17: `VALIDATE_STATUS false` errors and three's "Trying to
+use 17 texture units" warnings on Harbor, The Lot, Highland, Karst and Sakura. The patch now counts the program's samplers
+from three's program parameters before the compile (`samplerEstimate`: the maps, env map, three's `dfgLUT`, shadow maps,
+spot-light maps, rect-area LUTs, morph / skin textures and the texture uniforms other patches added) and leaves the stand-in
+out when it would not fit (`MAX_TEXTURE_IMAGE_UNITS`). `dev/preload_trace.mjs --audit` checks the estimate against the
+compiled programs: on Harbor, Night City and Karst it was exact for 364 of 379 patched programs, never under, and a few
+over (a declared patch texture the compiler drops), which costs those few materials the lamp light; no program on any of
+the audited maps passes 16, and Karst after Night City now logs no errors.
