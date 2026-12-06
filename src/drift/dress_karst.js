@@ -405,12 +405,13 @@ export async function dressKarst(level, A) {
     }
     // [karstv7] a pine within reach of the road is solid at its trunk (the varied verges put more of them on the walls and
     // terraces beside it: the audit found 65 drawn only)
-    { let nc = 0; for (const it of pineItems) { const rd = roadDist(it[0], it[2], 25); if (rd >= 25 || rd < 6.5) continue;   /* [kveg2] 25 m: past an open edge the car reaches ~19 m (the audit: 28 trunks at 15-23 m) */ level.solids.push({ x: it[0], z: it[2], r: Math.max(0.3, 0.45 * (it[4] || 1)), rigid: true }); nc++; } stats.pineColliders = nc; }   // (none within 6.5 m of a line: never on the road)
+    const PT = [0, 1, 2, 3, 4, 5].map((v) => pineGeo(9100 + v * 37).pts);   // [kveg2] karstPines' six trunks (item i is variant i % 6)
+    { let nc = 0; for (const it of pineItems) { const rd = roadDist(it[0], it[2], 25); if (rd >= 25 || rd < 6.5) continue;   /* [kveg2] 25 m: past an open edge the car reaches ~19 m (the audit: 28 trunks at 15-23 m) */ level.solids.push({ x: it[0], z: it[2], r: Math.max(0.3, 0.45 * (it[4] || 1)), rigid: true }); nc++; if (it[6] && it[6].isQuaternion) { const t1 = PT[pineItems.indexOf(it) % 6], sc = it[4] || 1, q = new THREE.Vector3().copy(t1[1]).multiplyScalar(0.6 * sc).applyQuaternion(it[6]); if (Math.hypot(q.x, q.z) > 0.3) { level.solids.push({ x: it[0] + q.x, z: it[2] + q.z, r: Math.max(0.3, 0.4 * sc), rigid: true }); nc++; } } } stats.pineColliders = nc; }   // (none within 6.5 m of a line: never on the road)   // [kveg2] and up its leaning trunk (a face pine's trunk leaves its foot at once)
     // [kveg] and where a leaning trunk itself passes through the corridor at body height (the audit: 19 cliff pines' trunks
     // there drawn only, rooted on a bank above or below and leaning over the verge): a post at each such point of the trunk,
     // only at its own height (y0 / y1), so a car on the road under a trunk high over it passes
     { let nt = 0; const P = new THREE.Vector3(), Q0 = new THREE.Vector3(), Q1 = new THREE.Vector3(), M = new THREE.Matrix4(), S1 = new THREE.Vector3(), pr = {}, done = [];
-      const trunks = [0, 1, 2, 3, 4, 5].map((v) => pineGeo(9100 + v * 37).pts);   // karstPines' six variants: item i is variant i % 6
+      const trunks = PT;
       pineItems.forEach((it, i) => {
         if (roadDist(it[0], it[2], 30) >= 30) return;
         const sc = it[4] || 1, pts = trunks[i % 6]; M.compose(P.set(it[0], it[1], it[2]), it[6] && it[6].isQuaternion ? it[6] : new THREE.Quaternion(), S1.setScalar(sc));
