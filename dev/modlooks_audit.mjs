@@ -43,7 +43,7 @@ try {
         const r = await dress(id, { exhaust: ex }, 'exhaust');
         if (!r.ok) { console.log(`  ${id}: no exhaust parts (not offered)`); break; }
         if (ex === 'catback') console.log(`  ${id}: ${r.tips ? JSON.stringify(r.tips) : 'NO TIPS: ' + r.tipWhy}\n      manifest ${JSON.stringify(r.ex)} tip-shaped clusters ${JSON.stringify(r.clusters)}`);
-        if (ex === 'catback' || ex === 'straight') {
+        if (ex === 'straight' || (ex === 'catback' && process.env.TIPS_ALL)) {
           await p.waitForTimeout(first ? 3600 : 1800); first = false; await shot(p, `tips_${ex}_rear_${id}`);
           await p.evaluate(() => { window.__game.cam.focus = 'under'; }); await p.waitForTimeout(1800); await shot(p, `tips_${ex}_under_${id}`);
         }
@@ -72,7 +72,28 @@ try {
   }
   if (MODE === 'rims') {
     await hideUI();
-    for (const id of ids) {
+    // with cars=all: the stock rim color of every car (material color x its texture's average), then one car per base color
+    let pick = ids;
+    if (CARS === 'all') {
+      const col = {};
+      for (const id of ids) {
+        if ((await show(id)) !== id) continue;
+        col[id] = await p.evaluate(() => {
+          const g = window.__game, w = (g.model.wheels || [])[0]; if (!w) return null; let r = 0, gg = 0, bb = 0, n = 0;
+          w.traverse((o) => { if (!o.isMesh) return; for (const m of [].concat(o.material)) { const role = (m.userData && m.userData.role) || ''; if (!/^rim/.test(role) && !/rim/i.test(o.name)) continue; if (/tire|disc|caliper/.test(role)) continue;
+            let c = [m.color.r, m.color.g, m.color.b];
+            if (m.map && m.map.image) { try { const cv = document.createElement('canvas'); cv.width = cv.height = 16; const x = cv.getContext('2d'); x.drawImage(m.map.image, 0, 0, 16, 16); const d = x.getImageData(0, 0, 16, 16).data; let a = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) { a[0] += d[i]; a[1] += d[i + 1]; a[2] += d[i + 2]; } c = c.map((v, k) => v * Math.pow(a[k] / 256 / 255, 2.2)); } catch (e) { /* */ } }
+            const k = o.geometry.index ? o.geometry.index.count : 1; r += c[0] * k; gg += c[1] * k; bb += c[2] * k; n += k; } });
+          return n ? [r / n, gg / n, bb / n].map((v) => Math.pow(v, 1 / 2.2)) : null;
+        });
+      }
+      const cls = (c) => { const mx = Math.max(...c), mn = Math.min(...c), L = (mx + mn) / 2, s = mx - mn; let h = 0; if (s > 0.02) { h = mx === c[0] ? ((c[1] - c[2]) / s) % 6 : mx === c[1] ? (c[2] - c[0]) / s + 2 : (c[0] - c[1]) / s + 4; h = (h * 60 + 360) % 360; }
+        if (L < 0.16) return 'black'; if (s > 0.12 && h > 70 && h < 170) return 'green'; if (s > 0.15 && h >= 38 && h <= 62 && L > 0.35) return 'gold'; if (s > 0.12 && h >= 15 && h < 40) return 'bronze'; if (L > 0.72 && s < 0.12) return 'white'; if (s < 0.12) return 'silver'; return 'other'; };
+      const by = {}; for (const [id, c] of Object.entries(col)) { if (!c) continue; const k = cls(c); (by[k] = by[k] || []).push(id); console.log(`  ${id}: stock rims ${c.map((v) => v.toFixed(2)).join(' ')} -> ${k}`); }
+      pick = ['green', 'black', 'white', 'gold', 'bronze', 'silver'].map((k) => by[k] && by[k][0]).filter(Boolean);
+      console.log(`  rim sheet cars: ${pick.join(', ')} (${['green', 'black', 'white', 'gold', 'bronze', 'silver'].map((k) => k + ' ' + ((by[k] || []).length)).join(', ')})`);
+    }
+    for (const id of pick) {
       if ((await show(id)) !== id) { console.log('load failed', id); continue; }
       let first = true;
       for (const part of ['stock', 'rWhite', 'rGun', 'rGold', 'rBlack', 'rChrome', 'rBronze', 'r5Chrome']) {

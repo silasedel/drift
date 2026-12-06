@@ -142,7 +142,7 @@ export function paintShopPage(M) {
     foot.querySelector('.ps-price').innerHTML = !ECONOMY_ON ? '' : worn ? `${CHECK}ON THE CAR` : C.creative ? 'FREE' : owned ? `${CHECK}OWNED` : money(c);
     go.querySelector('span').textContent = worn ? 'ON THE CAR' : C.creative || owned ? 'APPLY' : `BUY ${money(c)}`;
     go.classList.toggle('poor', !C.creative && !owned && C.money < c);
-    for (const sw of right.querySelectorAll('.ps-sw')) { sw.classList.toggle('on', sw._hex === sel.hex); sw.classList.toggle('own', C.ownsPaint(car, sw._hex, sel.finish)); }
+    for (const sw of right.querySelectorAll('.ps-sw')) { sw.classList.toggle('on', sw._hex === sel.hex); sw.classList.toggle('own', ECONOMY_ON && C.ownsPaint(car, sw._hex, sel.finish)); }   // (no money: no OWNED dots)
     for (const b of finSeg.children) b.classList.toggle('on', b._f === sel.finish);
   };
   // [modshop] no hover preview: a click sets the color (or finish) and sprays it on (game.setPaint sweep); with money on, a

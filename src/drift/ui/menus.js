@@ -638,7 +638,7 @@ export class Menus {
       const c = cars[shown], f = this.figs(c);
       info.innerHTML = `<div class="fg-id"><div class="fg-class">${esc(String(c.class || '').toUpperCase())}<i></i>${esc(c.drivetrain || '')}</div>
         <div class="fg-name">${esc(c.name)}</div>
-        ${c.blurb ? `<div class="fg-res"><small>${esc(c.blurb)}</small></div>` : ''}</div>
+        </div>
         <div class="fg-real">
           <div><span>POWER</span><b>${f.hp}<u>HP</u></b></div>
           <div><span>WEIGHT</span><b>${f.wt}<u>${f.wu}</u></b></div>

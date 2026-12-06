@@ -211,7 +211,7 @@ export const PARTS = [
   // ---- wheels and tips (looks only)
   { id: 'rBlack', slot: 'rims', name: 'Gloss Black', desc: 'Wheels refinished in gloss black.', price: 1200, ok: () => true, fx: { rim: ['#121214', 0.4, 0.22] } },
   { id: 'rBronze', slot: 'rims', name: 'Bronze', desc: 'The classic drift-car bronze.', price: 1200, ok: () => true, fx: { rim: ['#8a5a2b', 0.85, 0.3] } },
-  { id: 'rGun', slot: 'rims', name: 'Gunmetal', desc: 'Dark metallic gray.', price: 1200, ok: () => true, fx: { rim: ['#3a3d42', 0.85, 0.32] } },
+  { id: 'rGun', slot: 'rims', name: 'Gunmetal', desc: 'Dark metallic gray.', price: 1200, ok: () => true, fx: { rim: ['#666b73', 0.7, 0.34] } },
   { id: 'rWhite', slot: 'rims', name: 'White', desc: 'Gloss white, very nineties.', price: 1200, ok: () => true, fx: { rim: ['#e8e8e4', 0.2, 0.3] } },
   { id: 'rGold', slot: 'rims', name: 'Gold', desc: 'Polished gold.', price: 1500, ok: () => true, fx: { rim: ['#b8902e', 1, 0.22] } },
   { id: 'rChrome', slot: 'rims', name: 'Chrome', desc: 'Mirror chrome.', price: 2000, ok: () => true, fx: { rim: ['#d8dadd', 1, 0.06] } },

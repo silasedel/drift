@@ -608,8 +608,8 @@ function findOutlets(model, body, F, car, cast) {
   const ex = (car.exhausts || []).filter((e) => Array.isArray(e) && e.length >= 3); if (!ex.length) { F.tipWhy = 'no exhaust on this car'; return (F.tipsAt = []); }
   body.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(body.matrixWorld).invert(), m4 = new THREE.Matrix4(), v = new THREE.Vector3();
   const side = (e) => Math.abs(e[0]) > F.W / 2 - 0.22 && Math.abs(e[2]) < F.rear - 0.6;   // an exit in the sill, not the tail
-  // candidate faces near the tail (or the sills), clustered on the plane across the exit (3 cm cells)
-  const cells = new Map(); const cellOf = (a, b) => Math.round(a / 0.03) + ',' + Math.round(b / 0.03);
+  // the tip metal near the tail (or the sills): face centers in car space
+  const faces = [];
   body.traverse((o) => {
     if (!o.isMesh || /^mod_/.test(o.name || '') || !o.geometry.index) return;
     for (let q = o.parent; q; q = q.parent) if (model.wheels && model.wheels.includes(q)) return;
@@ -618,69 +618,53 @@ function findOutlets(model, body, F, car, cast) {
     const slot = new Int32Array(nf); if (G.groups.length) for (const gr of G.groups) for (let f = gr.start / 3; f < (gr.start + gr.count) / 3; f++) slot[f] = gr.materialIndex || 0;
     m4.multiplyMatrices(inv, o.matrixWorld);
     for (let f = 0; f < nf; f++) {
-      const m = mats[slot[f]] || mats[0]; if (!tipish(m)) continue;
+      if (!tipish(mats[slot[f]] || mats[0])) continue;
       v.set(0, 0, 0); for (let k = 0; k < 3; k++) { const i = A[f * 3 + k]; v.x += P.getX(i); v.y += P.getY(i); v.z += P.getZ(i); } v.multiplyScalar(1 / 3).applyMatrix4(m4);
       if (v.y > 0.8 || v.y < 0.05) continue;
-      const rear = v.z > F.rear - 0.55, sill = Math.abs(v.x) > F.W / 2 - 0.3 && Math.abs(v.z) < F.rear - 0.4 && v.y < 0.5;
-      if (!rear && !sill) continue;
-      const k = (rear ? 'r' : v.x > 0 ? 'R' : 'L') + cellOf(rear ? v.x : v.z, v.y);
-      let c = cells.get(k); if (!c) cells.set(k, c = { k, rear, n: 0, x0: 9, x1: -9, y0: 9, y1: -9, z0: 9, z1: -9 });
-      c.n++; c.x0 = Math.min(c.x0, v.x); c.x1 = Math.max(c.x1, v.x); c.y0 = Math.min(c.y0, v.y); c.y1 = Math.max(c.y1, v.y); c.z0 = Math.min(c.z0, v.z); c.z1 = Math.max(c.z1, v.z);
+      if (v.z > F.rear - 0.6 || (Math.abs(v.x) > F.W / 2 - 0.3 && v.y < 0.5)) faces.push([v.x, v.y, v.z]);
     }
   });
-  // union neighboring cells into clusters
-  const seen = new Set(), clusters = [];
-  for (const c of cells.values()) {
-    if (seen.has(c.k)) continue; seen.add(c.k); const q = [c], cl = { rear: c.rear, n: 0, x0: 9, x1: -9, y0: 9, y1: -9, z0: 9, z1: -9 };
-    while (q.length) {
-      const a = q.pop(); cl.n += a.n; for (const k of ['x0', 'y0', 'z0']) cl[k] = Math.min(cl[k], a[k]); for (const k of ['x1', 'y1', 'z1']) cl[k] = Math.max(cl[k], a[k]);
-      const [i, j] = a.k.slice(1).split(',').map(Number);
-      for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) { const nk = a.k[0] + (i + di) + ',' + (j + dj), nb = cells.get(nk); if (nb && !seen.has(nk)) { seen.add(nk); q.push(nb); } }
-    }
-    clusters.push(cl);
-  }
-  // a tip: 3 to 26 cm across, round to oval, with some depth along the exit
-  const across = (c) => (c.rear ? [c.x1 - c.x0, c.y1 - c.y0, c.z1 - c.z0] : [c.z1 - c.z0, c.y1 - c.y0, c.x1 - c.x0]);
-  const isTip = (c) => { const [w, h, d] = across(c); return w >= 0.03 && h >= 0.03 && w <= 0.26 && h <= 0.2 && w / h <= 3.2 && h / w <= 1.8 && d >= 0.012 && c.n >= 6; };
-  const tips = clusters.filter(isTip);
-  F.tipClusters = clusters.map((c) => ({ n: c.n, rear: c.rear, x: [+c.x0.toFixed(2), +c.x1.toFixed(2)], y: [+c.y0.toFixed(2), +c.y1.toFixed(2)], z: [+c.z0.toFixed(2), +c.z1.toFixed(2)], tip: isTip(c) }));
   const SK = /^(paint|paint2|plastic|carbon|coloured|textured)$/;
-  const out = [], used = new Set();
+  const skin = (h) => h && SK.test(h.role) && !/exhaust_surround/.test((h.mat && h.mat.name) || '');   // (the dark cut-out lining is not the bumper)
+  const out = [];
   for (const e of ex) {
     const sd = side(e), sx = Math.sign(e[0]) || 1;
-    let best = null, bd = 0.3;
-    for (const c of tips) {
-      if (used.has(c) || c.rear === sd) continue;
-      const cx = sd ? (c.z0 + c.z1) / 2 : (c.x0 + c.x1) / 2, cy = (c.y0 + c.y1) / 2, d = Math.hypot(cx - (sd ? e[2] : e[0]), cy - e[1]);
-      if (d < bd) { bd = d; best = c; }
-    }
-    let o;
-    if (best) {
-      used.add(best); const [w, h] = across(best);
-      o = { side: sd ? sx : 0, cx: sd ? (best.z0 + best.z1) / 2 : (best.x0 + best.x1) / 2, cy: (best.y0 + best.y1) / 2, rx: w / 2, ry: h / 2, end: sd ? (sx > 0 ? best.x1 : -best.x0) : best.z1, box: best, how: 'model' };
-    } else o = { side: sd ? sx : 0, cx: sd ? e[2] : e[0], cy: e[1], rx: 0, ry: 0, end: sd ? Math.abs(e[0]) : e[2], box: null, how: 'cut-out' };
+    // the faces this outlet owns: near its manifest point (across the exit), closer to it than to any other outlet's point
+    const across = (q) => (sd ? [q[2], q[1]] : [q[0], q[1]]), depth = (q) => (sd ? q[0] * sx : q[2]);
+    const me = sd ? [e[2], e[1]] : [e[0], e[1]], others = ex.filter((o2) => o2 !== e && side(o2) === sd && (!sd || Math.sign(o2[0]) === sx)).map((o2) => (sd ? [o2[2], o2[1]] : [o2[0], o2[1]]));
+    const d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
+    let own = faces.filter((q) => { const a = across(q); if (Math.abs(a[0] - me[0]) > 0.22 || Math.abs(a[1] - me[1]) > 0.16) return false; if (sd && Math.sign(q[0]) !== sx) return false; const dm = d2(a, me); return others.every((o2) => dm <= d2(a, o2)); });
+    let o = null;
+    if (own.length >= 6) {
+      // the outlet itself: the last few cm of metal at its open end (a muffler or the pipe further in is not the tip)
+      const end = Math.max(...own.map(depth)); let sec = own.filter((q) => depth(q) > end - 0.045); if (sec.length < 6) sec = own.filter((q) => depth(q) > end - 0.09);
+      const xs = sec.map((q) => across(q)[0]), ys = sec.map((q) => across(q)[1]);
+      const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      o = { side: sd ? sx : 0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, rx: (x1 - x0) / 2, ry: (y1 - y0) / 2, end, how: 'model', box: sd ? null : { x0: x0 - 0.01, x1: x1 + 0.01, y0: y0 - 0.01, y1: y1 + 0.01, z0: end - 0.3, z1: end + 0.01 } };
+      if (o.rx > 0.095 || o.ry > 0.08 || o.rx < 0.015 || o.ry < 0.015) { o.how = 'model (sized by the cut-out)'; o.rx = o.ry = 0; o.box = null; }
+    } else o = { side: sd ? sx : 0, cx: me[0], cy: me[1], rx: 0, ry: 0, end: sd ? Math.abs(e[0]) : e[2], box: null, how: 'cut-out' };
     // the bumper's cut-out around it (rays from behind): how far the opening reaches across and up, where the bumper's face is
     if (cast && !sd) {
       const ray = (x, y) => cast([x, y, F.rear + 0.6], [0, 0, -1], 1.2);
       const face = [];
-      const reach = (dx, dy) => { for (let r = 0.02; r <= 0.16; r += 0.005) { const h = ray(o.cx + dx * r, o.cy + dy * r); if (h && SK.test(h.role) && h.p.z > o.end - 0.12) { face.push(h.p.z); return r; } } return null; };
+      const reach = (dx, dy) => { for (let r = 0.02; r <= 0.16; r += 0.005) { const h = ray(o.cx + dx * r, o.cy + dy * r); if (skin(h) && h.p.z > o.end - 0.08) { face.push(h.p.z); return r; } } return null; };
       const rr = [reach(1, 0), reach(-1, 0), reach(0, 1), reach(0, -1)];
       const cX = Math.min(...[rr[0], rr[1]].filter((r) => r !== null), 9), cY = Math.min(...[rr[2], rr[3]].filter((r) => r !== null), 9);
       o.cut = [cX < 9 ? cX : null, cY < 9 ? cY : null];
       if (face.length) { face.sort((a, b) => a - b); o.face = face[face.length >> 1]; }
-      if (!best) {   // no stock tip on the model: center on the cut-out and size to it
-        if (rr[0] !== null && rr[1] !== null) o.cx += (rr[0] - rr[1]) / 2;
-        if (rr[2] !== null && rr[3] !== null) o.cy += (rr[2] - rr[3]) / 2;
-        if (o.cut[0] === null && o.cut[1] === null) { o.how = 'manifest'; o.rx = o.ry = 0.04; } else { o.rx = (o.cut[0] ?? o.cut[1]) - 0.006; o.ry = (o.cut[1] ?? o.cut[0]) - 0.006; }
+      if (!(o.rx > 0)) {   // no stock tip to measure: center on the cut-out and size to it
+        if (o.how === 'cut-out') { if (rr[0] !== null && rr[1] !== null) o.cx += (rr[0] - rr[1]) / 2; if (rr[2] !== null && rr[3] !== null) o.cy += (rr[2] - rr[3]) / 2; }
+        if (o.cut[0] === null && o.cut[1] === null) { o.how += ', no cut-out: manifest size'; o.rx = o.ry = 0.038; } else { o.rx = (o.cut[0] ?? o.cut[1]) - 0.008; o.ry = (o.cut[1] ?? o.cut[0]) - 0.008; }
       }
     }
-    if (!(o.rx > 0)) o.rx = o.ry = 0.04;
-    o.rx = Math.max(0.022, Math.min(0.1, o.rx)); o.ry = Math.max(0.022, Math.min(0.08, o.ry));
+    if (!(o.rx > 0)) o.rx = o.ry = 0.038;
+    o.rx = Math.max(0.022, Math.min(0.09, o.rx)); o.ry = Math.max(0.022, Math.min(0.075, o.ry));
     out.push(o);
   }
   F.tipInfo = out.map((o) => ({ how: o.how, at: [+o.cx.toFixed(3), +o.cy.toFixed(3)], r: [+o.rx.toFixed(3), +o.ry.toFixed(3)], cut: o.cut ? o.cut.map((c) => (c === null ? null : +c.toFixed(3))) : null, side: o.side || undefined }));
   return (F.tipsAt = out);
 }
+
 function buildTips(model, body, F, car, kind, cast) {
   const outs = findOutlets(model, body, F, car, cast); if (!outs.length) return null;
   const G = new THREE.Group(); G.name = 'mod_tips';
@@ -751,7 +735,9 @@ function rimNeutral(tex, o) {
   t.repeat.copy(tex.repeat); t.offset.copy(tex.offset); t.rotation = tex.rotation; t.center.copy(tex.center); t.channel = tex.channel || 0; t.anisotropy = tex.anisotropy || 4;
   RIM_NEUTRAL.set(key, t); return t;
 }
-const isRim = (o, m) => /^rim/i.test((m && m.userData && m.userData.role) || '') || /rim/i.test(o.name || '');
+// [modshop] under a wheel node, the wheel's own metal counts as rim too: a model may draw its spokes and lip in a chrome or
+// 'wheel' material (the Altezza's chrome spokes kept their color under any finish); tire, disc and caliper never
+const isRim = (o, m) => { const r = (m && m.userData && m.userData.role) || ''; if (/^(tire|disc|caliper|lamp|glass)/.test(r)) return false; return /^rim/i.test(r) || /^(chrome|wheel)$/.test(r) || /rim/i.test(o.name || ''); };
 const _bb = new THREE.Box3(), _wm = new THREE.Matrix4();
 function setRims(model, rim, kind) {
   const geo = kind ? RIM_GEO[kind] : null;
@@ -794,6 +780,7 @@ function setRims(model, rim, kind) {
         c.color.set(rim[0]); c.metalness = rim[1]; c.roughness = rim[2]; c.metalnessMap = null; c.roughnessMap = null; c.vertexColors = false;
         if (c.emissive) c.emissive.set(0); c.emissiveMap = null;
         if (c.isMeshPhysicalMaterial) { c.clearcoat = rim[1] < 0.6 ? 0.7 : 0.25; c.clearcoatRoughness = 0.06; c.sheen = 0; c.iridescence = 0; }
+        if (rim[1] >= 0.95) c.envMapIntensity = Math.max(c.envMapIntensity || 1, 1.6);   // a chrome / polished finish reads as metal, not a dark mirror
         c.needsUpdate = true; return c;
       });
       o.userData._rimM = Array.isArray(o.userData._rim0) ? out : out[0]; o.material = o.userData._rimM;
@@ -807,9 +794,9 @@ function setRims(model, rim, kind) {
 export function rimThumbs(gl, model, opts, env, size = 128) {
   const w = model && model.wheels && model.wheels[0]; if (!gl || !w) return [];
   const T = new THREE.WebGLRenderTarget(size, size, { samples: 4 }); T.texture.colorSpace = THREE.SRGBColorSpace;
-  const S = new THREE.Scene(); S.environment = env || null; S.add(new THREE.AmbientLight(0xffffff, 0.35));
-  const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(0, 2, 1); S.add(key);
-  const fill = new THREE.DirectionalLight(0xffffff, 0.8); fill.position.set(0, -1, 2); S.add(fill);
+  const S = new THREE.Scene(); S.environment = env || null; if ('environmentIntensity' in S) S.environmentIntensity = 1.8; S.add(new THREE.AmbientLight(0xffffff, 1.6));
+  const key = new THREE.DirectionalLight(0xffffff, 4.5); key.position.set(0, 2, 1); S.add(key);
+  const fill = new THREE.DirectionalLight(0xffffff, 2.2); fill.position.set(0, -1, 2); S.add(fill);
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 10);
   const side = (model.hubs && model.hubs[0] ? Math.sign(model.hubs[0].position.x) : -1) || -1;
   const prev = gl.getRenderTarget(), cc0 = gl.getClearColor(new THREE.Color()), ca0 = gl.getClearAlpha(), px = new Uint8Array(size * size * 4), out = [], ud = model.userData || {};   // (all in one go: no frame is drawn with a thumbnail's wheels on the car)
