@@ -109,6 +109,12 @@ off-track timers, `finished`). `finish()` and `finishLaps()` end it and show res
   pixels (`upscale`: the canvas is devicePixelRatio-sized, three and every render target keep the tier's ratio).
   `dev/render_bench.mjs` + `dev/render_ab.js` measure them (interleaved A/B, isolated pass costs, stills).
 - `src/drift/reflect.js` (car probe, planar reflections) and `src/drift/fx/` (smoke, exhaust, skids, dust, weather) plug into it.
+- Water (`[water]`, `src/drift/fx/puddles.js`): live on every map whose road draws puddles (road `uWet` > 0.01: the lot,
+  Harbor Yard, Highland, Karst). Full-resolution drops and torn sheet in the main scene, a faint mist on the FX stage, a GPU
+  water field round the car (bow wave, rings, rain rings, wet tire tracks that evaporate), per-tire wetness (`wet`, `film`)
+  and grip (`veh.wetGrip[i]`: ~0.78-0.85 in standing water, mild aquaplaning on deep water at speed, up to -10% on a tire
+  still wet after; dry roads never touch it), wet skid traces (`skids.wet`) and the splash sound (`audio.setWater`).
+  `node dev/water_run.mjs harbor,lot <outDir> <port>` drives through the deepest puddles and logs grip and wetness.
 
 ## Audio: `src/drift/audio.js`
 
