@@ -28,6 +28,8 @@ export function karstOverhangs(level, K, mat) {
       let found = false; for (let u = rw + 1.0; u < rw + 12; u += 0.1) { if (T.height(x0 + lx * u, z0 + lz * u) - y0 > 1.0) { xb = u; found = true; break; } }
       // and the rock must stand well over the roof behind it (else the shell would hang in the air)
       if (found && T.height(x0 + lx * (xb + 4), z0 + lz * (xb + 4)) - y0 < 14) found = false;
+      const Hp = Math.min(36, T.height(x0 + lx * (xb + 6), z0 + lz * (xb + 6)) - y0);   // the bluff's height behind (its top)
+      if (Hp < 18) found = false;
       tot++; if (!found) miss++;
       const f = found ? ss(0.6, 2.7, benchAt(sd, s)) : 0;   // 0 at the ends (no alcove): the shell shrinks into the wall
       const n1 = fbm2(s * 0.07 + sd * 13, 3.1, 3), n2 = fbm2(s * 0.11 - 7, 9.4 + sd, 3), n3 = fbm2(s * 0.035 + 21, -4 + sd, 2);
@@ -40,14 +42,16 @@ export function karstOverhangs(level, K, mat) {
       // ([karstv6] the alcove's back wall too, from under the road's level: the terrain's steep toe on the 1 m grid was a row of
       // dark spikes; colliders stand along its face below)
       const sec = [[xb + 4.2, -0.8, 0.5], [xb - 0.85, -0.8, 0.3], [xb - 0.7, 1.4, 0.3], [xb - 0.45, 3.4, 0.28], [xb + 0.1, 5.3, 0.22], [xb - 1.2, 6.8 + n3, 0.2], [mid, hL + 1.8 + n3 * 0.8, 0.2], [lip + 1.1, hL + 0.7, 0.3], [lip, hL, 0.55],
-        [lip - 0.35, hL + 1.0, 0.75], [lip - 0.1, hL + 2.6, 0.9], [lip + 0.9, hL + 5.2, 1], [mid + 1.0, hL + 9.4, 1], [xb + 1.4, hL + 13, 0.9], [xb + 4.2, hL + 13.2, 0.6]];
+        [lip - 0.35, hL + 1.0, 0.75], [lip - 0.1, hL + 2.6, 0.9], [lip + 0.3, hL + 6, 1], [lip + 0.9, hL + 6 + (Hp - hL - 6) * 0.5, 1], [lip + 1.6, Hp - 0.5, 0.95], [xb + 6, Hp - 1.2, 0.6]];
+      // ([karstv9] over the lip the face stands up as the cliff itself, to the height of the bluff behind (Hp): the roof was a
+      // rounded loaf lying on the slope, plain from the side and from above; now its top is the bluff's top, carried out to the lip)
       // twice as many points (midpoints), each tagged: 0 hidden in the rock, 4 the back wall, 1 the underside, 2 the lip, 3 the outer face
       const kindOf = [0, 4, 4, 4, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 0], dense = [];
       for (let k = 0; k < sec.length; k++) { dense.push([...sec[k], kindOf[k]]); if (k < sec.length - 1) { const a = sec[k], b = sec[k + 1]; dense.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, kindOf[k] && kindOf[k + 1] ? Math.max(kindOf[k], kindOf[k + 1]) : 0]); } }
       // shrink toward a point inside the rock at the ends
-      const cx = xb + 3.2, cy = hL + 4, lean = (fbm2(s * 0.045 + 3, sd * 7, 3) - 0.5) * 1.6;   // the outer face leans in and out along the road
+      const cx = xb + 3, cy = (hL + Hp) / 2, lean = (fbm2(s * 0.045 + 3, sd * 7, 3) - 0.5) * 1.6;   // the outer face leans in and out along the road
       const ring = dense.map(([u, y, ao, kd], k) => {
-        const g = 0.25 + 0.75 * f; let uu = cx + (u - cx) * g, yy = cy + (y - cy) * g;
+        const g = Math.pow(f, 0.8); let uu = xb + 6 + (u - xb - 6) * g, yy = y;   // ([karstv9] at both ends drawn back flat into the bluff (to a line inside it): one closed rock, nothing to see into from the side, no rounded loaf ends)
         if (kd) {   // lumps and blocks on the exposed faces: quartzite breaks in blocks a few metres across
           const b = fbm2(s * 0.23 + k * 0.85, k * 0.45 + sd * 5, 3) - 0.5, bl = Math.round(fbm2(s * 0.08 + k * 0.5, k * 1.05, 2) * 3) / 3 - 0.5;
           const amp = kd === 3 ? 1.0 : kd === 2 ? 0.5 : kd === 4 ? 0.18 : 0.7;
@@ -109,7 +113,7 @@ export function karstGallery(level, G, mat, matIn = mat) {
     const nr = rings[0].sec.length, base0 = geo.P.length / 3;
     for (const { s, sec } of rings) for (const [w, y, ao] of sec) { geo.P.push(...at(s, w, y)); geo.C.push(ao, ao, ao); }
     let area = 0; const r0 = rings[0].sec; for (let k = 0; k < nr; k++) { const a = r0[k], b = r0[(k + 1) % nr]; area += a[0] * b[1] - b[0] * a[1]; }
-    const flip = (area > 0) !== (sg < 0);
+    const flip = (area > 0) === (sg < 0);   // [karstv9] (was inverted: the audit found the shell's signed volume negative, every face turned inward: from outside the user saw its far side, "hollow")
     for (let r = 0; r < rings.length - 1; r++) for (let k = 0; k < nr; k++) {
       const a = base0 + r * nr + k, b = base0 + r * nr + (k + 1) % nr, c = a + nr, d = b + nr;
       if (flip) geo.I.push(a, b, c, b, d, c); else geo.I.push(a, c, b, b, c, d);
@@ -136,11 +140,14 @@ export function karstGallery(level, G, mat, matIn = mat) {
   // the outside ([karstv8] it read as a slab stuck on the cliff: a flat face with a straight top and square ends): one cliff
   // from the lintels to ~40 m, leaning back and buckled in broad buttresses and gullies, its top running on into the bluff
   // behind (the terrain stands 44 m up 8 m in and passes out through it along a ragged line, so there is no top edge)
-  const bt = (s) => nb(s, 70, 1) * 1.6 + nz(s, 71, 0.6);   // buttresses and gullies down the face, a few metres apart along it
+  // ([karstv9] seen from the valley the face read as one flat brown slab: buttresses and gullies twice as deep, sharpened into
+  // ribs (quartzite splits along vertical joints), and each height band of the face set out or back on its own)
+  const bt = (s) => { const r = 1 - Math.abs(fbm2(s * 0.09 + 3, 70, 3) * 2 - 1); return (r * r - 0.35) * 6 + nb(s, 70, 1) * 1.6 + nz(s, 71, 0.8); };
+  const band = (s, k) => (fbm2(s * 0.05 + k * 3.7, 200 + k, 2) - 0.5) * 3.2;
   const face = (s) => { const rw = rwAt(s), b = bt(s);
     return [[-(rw + 1.5), arch(s) + 0.05, 0.75], [-(rw + 2.3) + nz(s, 8, 0.3), arch(s) + nz(s, 8, 0.15), 0.95], [-(rw + 2.8) + nz(s, 9, 0.5) + b * 0.5, 7 + Math.abs(nb(s, 9, 2.2)) + nz(s, 9, 0.6), 1],   // (the lintels' faces: no damp, mossy band along them)
-      [-(rw + 2.7) + nb(s, 10, 1.0) + b, 13 + nz(s, 10, 0.8), 0.95], [-(rw + 2.2) + nb(s, 11, 1.2) + b, 19 + nz(s, 11, 1.0), 1], [-(rw + 1.2) + nb(s, 12, 1.3) + b, 25 + nz(s, 12, 1.2), 1],
-      [nb(s, 13, 1.4) + b, 31 + nz(s, 13, 1.4), 1], [rw + 2.5 + nb(s, 14, 1.4) + b * 0.6, 36 + nz(s, 14, 1.4), 0.95], [rw + 8, 40, 0.8], [rw + 12, 38, 0.6], [rw + 12, 7.2, 0.4], [-(rw + 1.5), 7.2, 0.5]]; };
+      [-(rw + 2.7) + nb(s, 10, 1.0) + b + band(s, 1), 13 + nz(s, 10, 0.8), 0.95], [-(rw + 2.2) + nb(s, 11, 1.2) + b + band(s, 2), 19 + nz(s, 11, 1.0), 1], [-(rw + 1.2) + nb(s, 12, 1.3) + b + band(s, 3), 25 + nz(s, 12, 1.2), 1],
+      [nb(s, 13, 1.4) + b + band(s, 4), 31 + nz(s, 13, 1.4), 1], [rw + 2.5 + nb(s, 14, 1.4) + b * 0.6, 36 + nz(s, 14, 1.4), 0.95], [rw + 8, 40, 0.8], [rw + 12, 38, 0.6], [rw + 12, 7.2, 0.4], [-(rw + 1.5), 7.2, 0.5]]; };
   sweep(geoOut, S0, S1, (s) => face(s), 0.5, [false, false]);
   // the brows: the cliff face runs on past each portal for 24 m and folds back into the bluff there (which stands 30 m on past
   // the portals), its foot first, each point at its own ragged pace; the face itself has no end caps (the brows carry it on)

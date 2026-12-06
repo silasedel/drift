@@ -295,22 +295,29 @@ export class DriftHUD {
       c.mRoad = road; c.mFree = free; c.ci = 0; c.cKey = ''; c.mp = -1; c.mu = c.mv = -999;
       n.map.classList.toggle('off', free); n.corner.classList.add('off');
       if (!free) {
-        const s0 = road.sStart, s1 = road.sFinish, N = 180, pts = [];
-        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-        const MX = g.level.miniXY || null;   // [ring2] a map can draw its own minimap projection (THE RING: the lap as a ring), in 0..100 map units
-        for (let i = 0; i <= N; i++) { const s = s0 + (s1 - s0) * i / N, q = MX ? MX(tr.x(s), tr.z(s)) : null, x = q ? q[0] : -tr.x(s), y = q ? q[1] : -tr.z(s); pts.push(x, y); if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; }
-        const k = MX ? 1 : 84 / Math.max(1, maxX - minX, maxY - minY), ox = MX ? 0 : 50 - (minX + maxX) / 2 * k, oy = MX ? 0 : 50 - (minY + maxY) / 2 * k;
-        this.mapFit = { k, ox, oy, MX };
+        // [mm] the lap fitted to the box: every map's track fills the same 84 x 84 middle of the 100 x 100 box (8 units of padding
+        // all round), centered, aspect kept. A long thin track is turned to the angle that lets it fill the box best (a minimap
+        // that is not north-up anyway); THE RING's own projection (the lap as a ring) is fitted the same way, never turned.
+        const s0 = road.sStart, s1 = road.sFinish, N = 240, raw = [], FIT = 84;
+        const MX = g.level.miniXY || null;   // [ring2] a map can draw its own minimap projection (THE RING: the lap as a ring)
+        for (let i = 0; i <= N; i++) { const s = s0 + (s1 - s0) * i / N, q = MX ? MX(tr.x(s), tr.z(s)) : null; raw.push(q ? q[0] : -tr.x(s), q ? q[1] : -tr.z(s)); }
+        const box = (cs, sn) => { let a = Infinity, b = -Infinity, c2 = Infinity, d2 = -Infinity; for (let i = 0; i < raw.length; i += 2) { const u = raw[i] * cs - raw[i + 1] * sn, w = raw[i] * sn + raw[i + 1] * cs; if (u < a) a = u; if (u > b) b = u; if (w < c2) c2 = w; if (w > d2) d2 = w; } return [a, b, c2, d2]; };
+        let rc = 1, rs = 0, bb = box(1, 0), side = Math.max(1e-6, bb[1] - bb[0], bb[3] - bb[2]);
+        if (!MX) for (let deg = 3; deg < 180; deg += 3) { const t = deg * Math.PI / 180, cs = Math.cos(t), sn = Math.sin(t), b2 = box(cs, sn), sd = Math.max(b2[1] - b2[0], b2[3] - b2[2]); if (sd < side / 1.1 || (rs !== 0 && sd < side)) { rc = cs; rs = sn; bb = b2; side = sd; } }   // turn only for a real gain (>10%)
+        const k = FIT / Math.max(1e-6, side), ox = 50 - (bb[0] + bb[1]) / 2 * k, oy = 50 - (bb[2] + bb[3]) / 2 * k;
+        this.mapFit = { k, ox, oy, MX, rc, rs };
+        const pts = []; for (let i = 0; i < raw.length; i += 2) pts.push((raw[i] * rc - raw[i + 1] * rs) * k + ox, (raw[i] * rs + raw[i + 1] * rc) * k + oy);
         let p = '';
-        for (let i = 0; i < pts.length; i += 2) p += (i ? 'L' : 'M') + (pts[i] * k + ox).toFixed(1) + ' ' + (pts[i + 1] * k + oy).toFixed(1);
+        for (let i = 0; i < pts.length; i += 2) p += (i ? 'L' : 'M') + pts[i].toFixed(1) + ' ' + pts[i + 1].toFixed(1);
         n.mtrack.setAttribute('d', p); n.mdone.setAttribute('d', p);
-        n.mfin.setAttribute('cx', (pts[pts.length - 2] * k + ox).toFixed(1)); n.mfin.setAttribute('cy', (pts[pts.length - 1] * k + oy).toFixed(1));
+        n.mfin.setAttribute('cx', pts[pts.length - 2].toFixed(1)); n.mfin.setAttribute('cy', pts[pts.length - 1].toFixed(1));
         this.corners = (road.corners || []).filter((q) => q.sApex > s0 && q.sApex < s1).map((q) => ({ s0: (q.i0 || 0) * (tr.ds || 1), sA: q.sApex, dir: q.dir, r: q.radius, a: q.angle }));
       }
     }
     if (free) return;
     const v = g.veh, f = this.mapFit;
-    const cq = f.MX ? f.MX(v.x, v.z) : null, mu = Math.round(((cq ? cq[0] : -v.x * f.k + f.ox) - 50) * 4) / 4, mv = Math.round(((cq ? cq[1] : -v.z * f.k + f.oy) - 50) * 4) / 4;
+    const cq = f.MX ? f.MX(v.x, v.z) : null, x0 = cq ? cq[0] : -v.x, y0 = cq ? cq[1] : -v.z;   // [mm] the same turn + fit as the track
+    const mu = Math.round(((x0 * f.rc - y0 * f.rs) * f.k + f.ox - 50) * 4) / 4, mv = Math.round(((x0 * f.rs + y0 * f.rc) * f.k + f.oy - 50) * 4) / 4;
     if (mu !== c.mu || mv !== c.mv) { c.mu = mu; c.mv = mv; n.mcar.style.transform = `translate3d(${mu}%,${mv}%,0)`; }
     const mp = Math.round(clamp(d.progress || 0, 0, 1) * 200) / 200;
     if (mp !== c.mp) { c.mp = mp; n.mdone.style.strokeDasharray = `${mp} 1`; }
