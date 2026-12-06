@@ -573,6 +573,7 @@ export class Game {
     if (this.exhaust && this.exhaust.setEnvironment) this.exhaust.setEnvironment({ sunColor: new THREE.Color(env.sunColor).multiplyScalar(env.sunIntensity || 3), ambient: new THREE.Color(env.hemiSky).multiplyScalar(env.ambient || 1), wind: new THREE.Vector3(1.2, 0, 0.6), night: def.night ? 1 : 0 });
     this.skids && this.skids.clear();
     this.renderer.fx.uVignette.value = env.vignette ?? 0.85;
+    try { const D = await import('./detail.js'), A = await import('./assets.js'); await D.applyMapDetail(L, id, A); } catch (e) { console.warn('[detail]', e); }   // [texres2] fine grain on thinly textured surfaces (before the lamp-pool patch below counts samplers)
     this.reflect.setLevel(L, def);                                                // [render]
     this.fxw && this.fxw.setMap(id);                                              // [fx]
   }
