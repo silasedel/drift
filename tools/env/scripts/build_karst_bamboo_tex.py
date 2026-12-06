@@ -4,13 +4,16 @@
 #   its rectangles overlapped the neighbours' leaves): the connected leaf mass of each, centred in its cell, the stem's tip
 #   (where the spray hangs from its branch) printed for karst_bamboo.js.
 # A single leaf (for the leaves shaken off a hit culm) is the spray cell 0's own top-left leaf.
-#   python3 tools/env/scripts/build_karst_bamboo_tex.py
+#   python3 tools/env/scripts/build_karst_bamboo_tex.py <leaf.png> <atlas.png>
+# (the inputs left public/ once this was built (nothing loads them at runtime): git show 3b3e9d9:public/drift/tex/karst_bamboo_leaf.png
+#  and git show 3b3e9d9:public/drift/tex/karst_bamboo_atlas.png write them back out)
+import sys
 import numpy as np
 from PIL import Image
 from scipy import ndimage
 T = 'public/drift/tex/'
-leaf = Image.open(T + 'karst_bamboo_leaf.png').convert('RGBA').resize((1024, 1024), Image.LANCZOS)
-atl = np.array(Image.open(T + 'karst_bamboo_atlas.png').convert('RGBA'))
+leaf = Image.open(sys.argv[1]).convert('RGBA').resize((1024, 1024), Image.LANCZOS)
+atl = np.array(Image.open(sys.argv[2]).convert('RGBA'))
 k = atl.shape[1] / 843
 RECTS = [[315, 5, 560, 300], [565, 5, 835, 300], [305, 520, 560, 835], [560, 530, 835, 830]]   # the four hanging sprays (843 px space)
 out = Image.new('RGBA', (2048, 1024), (0, 0, 0, 0)); out.paste(leaf, (0, 0))

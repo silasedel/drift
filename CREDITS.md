@@ -216,6 +216,8 @@ Poly Haven (https://polyhaven.com, CC0), 2K JPG sets (diffuse, normal GL, ARM, d
   (user-supplied download, no license file; exported by `tools/env/scripts/bl_karst_bamboo.py`, materials rebuilt from the
   set's textures); `karst_bamboo_bridge.glb`: "Old dry bamboo bridge" (user-supplied download, no license file; textures
   resized to 1024); `karst_bamboo_atlas.png` and `karst_trees_atlas.png`: made by the user (ChatGPT), cleaned and upscaled.
+  ([kveg] the four clumps, `karst_bamboo_atlas.png`, `karst_bamboo_leaf.png` and `karst_bamboo_branch.jpg` are retired: the
+  culms are built in code, their leaves in `karst_bamboo_crown.png`; the set's culm scan stays.)
 - [karstv6] `karst_cliff` (the road's cut faces, walls and overhangs: the terrain's rock layer and `karst_overhang.js`):
   Poly Haven marble_cliff_03 (CC0, Amal Kumar), toned to a gray-tan quartz sandstone with its ochre iron stains, 2048 px
   (`tools/env/scripts/build_karst_tex6.py`). The Chinese banyan by the road: Southline "Banyan Tree 1" (already in the library).

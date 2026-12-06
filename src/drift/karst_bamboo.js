@@ -201,7 +201,7 @@ export async function karstBamboo(level, groves, { far = 520, near = 110, seed =
   if (!culms.length) return 0;
   // ---- the sets
   const FAR = far * Math.min(1, LK + 0.1), sets = [];
-  const culmSets = culmL.map((L, v) => (L.length ? makeSet(level, 'karst:bamboo-culm', L, [[culmN[v], mCulm, 0, nearD, true], [culmF, mCulm, nearD, FAR, false]]) : null));
+  const culmSets = culmL.map((L, v) => (L.length ? makeSet(level, 'karst:bamboo-culm', L, [[culmN[v], mCulm, 0, nearD, false], [culmF, mCulm, nearD, FAR, false]]) : null));   // [kveg2] no shadows from the culms (a grove of thin tubes in every shadow pass)
   const crownSets = crownL.map((L, v) => (L.length ? makeSet(level, 'karst:bamboo-leaf', L, [[crownN[v], mLeaf, 0, nearD, false], [crownF[v], mLeaf, nearD, FAR, false]]) : null));
   const litSet = litL.length ? makeSet(level, 'karst:bamboo-litter', litL, [[litterGeo(7), mLitter, 0, Math.min(140, FAR), false]]) : null;
   const fallSet = fallenL.length ? makeSet(level, 'karst:bamboo-culm', fallenL, [[culmF, mCulm, 0, Math.min(220, FAR), false]]) : null;
