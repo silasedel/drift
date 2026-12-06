@@ -194,11 +194,11 @@ function blade(chord, span, t, camber, gurney, mat, name) {
 }
 const bolt = (r = 0.006) => { const g = new THREE.CylinderGeometry(r, r, 0.006, 6); return mesh(g, boltM(), 'mod_wing_bolt'); };
 // one wing, full (detail) or light
-function wingParts(F, kind, e, span, footY, paintM, detail, hAt) {
+function wingParts(F, kind, e, span, footY, paintM, detail, hAt, Lmax = 9) {
   const G = new THREE.Group(), CARB = wingCarbon(), AN = satin();
   if (kind === 'street' || kind === 'duck') {
     // body-colored, grown out of the lid: a profile along the car, bent across to the deck's crown and along to its fall
-    const duck = kind === 'duck', L = duck ? 0.26 : 0.1, rise = duck ? 0.062 : 0.026, w = span;
+    const duck = kind === 'duck', lift = e.trim ? 0.012 : 0, L = Math.min(duck ? (e.trim ? 0.17 : 0.26) : (e.trim ? 0.08 : 0.1), Lmax), rise = (duck ? 0.062 : 0.026) * Math.min(1, L / (duck ? 0.26 : 0.1) + 0.3), w = span;
     const s = new THREE.Shape(); s.moveTo(-L, -0.004);
     if (duck) { s.bezierCurveTo(-L * 0.55, 0.002, -0.06, rise * 0.55, 0.004, rise); s.lineTo(0.018, rise + 0.004); s.lineTo(0.022, rise - 0.006); s.bezierCurveTo(0.012, rise * 0.4, 0.004, 0.012, -0.004, -0.004); }
     else { s.bezierCurveTo(-L * 0.4, 0.0, -0.02, rise * 0.6, 0.006, rise); s.lineTo(0.016, rise - 0.004); s.bezierCurveTo(0.01, rise * 0.4, 0.002, 0.004, -0.004, -0.004); }
@@ -207,7 +207,7 @@ function wingParts(F, kind, e, span, footY, paintM, detail, hAt) {
     g.rotateY(-Math.PI / 2); g.translate(w / 2, 0, 0);
     // seat: each vertex follows the lid under it (x across, z along); the ends taper down into the lid
     const P = g.attributes.position;
-    for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), y = P.getY(i), end = Math.min(1, (w / 2 - Math.abs(x)) / 0.09); let d = hAt ? hAt(x, z) : deckY(F, x, e.z + z); if (!(d > e.y - 0.25 && d < e.y + 0.12)) d = e.y; P.setY(i, d - e.y + (y > 0.002 ? y * (0.35 + 0.65 * end) : y)); }   // (a bin the scan left empty: the edge's height)
+    for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), y = P.getY(i), end = Math.min(1, (w / 2 - Math.abs(x)) / 0.09); let d = hAt ? hAt(x, z) : deckY(F, x, e.z + z); if (!(d > e.y - 0.25 && d < e.y + 0.12)) d = e.y; P.setY(i, d - e.y + lift + (y > 0.002 ? y * (0.35 + 0.65 * end) : y)); }   // (a bin the scan left empty: the edge's height)
     P.needsUpdate = true; g.computeVertexNormals(); boxUV(g);
     const m = mesh(g, paintM || CARB, duck ? 'mod_ducktail' : 'mod_lipspoiler'); m.position.set(0, e.y, e.z - 0.005); G.add(m);
     return G;
@@ -262,8 +262,43 @@ function buildWing(F, kind, cast, paintM) {
   let bx0 = NB, bx1 = -1; for (let b = 0; b < NB; b++) if (F.deck[b * F.deckN + e.k] > e.y - 0.12) { bx0 = Math.min(bx0, b); bx1 = Math.max(bx1, b); }
   const deckW = bx1 >= bx0 ? (bx1 - bx0 + 1) / NB * F.W : F.W * 0.8;
   const body = kind === 'street' || kind === 'duck';
-  const span = body ? Math.min(deckW * 0.94 - 0.02, F.W * 0.9) : Math.min(deckW * 0.92 - 0.04, F.W * 0.86, kind === 'twin' ? 1.7 : 1.62);
-  if (body) for (const x of [-span * 0.42, 0, span * 0.42]) if (footY(x, e.z - 0.04) === null) return null;   // the lid is there, all across
+  let span = body ? Math.min(deckW * 0.94 - 0.02, F.W * 0.9) : Math.min(deckW * 0.92 - 0.04, F.W * 0.86, kind === 'twin' ? 1.7 : 1.62);
+  // [modshop] a body-colored spoiler sits on PAINT at the tail's top edge: from the rear forward, the first painted point on
+  // the center line is its edge; it may only run forward over painted lid (on a car whose rear glass reaches the tail, like a
+  // hatchback or a C6, only the strip of paint behind the glass carries it, so it is shorter, or not fitted)
+  let Lmax = 9;
+  if (body && cast) {
+    const P = /^(paint|paint2|plastic|carbon|coloured|textured)$/;
+    // first at the lid's own height (a trunk lid: the usual case), then lower (a car whose rear glass runs to the tail)
+    const tryAt = (tol, z0 = Math.min(F.rear - 0.03, e.z + 0.12), Lmin = 0.04) => {
+      let edge = null; for (let z = z0; z > e.z - 0.45; z -= 0.02) { const h = down(cast, 0, z); if (h && P.test(h.role) && h.p.y > e.y - tol) { edge = { z, y: h.p.y, role: h.role }; break; } }
+      if (!edge) return null;
+      let L = 0, last = edge.y; for (let d = 0.02; d <= 0.3; d += 0.02) { const h = down(cast, 0, edge.z - d); if (!h || !P.test(h.role) || Math.abs(h.p.y - last) > 0.05) break; last = h.p.y; L = d; }
+      return L >= Lmin ? { edge, L } : null;
+    };
+    // last, from the very tail: the scan's deck edge lies on rear glass that runs far back (a C6), and the painted deck behind
+    // it starts more than 12 cm back; it must be a real deck (12 cm of level paint), not a bumper's top
+    let tail = false, got = tryAt(0.07) || tryAt(0.3);
+    if (!got) { got = tryAt(0.3, F.rear - 0.03, 0.12); tail = !!got; }
+    if (!got) { F.wingWhy = `${kind}: no painted lid at the tail`; return null; }
+    let { edge, L } = got;
+    if (tail) {
+      // a tail found this way is rounded in plan: the spoiler runs only as wide as the paint is at its edge, moved up to 8 cm
+      // forward (onto the deck) where the tail is too narrow for the full span
+      const half = (z) => { let x = 0; for (let t = 0.02; t <= span / 2 + 0.001; t += 0.02) { const a = down(cast, t, z), b = down(cast, -t, z); if (!a || !b || !P.test(a.role) || !P.test(b.role) || Math.abs(a.p.y - edge.y) > 0.06 || Math.abs(b.p.y - edge.y) > 0.06) break; x = t; } return x; };
+      let best = { d: 0, x: half(edge.z - 0.02) };
+      for (let d = 0.02; d <= Math.min(0.08, L - 0.1) + 0.001 && best.x < span / 2 - 0.02; d += 0.02) { const x = half(edge.z - d - 0.02); if (x > best.x + 0.01) best = { d, x }; }
+      if (best.x < 0.3) { F.wingWhy = `${kind}: painted tail only ${(best.x * 200).toFixed(0)} cm wide`; return null; }
+      span = Math.min(span, best.x * 2 - 0.04);
+      const h = down(cast, 0, edge.z - best.d); edge = { ...edge, z: edge.z - best.d, y: h ? h.p.y : edge.y }; L -= best.d;
+    }
+    // a lid that is not paint under the spoiler's body (an MX-5's black deck cover): the spoiler is a bolted-on piece standing clear of it, shorter and
+    // with no feathered blend (a body-colored blend lying within millimeters of a dark lid flickers through it)
+    const lid = down(cast, 0, edge.z - Math.min(0.12, L * 0.6)), lidRole = lid ? lid.role : edge.role;   // the lid under the spoiler's body, not a trim strip at its edge
+    Lmax = L - 0.01; e = { ...e, z: edge.z, y: edge.y, trim: !/^(paint|paint2|coloured)$/.test(lidRole) }; F.wingTrim = e.trim ? lidRole : '';
+  }
+  // the lid is there across (2 of 3 rays meet it near the edge's height; a slot or a badge in the middle may not)
+  if (body && [-span * 0.42, 0, span * 0.42].filter((x) => footY(x, e.z - 0.02) !== null || footY(x, e.z - 0.06) !== null).length < 2) return null;
   // the lid's height for the body-colored spoilers: a grid of rays (smooth; a cell the rays miss takes the edge's height)
   let hAt = null;
   if (body && cast) {
@@ -271,7 +306,7 @@ function buildWing(F, kind, cast, paintM) {
     const li = (arr, v) => { if (v <= arr[0]) return [0, 0]; for (let i = 0; i < arr.length - 1; i++) if (v <= arr[i + 1]) return [i, (v - arr[i]) / (arr[i + 1] - arr[i])]; return [arr.length - 2, 1]; };
     hAt = (x, z) => { const [i, a] = li(XS, x), [j, b] = li(ZS, z); const v00 = G2[i][j], v10 = G2[i + 1][j], v01 = G2[i][j + 1], v11 = G2[i + 1][j + 1]; return (v00 * (1 - a) + v10 * a) * (1 - b) + (v01 * (1 - a) + v11 * a) * b; };
   }
-  const G = wingParts(F, kind, e, span, footY, paintM, true, hAt); if (!G) return null;
+  const G = wingParts(F, kind, e, span, footY, paintM, true, hAt, Lmax); if (!G) return null;
   G.name = 'mod_wing'; return G;
 }
 let LIPM = null;
