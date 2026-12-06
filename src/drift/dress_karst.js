@@ -8,7 +8,7 @@ import { KARST_FLOOR, KARST_GALLERY } from './maps_karst.js';
 import { buildKarstBridges } from './karst_bridges.js';
 import { instProp } from './dress_kit.js';
 import { karstMist, karstCloudSea } from './karst_mist.js';
-import { karstPines } from './karst_pines.js';
+import { karstPines, pineGeo } from './karst_pines.js';
 import { karstBamboo } from './karst_bamboo.js';
 import { karstBambooBridge, karstAtlasForest } from './karst_extras.js';
 import { karstOverhangs, karstGallery } from './karst_overhang.js';
@@ -401,11 +401,31 @@ export async function dressKarst(level, A) {
       // on its own: karst_bamboo.js.) Each culm stands on the drawn ground, off the road, behind the barriers, never under rock
       const bGround = (x, z, y) => { const g = Gd.drop(x, z, y + 8, y - 14); return g && !g.rock && !Gd.cover(x, g.y, z, 16) ? g : null; };
       const bOk = (x, z) => wallClear(x, z, 0.6) && !overKeep(x, z) && Gd.inBake(x, z);
-      stats.bamboo = await karstBamboo(level, groves, { far: Math.round(560 * Math.min(1, LK + 0.1)), ground: bGround, okAt: bOk, roadDist, reach: 24 }).catch((e) => { console.warn('[karst] bamboo failed', e); return 0; });
+      stats.bamboo = await karstBamboo(level, groves, { far: Math.round(560 * Math.min(1, LK + 0.1)), ground: bGround, okAt: bOk, roadDist, reach: 28, density: LK < 0.9 ? 0.8 : 1 }).catch((e) => { console.warn('[karst] bamboo failed', e); return 0; });
     }
     // [karstv7] a pine within reach of the road is solid at its trunk (the varied verges put more of them on the walls and
     // terraces beside it: the audit found 65 drawn only)
-    { let nc = 0; for (const it of pineItems) { const rd = roadDist(it[0], it[2], 18); if (rd >= 18 || rd < 6.5) continue; level.solids.push({ x: it[0], z: it[2], r: Math.max(0.3, 0.45 * (it[4] || 1)), rigid: true }); nc++; } stats.pineColliders = nc; }   // (none within 6.5 m of a line: never on the road)
+    const PT = [0, 1, 2, 3, 4, 5].map((v) => pineGeo(9100 + v * 37).pts);   // [kveg2] karstPines' six trunks (item i is variant i % 6)
+    { let nc = 0; for (const it of pineItems) { const rd = roadDist(it[0], it[2], 25); if (rd >= 25 || rd < 6.5) continue;   /* [kveg2] 25 m: past an open edge the car reaches ~19 m (the audit: 28 trunks at 15-23 m) */ level.solids.push({ x: it[0], z: it[2], r: Math.max(0.3, 0.45 * (it[4] || 1)), rigid: true }); nc++; if (it[6] && it[6].isQuaternion) { const t1 = PT[pineItems.indexOf(it) % 6], sc = it[4] || 1, q = new THREE.Vector3().copy(t1[1]).multiplyScalar(0.6 * sc).applyQuaternion(it[6]); if (Math.hypot(q.x, q.z) > 0.3) { level.solids.push({ x: it[0] + q.x, z: it[2] + q.z, r: Math.max(0.3, 0.4 * sc), rigid: true }); nc++; } } } stats.pineColliders = nc; }   // (none within 6.5 m of a line: never on the road)   // [kveg2] and up its leaning trunk (a face pine's trunk leaves its foot at once)
+    // [kveg] and where a leaning trunk itself passes through the corridor at body height (the audit: 19 cliff pines' trunks
+    // there drawn only, rooted on a bank above or below and leaning over the verge): a post at each such point of the trunk,
+    // only at its own height (y0 / y1), so a car on the road under a trunk high over it passes
+    { let nt = 0; const P = new THREE.Vector3(), Q0 = new THREE.Vector3(), Q1 = new THREE.Vector3(), M = new THREE.Matrix4(), S1 = new THREE.Vector3(), pr = {}, done = [];
+      const trunks = PT;
+      pineItems.forEach((it, i) => {
+        if (roadDist(it[0], it[2], 30) >= 30) return;
+        const sc = it[4] || 1, pts = trunks[i % 6]; M.compose(P.set(it[0], it[1], it[2]), it[6] && it[6].isQuaternion ? it[6] : new THREE.Quaternion(), S1.setScalar(sc));
+        for (let k = 0; k < pts.length - 1; k++) {
+          Q0.copy(pts[k]).applyMatrix4(M); Q1.copy(pts[k + 1]).applyMatrix4(M); const L = Q0.distanceTo(Q1), rr = Math.max(0.2, 0.3 * (1 - (k + 0.5) * 0.16) * sc);
+          for (let d = 0; d <= L; d += 0.4) {
+            P.copy(Q0).lerp(Q1, L > 0 ? d / L : 0); tr.project(P.x, P.z, -1, pr);
+            const yr = tr.y(pr.s), rw = tr.val('rw', pr.s); if (P.y < yr - 0.3 || P.y > yr + 1.6 || Math.abs(pr.t) > rw + 17) continue;
+            if (done.some((q) => Math.hypot(q[0] - P.x, q[1] - P.z) < 0.35)) continue; done.push([P.x, P.z]);
+            level.solids.push({ x: P.x, z: P.z, r: rr, rigid: true, y0: P.y - 0.3, y1: P.y + 0.3 }); nt++;
+          }
+        }
+      });
+      stats.pineTrunkColliders = nt; }
     vegDbg(level, 'pines', pineItems, 'tree');   // [kveg]
     stats.pines = karstPines(level, pineItems, mCanopy, { far: Math.round((LK < 0.9 ? 760 : 1100) * LK) });
   }
@@ -438,9 +458,9 @@ export async function dressKarst(level, A) {
         if (tr.tags.some((g) => SKY.includes(g.tag) && s0 > g.s0 - 20 && s0 < g.s1 + 20)) continue;
         for (const sd of [-1, 1]) {
           for (let k = 0; k < 2; k++) {   // the near and mid forest, 3D: 20-140 m off the road
-            if (RF2() > 0.62) continue;
+            if (RF2() > (LK < 0.9 ? 0.42 : 0.62)) continue;   // [kveg2] sparser on the laptop tiers (medium, mhigh)
             const off = tr.val('rw', s0) + 20 + Math.pow(RF2(), 1.15) * 120, p = road.pose(s0, sd * off), h = T.height(p.x, p.z);
-            if (!(h > floor - 10) || !Gd.inBake(p.x, p.z) || roadDist(p.x, p.z, 16) < 16 || overKeep(p.x, p.z)) continue;
+            if (!(h > floor - 10) || !Gd.inBake(p.x, p.z) || roadDist(p.x, p.z, 26) < 26 || overKeep(p.x, p.z)) continue;   // [kveg2] 26 m: crowns clear of the corridor past an open edge
             const g = slopeAt(p.x, p.z); if (g > 1.1) continue;
             const y = onGround(p.x, p.z, h); if (y === null) continue;
             const u = RF2(), steep = g > 0.45;   // pines on the steep ground and the ridges, broadleaves in the hollows
@@ -467,7 +487,8 @@ export async function dressKarst(level, A) {
         for (let k = 0; k < 2; k++) { if (RF2() < 0.35) continue; const u = rw + 2.6 + RF2() * (bench - 0.6), p = road.pose(s0 + RF2() * 2, zn.side * u), h = T.height(p.x, p.z), yr = tr.y(s0);
           if (Math.abs(h - yr) < 1.2 && !overKeep(p.x, p.z) && wallClear(p.x, p.z, 1.1)) { const y = onGround(p.x, p.z, h); if (y !== null) ferns.push([p.x, y - 0.12, p.z, RF2() * 6.283, 1, 1.5 + RF2() * 1.8, RF2() * 0.12]); } } }
       stats.atlasForest = karstAtlasForest(level, { trees, ferns: [] }, { farTrees: Math.round(700 * Math.min(1, LK + 0.1)), farFerns: 240 });
-      if (ferns.length) stats.ferns3d = await clingPlants(level, A, ferns, { far: 240 }).catch(() => 0);
+      if (ferns.length) stats.ferns3d = await clingPlants(level, A, ferns, { far: Math.round(150 * Math.min(1, LK + 0.1)) })   // [kveg2] (105 m: 240 drew 0.8 M fern triangles)
+        .catch(() => 0);
       vegDbg(level, 'cards', trees.map((t) => [t[0], t[1], t[2]]), 'card'); vegDbg(level, 'ferns', ferns);
       // the 3D trees: per species, instanced with a clustered far version, a deep damp green each
       const KT = { kt_blackpine: [0.95, 1.5], kt_pine: [0.95, 1.45], kt_cypress: [0.9, 1.35], kt_beech: [0.95, 1.45], kt_hornbeam: [1.05, 1.6], kt_walnut: [0.9, 1.3] };
@@ -479,7 +500,7 @@ export async function dressKarst(level, A) {
         if (roadDist(x, z, 24) < 24) { level.solids.push({ x, z, r: Math.max(0.25, 0.22 * sc), rigid: true }); nCol++; }   // a trunk within reach: solid
       }
       stats.trees3d = {};
-      for (const [kind, list] of byKind) { stats.trees3d[kind] = await instProp(level, A, kind, list, { chunk: true, far: Math.round((LK < 0.9 ? 700 : 900) * LK), lodDist: Math.round(110 * LK), cast: true }).catch((e) => { console.warn('[kveg] trees', kind, e); return 0; }); vegDbg(level, 'tree3d:' + kind, list, 'tree'); }
+      for (const [kind, list] of byKind) { stats.trees3d[kind] = await instProp(level, A, kind, list, { chunk: true, far: Math.round((LK < 0.9 ? 520 : 900) * LK), lodDist: Math.round((LK < 0.9 ? 80 : 90) * LK), cast: LK >= 0.9 }).catch((e) => { console.warn('[kveg] trees', kind, e); return 0; }); vegDbg(level, 'tree3d:' + kind, list, 'tree'); }   // [kveg2] the clustered far version past ~56 m and no shadows on the laptop tiers
       stats.trees3dCol = nCol;
     }
   }
@@ -561,7 +582,7 @@ export async function dressKarst(level, A) {
   if (T && T.height) {
     const RM = rng(5151), spots = [], nrm = new THREE.Vector3();
     for (let s0 = road.sStart - 10; s0 < road.sFinish + 10; s0 += 3.2) for (const sd of [-1, 1]) for (let k = 0; k < 3; k++) {
-      if (RM() > 0.55) continue;
+      if (RM() > 0.4) continue;   // [kveg2] (fewer patches)
       const off = tr.val('rw', s0) + 1.6 + Math.pow(RM(), 1.3) * 16, p = road.pose(s0 + (RM() - 0.5) * 3, sd * off), x = p.x, z = p.z;
       if (!Gd.inBake(x, z) || overKeep(x, z) || !wallClear(x, z, 0.4) || roadDist(x, z, 3.5) < 3.5) continue;
       T.normal(x, z, nrm, 1); if (nrm.y < 0.45 || nrm.y > 0.95) continue;

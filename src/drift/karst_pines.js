@@ -55,7 +55,7 @@ export function pineGeo(seed, lod = 0) {
   }
   if (!lod) for (const sg of [-1, 1]) put([0, 2, 6][Math.floor(r() * 3)], pts[5].clone().add(new THREE.Vector3(0, -0.5, 0)), (r() - 0.5) * 0.6 + (sg > 0 ? 0 : Math.PI), 0, 0.75 + r() * 0.2, sg * 0.95);   // laid back ~55 deg over the top
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setIndex(I); g.computeBoundingSphere();
-  return { pads: g, wood: merge(wood, false) };
+  return { pads: g, wood: merge(wood, false), pts };   // [kveg2] pts: the trunk polyline (colliders where it crosses the road corridor)
 }
 let _atlas = null;
 export function pineMaterial() {

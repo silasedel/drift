@@ -138,7 +138,7 @@ export function mossDecals(level, spots, mossTex, { lift = 0.035 } = {}) {
   const mat = new THREE.MeshStandardMaterial({ map: mossTex.map || null, normalMap: mossTex.normalMap || null, color: 0x8f9a70, roughness: 0.95, metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexColors: true, envMapIntensity: 0.4 });
   mat.name = 'karst:moss-decal';
   if (mat.map) { mat.map = mat.map.clone(); mat.map.wrapS = mat.map.wrapT = THREE.RepeatWrapping; mat.map.needsUpdate = true; }
-  const N = 7, CH = 400, chunks = new Map(), nrm = new THREE.Vector3();
+  const N = 4, CH = 160, chunks = new Map(), nrm = new THREE.Vector3();   // [kveg2] a 4 x 4 drape (32 triangles), 160 m chunks shown within 240 m
   for (const [cx, cz, r, seed] of spots) {
     const key = Math.floor(cx / CH) * 1000 + Math.floor(cz / CH); let c = chunks.get(key); if (!c) chunks.set(key, (c = { P: [], C: [], U: [], I: [] }));
     const o = c.P.length / 3, rot = (seed || 0) * 6.283, cr = Math.cos(rot), sr = Math.sin(rot);
@@ -152,10 +152,12 @@ export function mossDecals(level, spots, mossTex, { lift = 0.035 } = {}) {
     }
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = o + j * (N + 1) + i, b = a + 1, d = a + N + 1, e = d + 1; c.I.push(a, d, b, b, d, e); }
   }
-  let n = 0;
+  let n = 0; const meshes = [];
   for (const c of chunks.values()) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(c.P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c.C, 4)); g.setAttribute('uv', new THREE.Float32BufferAttribute(c.U, 2)); g.setIndex(c.I); g.computeVertexNormals(); g.computeBoundingSphere();
-    const m = new THREE.Mesh(g, mat); m.name = 'karst:moss-decal'; m.receiveShadow = true; m.castShadow = false; m.renderOrder = 2; m.userData.noProbe = true; level.root.add(m); n++;
+    const m = new THREE.Mesh(g, mat); m.name = 'karst:moss-decal'; m.receiveShadow = true; m.castShadow = false; m.renderOrder = 2; m.userData.noProbe = true; level.root.add(m); meshes.push(m); n++;
   }
+  const R2 = (240 + CH * 0.71) ** 2; let acc = 1;
+  level.updaters.push((dt, t, cam) => { if (!cam || (acc += dt || 0.016) < 0.4) return; acc = 0; for (const m of meshes) { const c = m.geometry.boundingSphere.center, dx = c.x - cam.position.x, dz = c.z - cam.position.z; m.visible = dx * dx + dz * dz < R2; } });
   return n;
 }

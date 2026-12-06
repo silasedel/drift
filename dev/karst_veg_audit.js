@@ -114,3 +114,22 @@ export async function hit({ s, t = 0, speed = 18, secs = 2.4, name = 'kv_hit', e
   return { target: target && { s: Math.round(L.track.project(target.x, target.z, -1, {}).s - r.sStart), r: +target.r.toFixed(3), h: +target.h.toFixed(1) }, s, t: +t.toFixed(2), broke: (L.kvegBamboo ? L.kvegBamboo.broke() : 0) - broke0, hits, v0, v1: speeds[speeds.length - 1], speeds: speeds.filter((_, k) => k % 6 === 0), frames: frames.length };
 }
 const q0 = (a) => a || 0;
+
+// GPU A/B in one page: each config hides meshes by name prefix (or turns their shadows off), measured back to back and
+// interleaved over `rounds` (the GPU is shared): configs [{ name, hide: [prefix], noShadow: [prefix] }] ('scatter': the
+// generic roadside planting). Per config: the median and mean GPU ms over the points and rounds, and the triangles (M).
+export async function ab(configs, points = [0.1, 0.3, 0.5, 0.75, 0.95], rounds = 2) {
+  const S = await import('/dev/sakura_polish.js'), L = G().level, res = {};
+  const match = (o, list) => list.some((p) => (p === 'scatter' ? L.scatter && o === L.scatter.group : p === 'terrain' ? L.terrain && o === L.terrain.mesh : (o.name || '').startsWith(p)));
+  for (let r = 0; r < rounds; r++) for (const c of configs) {
+    const hid = [], sh = [];
+    L.root.traverse((o) => { if (c.hide && match(o, c.hide) && o.visible) { o.visible = false; hid.push(o); } if (c.noShadow && o.isMesh && match(o, c.noShadow) && o.castShadow) { o.castShadow = false; sh.push(o); } });
+    const out = await S.perf(points, 16);
+    for (const o of hid) o.visible = true; for (const o of sh) o.castShadow = true;
+    const q = res[c.name] || (res[c.name] = { ms: [], tris: [] }); for (const p of out) { if (p.gpuMs != null) q.ms.push(p.gpuMs); q.tris.push(p.tris); }
+  }
+  const med = (a) => { const b = [...a].sort((x, y) => x - y); return b.length ? +b[b.length >> 1].toFixed(2) : null; };
+  const avg = (a) => +(a.reduce((s, x) => s + x, 0) / Math.max(1, a.length)).toFixed(2);
+  const lo = (a) => { const b = [...a].sort((x, y) => x - y); return b.length ? +b[Math.floor(b.length / 4)].toFixed(2) : null; };   // the lower quartile: the least disturbed by the shared GPU
+  return Object.fromEntries(Object.entries(res).map(([k, v]) => [k, { p25: lo(v.ms), med: med(v.ms), mean: avg(v.ms), tris: avg(v.tris) }]));
+}

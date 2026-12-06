@@ -36,6 +36,7 @@ try {
       if (step.shots) return K.shots(step.shots);
       if (step.hit) return K.hit(step.hit);
       if (step.perf) return S.perf(step.perf);
+      if (step.ab) return K.ab(step.ab, step.points, step.rounds);   // GPU A/B: [{ name, hide, noShadow }]
       if (step.js) return (new Function('g', 'return (async () => {' + step.js + '})()'))(window.__game);
       return null;
     }, { step, tier });

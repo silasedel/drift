@@ -191,7 +191,7 @@ export async function karstBamboo(level, groves, { far = 520, near = 110, seed =
     }
     for (let k = 0, nf = R() < 0.6 ? 1 + Math.floor(R() * 2) : 0; k < nf; k++) {
       const a = R() * TAU, d = R() * rad, x = gv.x + Math.cos(a) * d, z = gv.z + Math.sin(a) * d, b = R() * TAU, L = 4 + R() * 6;
-      const x2 = x + Math.cos(b) * L, z2 = z + Math.sin(b) * L; if (okAt && (!okAt(x, z) || !okAt(x2, z2))) continue;
+      const x2 = x + Math.cos(b) * L, z2 = z + Math.sin(b) * L; if (roadDist && Math.min(roadDist(x, z, 21), roadDist(x2, z2, 21)) < 21) continue; if (okAt && (!okAt(x, z) || !okAt(x2, z2))) continue;
       const g1 = ground ? ground(x, z, gv.y) : { y: gv.y }, g2 = ground ? ground(x2, z2, gv.y) : { y: gv.y }; if (!g1 || !g2) continue;
       const r0 = 0.035 + R() * 0.03, dir = V.set(x2 - x, g2.y - g1.y, z2 - z), Lr = dir.length(); dir.normalize();
       Q.setFromUnitVectors(UP, dir); M.compose(new THREE.Vector3(x, g1.y + r0 * 0.6, z), Q, S.set(r0, Lr, r0));
@@ -201,7 +201,7 @@ export async function karstBamboo(level, groves, { far = 520, near = 110, seed =
   if (!culms.length) return 0;
   // ---- the sets
   const FAR = far * Math.min(1, LK + 0.1), sets = [];
-  const culmSets = culmL.map((L, v) => (L.length ? makeSet(level, 'karst:bamboo-culm', L, [[culmN[v], mCulm, 0, nearD, true], [culmF, mCulm, nearD, FAR, false]]) : null));
+  const culmSets = culmL.map((L, v) => (L.length ? makeSet(level, 'karst:bamboo-culm', L, [[culmN[v], mCulm, 0, nearD, false], [culmF, mCulm, nearD, FAR, false]]) : null));   // [kveg2] no shadows from the culms (a grove of thin tubes in every shadow pass)
   const crownSets = crownL.map((L, v) => (L.length ? makeSet(level, 'karst:bamboo-leaf', L, [[crownN[v], mLeaf, 0, nearD, false], [crownF[v], mLeaf, nearD, FAR, false]]) : null));
   const litSet = litL.length ? makeSet(level, 'karst:bamboo-litter', litL, [[litterGeo(7), mLitter, 0, Math.min(140, FAR), false]]) : null;
   const fallSet = fallenL.length ? makeSet(level, 'karst:bamboo-culm', fallenL, [[culmF, mCulm, 0, Math.min(220, FAR), false]]) : null;
