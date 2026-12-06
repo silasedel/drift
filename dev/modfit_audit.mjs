@@ -55,9 +55,10 @@ try {
         g.dress(M, car);
         return out;
       }, [id, PARTS]);
-      const why = await p.evaluate(async (id) => { const F = (await import('/src/drift/carmods.js')).FIT.get(id) || {}; return { roof: F.roofWhy, skirts: F.skirtWhy, vent: F.ventWhy, lip: F.lipWhy, fmic: F.fmicWhy, fmicInfo: F.fmicInfo, lipInfo: F.lipInfo, W: (window.__game.carOf(id).dims || {}).width }; }, id);
+      const why = await p.evaluate(async (id) => { const F = (await import('/src/drift/carmods.js')).FIT.get(id) || {}; return { roof: F.roofWhy, skirts: F.skirtWhy, vent: F.ventWhy, wing: F.wingWhy, lip: F.lipWhy, fmic: F.fmicWhy, fmicInfo: F.fmicInfo, lipInfo: F.lipInfo, W: (window.__game.carOf(id).dims || {}).width }; }, id);
       if (why.lipInfo) console.log(`  ${id} lip: ${why.lipInfo.w} m wide (car ${why.W}), outer edge ${why.lipInfo.half} m from center`);
       if (why.fmicInfo) console.log(`  ${id} fmic: ${why.fmicInfo.w} x ${why.fmicInfo.h} m, tanks ${why.fmicInfo.tanks}`);
+      for (const k of ['gt', 'street', 'duck']) if (r[k] && r[k].miss && why.wing) console.log(`  ${id} ${k}: ${why.wing}`);
       for (const k of ['roof', 'skirts', 'vent', 'lip', 'fmic']) if (r[k] && r[k].miss && why[k]) console.log(`  ${id} ${k}: ${why[k]}`);
       if (r.gt && r.gt.aero) console.log(`  ${id} factory aero hidden under an aftermarket wing: ${r.gt.aero} faces`);
       for (const [k, v] of Object.entries(r)) { if (v.miss) (miss[k] = miss[k] || []).push(id); if (v.issues.length) (bad[k] = bad[k] || []).push(`${id}(${v.issues.join(',')})`); }
