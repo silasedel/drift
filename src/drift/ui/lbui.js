@@ -42,8 +42,16 @@ export function resultsBoard(M, panel, r, before) {
   const RANKED = 50;
   const ranked = (list, rank, mine) => {
     if (!box.isConnected) return;
-    const you = mine < 0 || mine >= TOP_RESULTS ? `<div class="lbp-gap"></div><div class="lbp-r new"><em>${rank > RANKED ? '—' : rank}</em><span>${esc(lb.lastName() || 'YOU')}${r._lbNotBest ? ' · THIS RUN' : ''}</span><b>${val(Math.round(r.score))}</b></div>` : '';   // [lb2] any run not listed as a row
-    box.innerHTML = head() + rowsHtml(list, mine) + you;
+    // [lbr] a run the board doesn't list (not the player's best: each player shows once) is slotted in where its score
+    // falls, as its own lit row; only past 10th place does it sit under the gap, with that real place
+    let L = list, at = mine;
+    if (at < 0) {
+      const sc = Math.round(r.score), row = { name: (lb.lastName() || 'YOU') + (r._lbNotBest ? ' · THIS RUN' : ''), score: sc, car: '', created_at: '' };
+      at = list.findIndex((x) => x.score < sc); if (at < 0) at = list.length;
+      L = [...list.slice(0, at), row, ...list.slice(at)];
+    }
+    const you = at >= TOP_RESULTS ? `<div class="lbp-gap"></div><div class="lbp-r new"><em>${at + 1 > RANKED ? '—' : at + 1}</em><span>${esc(L[at].name)}</span><b>${val(L[at].score)}</b></div>` : '';
+    box.innerHTML = head() + rowsHtml(L, at < TOP_RESULTS ? at : -1) + you;
     refocus(M);
   };
   const auto = async () => {
