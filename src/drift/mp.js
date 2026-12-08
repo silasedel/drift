@@ -27,7 +27,7 @@ export function normCode(s) { return String(s || '').toUpperCase().replace(/[^A-
 export class Multiplayer {
   constructor(game) {
     this.g = game; this.code = null; this.me = Math.random().toString(36).slice(2, 10);
-    this.peers = new Map(); this.seen = new Map(); this.brokers = []; this.n = 0; this.sendT = 0; this.uiT = 0; this.clock = 0;
+    this.peers = new Map(); this.seen = new Map(); this.brokers = []; this.n = 0; this.sendT = 0; this.uiT = 0; this.clock = performance.now() / 1000;   // [sync] a real clock (seconds): the shared start time is set in it
     this.onChange = null;                                     // menus refresh hook
     // [mp] modes, chosen by the lobby's host: 'ghost' = see-through cars, no contact, everyone starts on the same spot;
     // 'real' = solid cars that hit each other, starting side by side on a grid
@@ -54,7 +54,7 @@ export class Multiplayer {
     // [mpfix] a tab in the background gets no animation frames: keep the lobby alive from a timer (state at 1 Hz, the group
     // start), so the others neither drop this player nor wait on it, and the host's next race still pulls it along
     this._upd = performance.now();
-    setInterval(() => { if (!this.code || performance.now() - this._upd < 1500) return; try { this.clock += 1; this.sendState(); this.groupTick(1); } catch (e) { /* next tick */ } }, 1000);
+    setInterval(() => { if (!this.code || performance.now() - this._upd < 1500) return; try { this.clock = performance.now() / 1000; this.sendState(); this.groupTick(1); } catch (e) { /* next tick */ } }, 1000);
   }
   get name() { return leaderboard.lastName() || 'PLAYER'; }
   get active() { return !!this.code; }
@@ -132,13 +132,24 @@ export class Multiplayer {
       if (!this.group || this.group.id !== d.id) { this.group = { id: d.id, map: String(d.map || ''), started: false, host: false }; this.joinGroupRun(); }
       return;
     }
-    if (d.t === 'start' && d.ho && this.group && this.group.id === d.id && !this.group.started) { this.group.started = true; this.releaseHold(); return; }
+    if (d.t === 'start' && d.ho && this.group && this.group.id === d.id && !this.group.started) {
+      // [sync] GO at the host's shared instant d.at (host clock), mapped to ours with the measured offset
+      const H = this.peers.get(d._s); this.group.started = true;
+      if (Number.isFinite(d.at) && H && Number.isFinite(H.coff)) this.group.goLocal = d.at - H.coff; else this.releaseHold(); this.lastSync = { at: d.at, coff: H && H.coff, goLocal: this.group.goLocal, rx: this.clock };
+      this.syncTick(); return;
+    }
     // [mpfix] latency probe: every 2 s each player pings, everyone answers at once; half the round trip is how far ahead a
     // remote car is predicted
-    if (d.t === 'pi') { if (Number.isFinite(d.tm)) this.send({ t: 'po', to: d._s, tm: d.tm }); return; }
+    if (d.t === 'pi') { if (Number.isFinite(d.tm)) this.send({ t: 'po', to: d._s, tm: d.tm, t1: r3(this.clock) }); return; }
     if (d.t === 'po') {
       const p = this.peers.get(d._s); if (d.to !== this.me || !p || !Number.isFinite(d.tm)) return;
-      const rtt = Math.min(1.5, Math.max(0.01, this.clock - d.tm)); p.rtt = p.rtt == null ? rtt : rtt < p.rtt ? p.rtt + (rtt - p.rtt) * 0.5 : p.rtt + (rtt - p.rtt) * 0.15; return;
+      const rtt = Math.min(1.5, Math.max(0.01, this.clock - d.tm)); p.rtt = p.rtt == null ? rtt : rtt < p.rtt ? p.rtt + (rtt - p.rtt) * 0.5 : p.rtt + (rtt - p.rtt) * 0.15;
+      // [sync] NTP-style clock offset (their clock minus mine): ((t1 - t0) + (t2 - t3)) / 2, t2 = t1 (they answer at once);
+      // the median of the last 9 samples
+      // (NTP's clock filter: the samples with the shortest round trips, since a reply held up by a busy frame (a map
+      // loading) skews its offset by half the hold; the median of the 5 quickest of the last 15)
+      if (Number.isFinite(d.t1)) { const o = ((d.t1 - d.tm) + (d.t1 - this.clock)) / 2, S = p.offs || (p.offs = []); S.push([rtt, o]); if (S.length > 15) S.shift(); const q = S.slice().sort((a, b) => a[0] - b[0]).slice(0, 5).map((x) => x[1]).sort((a, b) => a - b); p.coff = q[q.length >> 1]; }
+      return;
     }
     if (d.t === 'ch') { const p = this.peers.get(d._s); if (p && typeof d.tx === 'string') this.addChat(p.name, d.tx, false); return; }   // [chat] from a known player only
     if (d.t !== 'st') return;
@@ -257,12 +268,12 @@ export class Multiplayer {
   update(dt) {
     this.frame = (this.frame || 0) + 1;
     if (!this.code) { this.badge.hidden = true; return; }
-    this.clock += dt; this._upd = performance.now();
+    this.clock = performance.now() / 1000; this._upd = performance.now();
     const g = this.g, inRun = RUN.has(g.state) && !!g.run;
     // send
     this.sendT -= dt;
     if (this.sendT <= 0) { this.sendT = inRun && g.state !== 'paused' ? 1 / SEND_HZ : g.state === 'results' ? 0.5 : 1; this.sendState(); }
-    if (this.peers.size && (this.pingT = (this.pingT || 0) - dt) <= 0) { this.pingT = 2; this.send({ t: 'pi', tm: r3(this.clock) }); }
+    if (this.peers.size && (this.pingT = (this.pingT || 0) - dt) <= 0) { this.pingT = [...this.peers.values()].some((p) => !p.offs || p.offs.length < 9) ? 0.4 : 2; this.send({ t: 'pi', tm: r3(this.clock) }); }   // [sync] quick pings until each clock offset has 9 samples
     // [mpfix] the host left: after 4 s without one, the player with the lowest id takes over (picks the next race)
     if (!this.host && this.peers.size) { if (this.hostPresent()) this.noHostT = 0; else if ((this.noHostT = (this.noHostT || 0) + dt) > 4 && [...this.peers.keys()].every((id) => id > this.me)) { this.host = true; ss.set(HOST_KEY, this.code); this.changed(); } }
     this.groupTick(dt);
@@ -288,7 +299,7 @@ export class Multiplayer {
   }
   groupTick(dt) {
     const G = this.group, g = this.g; if (!G) return;
-    if (G.started) { if (G.host && this.clock - G.startT < 10 && (G.goT -= dt) <= 0) { G.goT = 1; this.send({ t: 'start', id: G.id, ho: 1 }); } return; }   // late or lossy peers
+    if (G.started) { if (G.host && this.clock - G.startT < 10 && (G.goT -= dt) <= 0) { G.goT = 1; this.send({ t: 'start', id: G.id, ho: 1, at: r3(G.goLocal) }); } this.syncTick(); return; }   // late or lossy peers
     if (!G.host) {
       if (G.map !== g.mapId && g.state !== 'loading' && this.clock - (G.tryT || 0) > 3) this.joinGroupRun();
       // the host is already racing (we missed 'start'), or nobody answered for too long: go
@@ -300,7 +311,22 @@ export class Multiplayer {
     for (const id of [...G.members]) if (!this.peers.has(id)) G.members.delete(id);
     const meReady = !!(g.run && g.run.hold && g.mapId === G.map);
     const allReady = [...G.members].every((id) => this.peers.get(id).rd === G.id);
-    if (meReady && (allReady || this.clock - G.t0 > GROUP_WAIT)) { G.started = true; G.startT = this.clock; G.goT = 1; this.send({ t: 'start', id: G.id, ho: 1 }); this.send({ t: 'start', id: G.id, ho: 1 }); this.releaseHold(); }
+    if (meReady && (allReady || this.clock - G.t0 > GROUP_WAIT)) {
+      // [sync] everyone is ready (or 25 s passed: the stragglers are left out of this start). GO at one instant on the host's
+      // clock: 3 s of countdown plus enough lead for the message to reach everyone (the slowest round trip + 0.4 s)
+      for (const id of [...G.members]) if (this.peers.get(id).rd !== G.id) G.members.delete(id);
+      let rt = 0; for (const p of this.peers.values()) rt = Math.max(rt, p.rtt || 0.3);
+      G.started = true; G.startT = this.clock; G.goT = 1; G.goLocal = this.clock + 3 + Math.min(1.5, rt + 0.4);
+      this.send({ t: 'start', id: G.id, ho: 1, at: r3(G.goLocal) }); this.send({ t: 'start', id: G.id, ho: 1, at: r3(G.goLocal) }); this.syncTick();
+    }
+  }
+  // [sync] a synchronized start: WAITING FOR PLAYERS until 3 s before the shared GO, then the countdown is pinned to it
+  // every frame (3, 2, 1 on the same instants on every screen, GO at goLocal)
+  syncTick() {
+    const G = this.group, R = this.g.run; if (!G || G.goLocal == null || !R || this.g.mapId !== G.map) return;
+    const left = G.goLocal - this.clock;
+    if (R.hold) { if (left <= 3) { R.hold = false; this.g.hud && this.g.hud.banner && this.g.hud.banner(''); } else return; }
+    if (this.g.state === 'countdown' && left > -0.5) R.countdown = 0.4 + Math.max(0, left);
   }
   joinGroupRun() {
     const G = this.group, g = this.g; if (!G) return; G.tryT = this.clock;
