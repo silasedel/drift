@@ -1530,3 +1530,4 @@ body:has(.fm-loading:not(.out)) .mp-tags { visibility: hidden; }
 .rs-mp-wait i { width: 8px; height: 8px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 8px var(--acc); animation: mp-live 1.6s ease-in-out infinite; }
 @media (max-width: 760px) { .rs-mp-h, .rs-mp-r { grid-template-columns: minmax(6rem, 1fr) minmax(4.5rem, 0.7fr) minmax(4.5rem, 0.7fr); } }
 .mp-chatbox .mp-chatbin { width: 100%; box-sizing: border-box; font: 600 0.9rem/1.2 system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: 0.02em; text-transform: none; font-style: normal; padding: 0.45rem 0.6rem; }
+.mp-p .mp-kick { color: #ff8a80; border-color: rgba(255, 75, 62, 0.45); }   /* [kick] */

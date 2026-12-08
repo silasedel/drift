@@ -334,7 +334,7 @@ export class Menus {
           <p class="mp-err"></p>
           <div class="mp-foot"><span>Driving as <b>${name}</b></span><button class="fm-b mp-name"><span>CHANGE NAME</span></button><button class="fm-b mp-close"><span>CLOSE</span></button></div>`;
         const inp = P.querySelector('.mp-join input');
-        const join = () => { const c = normCode(inp.value); if (c.length < 4) { P.querySelector('.mp-err').textContent = 'Codes are 4 characters.'; inp.focus(); return; } mp.join(c); draw(); };
+        const join = () => { const c = normCode(inp.value); if (c.length < 4) { P.querySelector('.mp-err').textContent = 'Codes are 4 characters.'; inp.focus(); return; } if (mp.isBanned && mp.isBanned(c)) { P.querySelector('.mp-err').textContent = 'The host removed you from that lobby.'; return; } mp.join(c); draw(); };
         inp.addEventListener('input', () => { inp.value = normCode(inp.value); });
         inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); join(); } });
         P.querySelector('.mp-join button').onclick = join;
@@ -344,7 +344,7 @@ export class Menus {
         const rows = ps.length ? ps.map((p) => {
           const where = p.state === 'menu' ? 'in menus' : p.state === 'loading' ? 'loading' : mapName(p.map) ? 'driving ' + esc(mapName(p.map)) : 'driving';
           const can = p.map && mapName(p.map) && !(g.mapId === p.map && ['play', 'countdown', 'paused'].includes(g.state));
-          return `<div class="mp-p"><b>${esc(p.name)}</b><span>${p.host ? 'host · ' : ''}${where}${p.score && p.map ? ' · ' + p.score.toLocaleString() : ''}</span>${can ? `<button class="fm-b mp-go" data-map="${esc(p.map)}"><span>JOIN MAP</span></button>` : ''}</div>`;
+          return `<div class="mp-p"><b>${esc(p.name)}</b><span>${p.host ? 'host · ' : ''}${where}${p.score && p.map ? ' · ' + p.score.toLocaleString() : ''}</span>${can ? `<button class="fm-b mp-go" data-map="${esc(p.map)}"><span>JOIN MAP</span></button>` : ''}${mp.host ? `<button class="fm-b mp-kick" data-id="${esc(p.id)}"><span>KICK</span></button>` : ''}</div>`;   // [kick] the host only
         }).join('') : '<div class="mp-p empty">Waiting for players: share the code.</div>';
         const nP = ps.length + 1;   // [mpfix] you are still in the lobby after DONE: only LEAVE LOBBY takes you out
         P.innerHTML = `<h3>LOBBY</h3><div class="mp-inlobby"><i></i><b>IN LOBBY · ${mp.code}</b><span>${nP} PLAYER${nP === 1 ? '' : 'S'}</span></div><div class="mp-code">${mp.code}</div><p class="mp-st">${mp.connected ? 'Connected' : 'Connecting…'} · tell a friend to open the game, choose MULTIPLAYER and enter this code</p>
@@ -356,6 +356,7 @@ export class Menus {
         { const slot = P.querySelector('.mp-chat-slot'), keep = P._chat; if (keep) { slot.replaceWith(keep); mp.chatSubs.add(keep._draw); keep._draw(); if (foc) { const i = keep.querySelector('input'); i.focus(); try { i.setSelectionRange(i.value.length, i.value.length); } catch (e) { /* */ } } } else P._chat = mp.chatBox(slot); }   // [chat] the lobby's chat (kept across redraws, so a half-typed message survives)
         P.querySelector('.mp-leave').onclick = () => { mp.leave(); draw(); };
         P.querySelectorAll('.mp-m').forEach((b) => { b.onclick = () => { mp.setMode(b.dataset.m); draw(); }; });
+        P.querySelectorAll('.mp-kick').forEach((b) => { b.onclick = () => { mp.kick(b.dataset.id); draw(); }; });
         P.querySelectorAll('.mp-go').forEach((b) => { b.onclick = () => { close(); this.launch(b.dataset.map); }; });
       }
       P.querySelectorAll('button').forEach((b) => { b.dataset.nav = ''; });

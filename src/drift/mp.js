@@ -13,6 +13,7 @@ import { leaderboard } from './leaderboard.js';
 const NS = 'driftworld-mp-v1/', CODE_KEY = 'driftworld.mp.code', HOST_KEY = 'driftworld.mp.host', MODE_KEY = 'driftworld.mp.mode', ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const PEER_TIMEOUT = 8, SEND_HZ = 20, GROUP_WAIT = 25, RUN = new Set(['play', 'countdown', 'paused']);
 const CHAT_MAX = 80, CHAT_LOG = 30, CHAT_FADE = 6;   // [chat] message length, log size, seconds a message stays in the feed
+const BAN_KEY = 'driftworld.mp.banned';   // [kick] lobby codes this tab was removed from (sessionStorage)
 const PRED_MAX = 0.45, SMOOTH_T = 0.09, SNAP_D = 7;   // [mpfix] dead reckoning: at most 0.45 s ahead; the drawn car eases onto the prediction in ~90 ms; teleports past 7 m
 const r3 = (x) => Math.round(x * 1000) / 1000;
 // [mpfix] host flag per tab (sessionStorage): two tabs of one browser share localStorage, and both used to think they were the host
@@ -71,8 +72,29 @@ export class Multiplayer {
     this.restyle(); this.sendT = 0; this.changed(); return true;
   }
   restyle() { for (const p of this.peers.values()) if (p.ghost && p.ghost.style !== this.mode) this.dropGhost(p, true); }
+  // ---- [kick] the host removes a player: it is told to leave and the host ignores it from then on (this session); the
+  // kicked tab remembers the code (sessionStorage) and will not rejoin it. A kick counts only from the lobby's host
+  // (the player claiming host; with two claims, the lower id, the same rule as above), never from anyone else.
+  banned() { try { return JSON.parse(ss.get(BAN_KEY) || '[]'); } catch (e) { return []; } }
+  isBanned(code) { return this.banned().includes(normCode(code)); }
+  kick(id) {
+    if (!this.host || !this.peers.has(id)) return false;
+    (this.bans || (this.bans = new Set())).add(id);
+    this.send({ t: 'kick', to: id, ho: 1 }); this.send({ t: 'kick', to: id, ho: 1 });
+    const p = this.peers.get(id); this.dropGhost(p); this.peers.delete(id); if (this.group && this.group.members) this.group.members.delete(id);
+    this.changed(); return true;
+  }
+  lobbyHost() { let h = null; for (const p of this.peers.values()) if (p.host && (!h || p.id < h.id)) h = p; return h; }
+  kicked() {
+    const code = this.code; if (!code) return;
+    const b = this.banned(); if (!b.includes(code)) { b.push(code); ss.set(BAN_KEY, JSON.stringify(b)); }
+    this.leave();
+    const g = this.g, msg = 'Removed from the lobby by the host.';
+    try { if (RUN.has(g.state) && g.hud && g.hud.toast) g.hud.toast('REMOVED FROM THE LOBBY', 'by the host', 3.5); else if (g.menus && g.menus.toastModal) g.menus.toastModal(msg); } catch (e) { /* menus gone */ }
+  }
   join(code, auto = false) {
     code = normCode(code); if (code.length < 4) return false;
+    if (this.isBanned(code)) return false;   // [kick] removed from this lobby earlier this session
     if (!auto) this.explicit = true;   // [mpb] joined or created from the lobby panel this session
     if (code === this.code) return true;
     this.leave(true);
@@ -102,6 +124,8 @@ export class Multiplayer {
   recv(d) {
     if (!d || d._s === this.me || typeof d._s !== 'string') return;
     const last = this.seen.get(d._s) || 0; if (!(d._n > last)) return; this.seen.set(d._s, d._n);
+    if (this.bans && this.bans.has(d._s)) { if (this.host && this.clock - (this.banT || -9) > 2) { this.banT = this.clock; this.send({ t: 'kick', to: d._s, ho: 1 }); } return; }   // [kick] still here: told again, otherwise ignored
+    if (d.t === 'kick') { const H = this.lobbyHost(); if (d.to === this.me && !this.host && H && H.id === d._s) this.kicked(); return; }   // [kick] only the lobby's host
     if (d.t === 'bye') { const p = this.peers.get(d._s); if (p) { this.dropGhost(p); this.peers.delete(d._s); this.changed(); } return; }
     // [mp] group start: the host's 'go' loads everyone into its map; its 'start' releases the grid once all are on the line
     if (d.t === 'go' && d.ho && !this.host && typeof d.id === 'string') {
