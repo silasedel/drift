@@ -1327,20 +1327,42 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .fm-diff.d-practice em { display: none; }
 
 /* [mp] multiplayer: corner badge, ghost name tags, lobby panel */
-.mp-badge { position: fixed; top: 14px; right: 16px; z-index: 60; display: flex; align-items: center; gap: 8px; padding: 7px 12px 7px 10px; border-radius: 999px;
-  background: rgba(10, 12, 16, 0.72); border: 1px solid rgba(255, 255, 255, 0.14); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-  color: #e9edf2; font: 600 12px/1 system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: 0.06em; cursor: pointer; user-select: none; max-width: 46vw; white-space: nowrap; overflow: hidden; }
-/* [hudfit] the badge is toggled with the `hidden` attribute, which the display: flex above overrode: an empty, padded, bordered
-   pill sat in the top-right corner of every screen (menus, garage, over the HUD's SCORE) whenever no lobby was open */
 .mp-badge[hidden] { display: none !important; }
-.mp-badge b { font-weight: 800; color: #fff; }
-.mp-badge span { color: #aab3bd; overflow: hidden; text-overflow: ellipsis; text-transform: none; letter-spacing: 0.02em; }
-.mp-badge em { font-style: normal; font-weight: 800; color: #ff4b3e; margin-left: 2px; letter-spacing: 0.14em; }
-.mp-badge .dot { width: 8px; height: 8px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 8px #3ddc84; flex: none; }
-.mp-badge.off .dot { background: #f5b83d; box-shadow: 0 0 8px #f5b83d; }
-/* [mpb] in a run: the middle of the left edge, which no HUD uses (time top left, score top right, drift block top center,
-   coach and hints bottom center, minimap bottom left, dash bottom right) */
-.mp-badge.ingame { pointer-events: none; opacity: 0.82; top: 50%; bottom: auto; right: auto; left: calc(env(safe-area-inset-left, 0px) + 12px); transform: translateY(-50%); max-width: min(17rem, 30vw); }
+/* [mpbadge] the lobby badge: the game's italic display type, accent red, a live dot, code, players. Menus, garage, pause and
+   results: the top right corner (nothing is drawn there on any of them). Driving: top left, under the TIME block (the HUD
+   has time top left, score top right, the angle gauge top center, minimap and corner calls bottom left, tach bottom right) */
+.mp-badge { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 14px); right: calc(env(safe-area-inset-right, 0px) + 16px); z-index: 60; display: flex; align-items: center; gap: 11px;
+  padding: 8px 16px 9px 13px; background: linear-gradient(100deg, rgba(10, 10, 14, 0.86), rgba(10, 10, 14, 0.66)); border-left: 4px solid var(--acc);
+  box-shadow: 0 0 18px rgba(255, 45, 85, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.08); transform: skewX(-8deg); cursor: pointer; user-select: none; max-width: min(22rem, 40vw); white-space: nowrap; }
+.mp-badge > * { transform: skewX(8deg); }
+.mp-badge > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.mp-badge b { font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 1.25rem; line-height: 1; letter-spacing: 0.04em; color: #fff; }
+.mp-badge b em { font-style: italic; color: var(--acc-hi); margin-left: 0.45em; letter-spacing: 0.12em; text-shadow: 0 0 10px rgba(255, 45, 85, 0.6); }
+.mp-badge span { font: 700 0.66rem/1.1 var(--body, system-ui), system-ui, sans-serif; letter-spacing: 0.14em; color: #b9b9c4; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; }
+.mp-badge span u { text-decoration: none; color: #fff; margin-right: 0.6em; }
+.mp-badge .dot { width: 9px; height: 9px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 9px #3ddc84; flex: none; animation: mp-live 1.6s ease-in-out infinite; }
+.mp-badge.off .dot { background: #f5b83d; box-shadow: 0 0 9px #f5b83d; }
+.mp-badge:hover { box-shadow: 0 0 24px rgba(255, 45, 85, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.16); }
+.mp-badge.ingame { top: calc(env(safe-area-inset-top, 0px) + 8.4rem); right: auto; left: calc(env(safe-area-inset-left, 0px) + 1.1rem); opacity: 0.9; padding: 6px 13px 7px 11px; max-width: min(17rem, 30vw); }
+.mp-badge.ingame b { font-size: 1.05rem; }
+/* [chat] the feed: under the badge (driving: top left; elsewhere: top right), last 4 lines, each fades after 6 s */
+.mp-feed { position: fixed; z-index: 59; top: calc(env(safe-area-inset-top, 0px) + 4.6rem); right: calc(env(safe-area-inset-right, 0px) + 16px); width: min(22rem, 40vw); display: flex; flex-direction: column; align-items: flex-end; gap: 3px; pointer-events: none; }
+.mp-feed[hidden], .mp-chatin[hidden] { display: none !important; }
+body.mp-driving .mp-feed { top: calc(env(safe-area-inset-top, 0px) + 11.4rem); right: auto; left: calc(env(safe-area-inset-left, 0px) + 1.1rem); align-items: flex-start; width: min(20rem, 30vw); }
+.mp-feed .mp-cl { max-width: 100%; padding: 3px 9px; background: rgba(8, 8, 10, 0.62); animation: mp-fade 1s ease forwards; animation-delay: 5s; }
+@keyframes mp-fade { to { opacity: 0; } }
+.mp-cl { font: 600 0.82rem/1.3 system-ui, -apple-system, 'Segoe UI', sans-serif; color: #e9e9ef; overflow-wrap: anywhere; }
+.mp-cl b { font-family: var(--disp); font-style: italic; font-weight: 800; letter-spacing: 0.04em; color: var(--acc-hi); margin-right: 0.4em; }
+.mp-cl b::after { content: ':'; }
+.mp-cl.me b { color: #fff; }
+.mp-cl.none { color: #9c9ca8; font-style: italic; }
+.mp-chatin { position: fixed; z-index: 61; top: calc(env(safe-area-inset-top, 0px) + 11.4rem); left: calc(env(safe-area-inset-left, 0px) + 1.1rem); width: min(20rem, 34vw); padding: 7px 10px;
+  background: rgba(8, 8, 10, 0.9); color: #fff; border: 0; border-left: 4px solid var(--acc); outline: none; font: 600 0.85rem/1.2 system-ui, sans-serif; letter-spacing: 0.02em; }
+body.mp-driving .mp-chatin:not([hidden]) ~ .mp-feed, .mp-chatin:not([hidden]) + .mp-feed { top: calc(env(safe-area-inset-top, 0px) + 13.6rem); }
+.mp-chatbox { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.mp-chatlog { max-height: 9.5rem; min-height: 3rem; overflow-y: auto; padding: 6px 9px; background: rgba(255, 255, 255, 0.05); display: flex; flex-direction: column; gap: 2px; }
+.mp-chatbin { width: 100%; box-sizing: border-box; }
+.fm-pause .mp-chatcard { margin-top: 0.8rem; }
 .mp-tags { position: fixed; inset: 0; pointer-events: none; z-index: 55; overflow: hidden; }
 /* [mpfix] name tag over a remote car: the name only, italic display type with a dark outline, an accent bar in their paint */
 .mp-tag { position: absolute; left: 0; top: 0; padding: 2px 10px 3px 12px; color: #fff; white-space: nowrap; transform-origin: 50% 100%;
@@ -1507,3 +1529,4 @@ body:has(.fm-loading:not(.out)) .mp-tags { visibility: hidden; }
 .rs-mp-wait { display: flex; align-items: center; gap: 0.6rem; font-weight: 800; font-size: 0.8rem; letter-spacing: 0.22em; color: #d4d4dc; padding: 0 0.8rem; }
 .rs-mp-wait i { width: 8px; height: 8px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 8px var(--acc); animation: mp-live 1.6s ease-in-out infinite; }
 @media (max-width: 760px) { .rs-mp-h, .rs-mp-r { grid-template-columns: minmax(6rem, 1fr) minmax(4.5rem, 0.7fr) minmax(4.5rem, 0.7fr); } }
+.mp-chatbox .mp-chatbin { width: 100%; box-sizing: border-box; font: 600 0.9rem/1.2 system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: 0.02em; text-transform: none; font-style: normal; padding: 0.45rem 0.6rem; }

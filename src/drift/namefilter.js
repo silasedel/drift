@@ -72,3 +72,9 @@ export function cleanName(raw) {
 
 /** the name to show on the board: anything that fails the check reads "PLAYER" */
 export const displayName = (raw) => { const r = cleanName(raw); return r.ok ? r.name : 'PLAYER'; };
+
+/** [chat] free text (lobby chat): every word that reads as a blocked word is masked with asterisks ("what the ****"). Words
+ *  only, never across spaces, so ordinary sentences are not flagged by letters that happen to run together. */
+export function maskText(raw) {
+  return String(raw ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').split(/(\s+)/).map((w) => (/\S/.test(w) && isBlocked(w) ? '*'.repeat(Math.min(8, w.length)) : w)).join('');
+}

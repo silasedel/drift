@@ -7,11 +7,12 @@
 // code is remembered so a page reload rejoins it. Only game state goes over the wire: the name you chose, nothing else.
 import * as THREE from 'three';
 import { Broker, BROKERS } from '../game/netlink.js';
-import { cleanName } from './namefilter.js';
+import { cleanName, maskText } from './namefilter.js';
 import { leaderboard } from './leaderboard.js';
 
 const NS = 'driftworld-mp-v1/', CODE_KEY = 'driftworld.mp.code', HOST_KEY = 'driftworld.mp.host', MODE_KEY = 'driftworld.mp.mode', ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const PEER_TIMEOUT = 8, SEND_HZ = 20, GROUP_WAIT = 25, RUN = new Set(['play', 'countdown', 'paused']);
+const CHAT_MAX = 80, CHAT_LOG = 30, CHAT_FADE = 6;   // [chat] message length, log size, seconds a message stays in the feed
 const PRED_MAX = 0.45, SMOOTH_T = 0.09, SNAP_D = 7;   // [mpfix] dead reckoning: at most 0.45 s ahead; the drawn car eases onto the prediction in ~90 ms; teleports past 7 m
 const r3 = (x) => Math.round(x * 1000) / 1000;
 // [mpfix] host flag per tab (sessionStorage): two tabs of one browser share localStorage, and both used to think they were the host
@@ -34,7 +35,18 @@ export class Multiplayer {
     this.badge = document.createElement('div'); this.badge.className = 'mp-badge'; this.badge.hidden = true;
     this.badge.onclick = (e) => { e.stopPropagation(); this.g.menus && this.g.menus.mpPanel && this.g.menus.mpPanel(); };
     this.tags = document.createElement('div'); this.tags.className = 'mp-tags';
-    document.body.append(this.tags, this.badge);
+    // [chat] lobby chat: the log (last 30), the feed (last 4, each fades after 6 s), the in-run input (T or Enter)
+    this.chat = []; this.chatT = 0; this.chatSubs = new Set();
+    this.feed = document.createElement('div'); this.feed.className = 'mp-feed'; this.feed.hidden = true;
+    this.chatIn = document.createElement('input'); Object.assign(this.chatIn, { type: 'text', maxLength: CHAT_MAX, placeholder: 'SAY SOMETHING · ENTER SENDS · ESC CANCELS', autocomplete: 'off', spellcheck: false }); this.chatIn.className = 'mp-chatin'; this.chatIn.hidden = true;
+    this.chatIn.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); this.say(this.chatIn.value); this.closeChat(); } else if (e.code === 'Escape') { e.preventDefault(); this.closeChat(); } });
+    this.chatIn.addEventListener('keyup', (e) => e.stopPropagation());
+    this.chatIn.addEventListener('blur', () => this.closeChat());
+    addEventListener('keydown', (e) => {
+      const g = this.g, t = e.target, tag = t && t.tagName; if (e.repeat || !this.code || !this.peers.size || tag === 'INPUT' || tag === 'TEXTAREA' || (g.state !== 'play' && g.state !== 'countdown')) return;
+      const coach = g.hud && g.hud.coach; if (e.code === 'KeyT' || ((e.code === 'Enter' || e.code === 'NumpadEnter') && !(coach && coach.active))) { e.preventDefault(); this.openChat(); }
+    });
+    document.body.append(this.tags, this.badge, this.chatIn, this.feed);
     let saved = ''; try { saved = localStorage.getItem(CODE_KEY) || ''; } catch (e) { /* private mode */ }
     if (normCode(saved).length >= 4) this.join(saved, true);   // [mpb] back into the last lobby quietly: no badge until someone else is there
     addEventListener('pagehide', () => this.send({ t: 'bye' }));
@@ -104,6 +116,7 @@ export class Multiplayer {
       const p = this.peers.get(d._s); if (d.to !== this.me || !p || !Number.isFinite(d.tm)) return;
       const rtt = Math.min(1.5, Math.max(0.01, this.clock - d.tm)); p.rtt = p.rtt == null ? rtt : rtt < p.rtt ? p.rtt + (rtt - p.rtt) * 0.5 : p.rtt + (rtt - p.rtt) * 0.15; return;
     }
+    if (d.t === 'ch') { const p = this.peers.get(d._s); if (p && typeof d.tx === 'string') this.addChat(p.name, d.tx, false); return; }   // [chat] from a known player only
     if (d.t !== 'st') return;
     let p = this.peers.get(d._s), isNew = false;
     if (!p) { p = { id: d._s, samples: [], ghost: null, tag: null, loading: null }; this.peers.set(d._s, p); isNew = true; }
@@ -179,6 +192,41 @@ export class Multiplayer {
     rows.push({ me: true, id: this.me, name: this.name, car: g.save && g.save.car, color: this.paintHex(), fin: !!(R ? R.finished : true), score: res.lapMode ? res.bestLap || 0 : res.score || 0, time: res.time || 0, lap: !!res.lapMode, racing: false });
     return rows;
   }
+  // ---- [chat] lobby chat over the lobby's own channel. Text only: masked by the name filter on send AND receive, cut to 80
+  // characters, at most one message a second, and always shown with textContent (never as HTML)
+  say(text) {
+    const tx = maskText(String(text || '').replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX)); if (!tx || !this.code) return false;
+    const now = performance.now(); if (now - this.chatT < 1000) return false; this.chatT = now;
+    this.send({ t: 'ch', tx }); this.addChat(this.name, tx, true); return true;
+  }
+  addChat(name, text, me) {
+    const tx = maskText(String(text).replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX)); if (!tx) return;
+    const m = { name: String(name || 'PLAYER').slice(0, 16), text: tx, me: !!me, t: performance.now() };
+    this.chat.push(m); if (this.chat.length > CHAT_LOG) this.chat.splice(0, this.chat.length - CHAT_LOG);
+    this.drawFeed(); for (const f of this.chatSubs) { try { f(); } catch (e) { /* gone */ } }
+  }
+  chatLine(m) { const d = document.createElement('div'); d.className = 'mp-cl' + (m.me ? ' me' : ''); const b = document.createElement('b'); b.textContent = m.name; const s = document.createElement('span'); s.textContent = m.text; d.append(b, s); return d; }
+  drawFeed() {
+    const F = this.feed, now = performance.now(), live = this.chat.filter((m) => now - m.t < CHAT_FADE * 1000).slice(-4);
+    const key = live.map((m) => m.t).join(',') + (this.chatIn.hidden ? '' : 'i');
+    if (key !== F._k) { F._k = key; F.replaceChildren(...live.map((m) => { const d = this.chatLine(m); d.style.animationDelay = (CHAT_FADE - 1 - (now - m.t) / 1000).toFixed(2) + 's'; return d; })); }
+    F.hidden = !this.code || (!live.length && this.chatIn.hidden) || !!document.querySelector('.mp-chatbox');   // the panel / pause menu show the whole log instead
+  }
+  /** a chat box (log + input) for the lobby panel and the pause menu; it follows new messages until it leaves the page */
+  chatBox(parent) {
+    const W = document.createElement('div'); W.className = 'mp-chatbox';
+    const L = document.createElement('div'); L.className = 'mp-chatlog';
+    const I = document.createElement('input'); Object.assign(I, { type: 'text', maxLength: CHAT_MAX, placeholder: 'Message the lobby…', autocomplete: 'off', spellcheck: false }); I.className = 'lb-in mp-chatbin'; I.setAttribute('aria-label', 'Chat message');
+    const draw = () => { if (!W.isConnected) { this.chatSubs.delete(draw); return; } L.replaceChildren(...(this.chat.length ? this.chat.map((m) => this.chatLine(m)) : [Object.assign(document.createElement('div'), { className: 'mp-cl none', textContent: 'No messages yet.' })])); L.scrollTop = L.scrollHeight; };
+    I.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); if (this.say(I.value)) I.value = ''; } else if (e.code === 'Escape') { e.preventDefault(); I.blur(); } });
+    W._draw = draw; W.append(L, I); parent.append(W); this.chatSubs.add(draw); draw(); this.drawFeed(); return W;
+  }
+  openChat() {
+    const I = this.chatIn; if (!I.hidden) return;
+    try { const k = this.g.input && this.g.input.keys; k && k.clear && k.clear(); } catch (e) { /* no keys */ }   // nothing held down keeps driving
+    I.value = ''; I.hidden = false; this.drawFeed(); setTimeout(() => I.focus(), 0);
+  }
+  closeChat() { const I = this.chatIn; if (I.hidden) return; I.hidden = true; I.value = ''; try { I.blur(); } catch (e) { /* */ } this.drawFeed(); }
   changed() { this.uiT = 0; try { this.onChange && this.onChange(); } catch (e) { /* menu gone */ } }
 
   // ---- every frame (from game.loop, menus included)
@@ -203,6 +251,8 @@ export class Multiplayer {
     }
     // badge (twice a second)
     this.uiT -= dt; if (this.uiT <= 0) { this.uiT = 0.5; this.drawBadge(inRun); }
+    if ((this.feedT = (this.feedT || 0) - dt) <= 0) { this.feedT = 0.25; this.drawFeed(); }
+    const drive = g.state === 'play' || g.state === 'countdown'; if (drive !== this._drive) { this._drive = drive; document.body.classList.toggle('mp-driving', drive); if (!drive) this.closeChat(); }
   }
 
   // ---- [mp] group start (host): load everyone into the host's map, start the countdown when all are on the grid
@@ -243,11 +293,13 @@ export class Multiplayer {
     // [mpb] only while really in a lobby: joined from the panel this session, or others are there. A lobby rejoined quietly
     // from the last session with nobody in it shows nothing
     if (!this.explicit && !ps.length) { B.hidden = true; return; }
-    B.hidden = false; B.classList.toggle('ingame', inRun); B.classList.toggle('off', !on);
-    const with_ = ps.length ? ps.map((p) => p.name).slice(0, 3).join(', ') + (ps.length > 3 ? ` +${ps.length - 3}` : '') : '';
-    const where = inRun ? 'IN GAME' : 'IN LOBBY';
-    B.innerHTML = `<i class="dot"></i><b>${where}</b>${with_ ? ` <span>with ${esc(with_)}</span>` : ' <span>waiting for players</span>'}<em>${this.code}</em>`;
-    if (!on) B.innerHTML = `<i class="dot"></i><b>CONNECTING</b><em>${this.code}</em>`;
+    // [mpbadge] driving: top left under the TIME block (free in every HUD layout); everywhere else (menus, garage, pause,
+    // results): the top right corner. Always clickable: it opens the lobby panel
+    const g = this.g, drive = g.state === 'play' || g.state === 'countdown', n = ps.length + 1;
+    B.hidden = false; B.classList.toggle('ingame', drive); B.classList.toggle('off', !on);
+    const names = ps.length ? ps.map((p) => p.name).slice(0, 3).join(', ') + (ps.length > 3 ? ` +${ps.length - 3}` : '') : 'waiting for players';
+    const html = `<i class="dot"></i><div><b>${on ? (inRun ? 'IN RACE' : 'IN LOBBY') : 'CONNECTING'}<em>${this.code}</em></b><span><u>${n} PLAYER${n === 1 ? '' : 'S'}</u>${esc(names)}</span></div>`;
+    if (B._h !== html) { B._h = html; B.innerHTML = html; }
   }
 
   // ---- ghost cars

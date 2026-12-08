@@ -325,6 +325,7 @@ export class Menus {
     const close = () => { this._mpRefresh = null; this.closeModal(m); };
     const draw = () => {
       if (!P.isConnected) { this._mpRefresh = null; return; }
+      const foc = !!(P._chat && P._chat.contains(document.activeElement));   // [chat] typing survives the panel's redraws
       const name = esc(LB.lastName());
       if (!mp.code) {
         P.innerHTML = `<h3>MULTIPLAYER</h3><p>Drive with friends anywhere: create a lobby and share its code, or enter theirs. Players on the same map see each other as ghost cars.</p>
@@ -350,7 +351,9 @@ export class Menus {
           <div class="mp-mode"><span>MODE</span>${mp.host ? `<button class="fm-b mp-m${mp.mode === 'ghost' ? ' on' : ''}" data-m="ghost"><span>GHOST</span></button><button class="fm-b mp-m${mp.mode === 'real' ? ' on' : ''}" data-m="real"><span>REALISTIC</span></button>` : `<b>${mp.mode === 'real' ? 'REALISTIC' : 'GHOST'}</b><em>the host chooses</em>`}</div>
           <p class="mp-st">${mp.mode === 'real' ? 'Solid cars that hit each other; everyone starts side by side on the grid.' : 'See-through cars, no contact; everyone starts on the same spot.'}</p>
           <div class="mp-list"><div class="mp-p me"><b>${name}</b><span>you${mp.host ? ' · host' : ''}</span></div>${rows}</div>
+          <div class="mp-chat-slot"></div>
           <div class="mp-foot"><button class="fm-b mp-leave"><span>LEAVE LOBBY</span></button><button class="fm-b mp-name"><span>CHANGE NAME</span></button><button class="fm-b primary mp-close"><span>DONE</span></button></div>`;
+        { const slot = P.querySelector('.mp-chat-slot'), keep = P._chat; if (keep) { slot.replaceWith(keep); mp.chatSubs.add(keep._draw); keep._draw(); if (foc) { const i = keep.querySelector('input'); i.focus(); try { i.setSelectionRange(i.value.length, i.value.length); } catch (e) { /* */ } } } else P._chat = mp.chatBox(slot); }   // [chat] the lobby's chat (kept across redraws, so a half-typed message survives)
         P.querySelector('.mp-leave').onclick = () => { mp.leave(); draw(); };
         P.querySelectorAll('.mp-m').forEach((b) => { b.onclick = () => { mp.setMode(b.dataset.m); draw(); }; });
         P.querySelectorAll('.mp-go').forEach((b) => { b.onclick = () => { close(); this.launch(b.dataset.map); }; });
@@ -1053,6 +1056,7 @@ export class Menus {
     this.btn(list, 'GARAGE', 'ENDS THIS RUN', () => this.leaveTo('garage', { map: m && m.id }));
     this.btn(list, 'QUIT TO MENU', '', () => g.toMenu());
     const R = h('div', 'fm-right', s);
+    if (g.mp && g.mp.code && g.mp.peers.size) { const c = h('div', 'fm-card mp-chatcard', R, '<div class="fm-card-h"><b>LOBBY CHAT</b><span>' + esc(g.mp.code) + '</span></div>'); g.mp.chatBox(c); }   // [chat]
     if (m) {
       h('div', 'fm-card', R, `<div class="fm-card-h">${this.diffBadge(m.difficulty)}<b>${esc(m.name)}</b></div>
         <div class="fm-kv"><span>CAR</span><b>${esc(car ? car.name : '–')}</b></div>
