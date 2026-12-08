@@ -40,6 +40,7 @@ const DIFF_TEXT = {
 // [cargrid] car classes: tab order (new classes sort last)
 const CLASS_ORDER = ['street', 'drift', 'tuner', 'sports', 'rally', 'muscle', 'super', 'hyper', 'ev', 'gt', 'prototype', 'formula', 'classic'];   // [garage] cheap street cars first, race cars last   // [f1] formula: the open-wheel class; [evrace] rally / gt / prototype
 const CLASS_TEXT = {};   // [roster] plain class names only (no flavour lines)
+const MTHUMB_KEY = 'driftworld.thumbs.mod';   // [mthumb] photos of the player's modded / repainted cars
 const PIN_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M15 3l6 6-2.2.6-3.6 3.6.4 4.6-1.4 1.4-3.6-3.6L5 21l-1-1 5.4-5.6-3.6-3.6 1.4-1.4 4.6.4 3.6-3.6z"/></svg>';   // [pin]
 const GRID_ICON = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="7.5" height="7.5"/><rect x="13.5" y="3" width="7.5" height="7.5"/><rect x="3" y="13.5" width="7.5" height="7.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5"/></svg>';
 const LOCK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="5" y="11" width="14" height="10" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
@@ -915,8 +916,28 @@ export class Menus {
     }, 180);
   }
   /** a card's picture: <id>/thumb.webp, else one photographed in the garage now (queued, cached for the session) */
+  // [mthumb] a car you repainted or fitted parts to: its card shows your car (a photo taken in the garage, kept per car until its
+  // paint or parts change), not the factory picture
+  thumbSig(id) { const C = this.g.career; if (!C) return ''; const pt = C.paint(id), md = C.installed(id); return (pt && pt.hex) || (md && Object.keys(md).length) ? JSON.stringify([pt, md]) : ''; }
   cardThumb(img, c) {
     const box = img.parentElement, done = (src) => { img.src = src; img.onload = () => box.classList.add('ok'); };
+    const sig = this.thumbSig(c.id);
+    if (sig) {
+      let store = {}; try { store = JSON.parse(localStorage.getItem(MTHUMB_KEY) || '{}') || {}; } catch (e) { /* private mode */ }
+      const hit = store[c.id];
+      if (hit && hit.sig === sig && hit.url) { done(hit.url); return; }
+      if (THUMBS.has(c.id)) done(THUMBS.get(c.id)); else { img.onload = () => box.classList.add('ok'); img.src = `${CAR_BASE}${encodeURIComponent(c.id)}/thumb.webp`; }   // the factory picture until yours is taken
+      this._thumbStop = false;
+      this._thumbQ = Promise.resolve(this._thumbQ).then(async () => {
+        if (this._thumbStop || !img.isConnected || this.view !== 'cargrid') return;
+        this._thumbBusy = true; let url = null;
+        try { url = this.g.carThumb ? await this.g.carThumb(c.id, { w: 480, h: 300 }) : null; } finally { this._thumbBusy = false; }
+        if (!url) return;
+        try { const st = JSON.parse(localStorage.getItem(MTHUMB_KEY) || '{}') || {}; st[c.id] = { sig, url, t: Date.now() }; const ks = Object.keys(st).sort((a, b) => st[b].t - st[a].t); for (const k of ks.slice(24)) delete st[k]; localStorage.setItem(MTHUMB_KEY, JSON.stringify(st)); } catch (e) { /* full: shown this session only */ }
+        if (img.isConnected) done(url);
+      }).catch((e) => console.warn(e));
+      return;
+    }
     if (THUMBS.has(c.id)) { done(THUMBS.get(c.id)); return; }
     img.onerror = () => {
       img.onerror = null;
