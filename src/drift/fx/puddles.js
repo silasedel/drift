@@ -73,7 +73,7 @@ export function puddleAt(road, uWet, x, z, hint, out = {}) {
   const pud = big * 0.75 + rnoise(rt * 0.035, rs * 0.035) * 0.6 + (rnoise(rt * 0.9, rs * 0.9) - 0.5) * 0.08;
   const lo = 0.93 - 0.24 * uWet, q = pud + (fine - 0.5) * 0.05;
   out.mask = smooth(lo, lo + 0.1, q);
-  out.depth = clamp((q - lo) / 0.24, 0, 1);
+  out.depth = clamp((q - lo) / 0.24, 0, 1) * ((road.opts && road.opts.pudDepth) ?? 1);   // [pud2] per map: road.pudDepth scales how deep its puddles are
   out.water = out.mask * (0.3 + 0.7 * out.depth);
   return out;
 }
