@@ -1531,3 +1531,12 @@ body:has(.fm-loading:not(.out)) .mp-tags { visibility: hidden; }
 @media (max-width: 760px) { .rs-mp-h, .rs-mp-r { grid-template-columns: minmax(6rem, 1fr) minmax(4.5rem, 0.7fr) minmax(4.5rem, 0.7fr); } }
 .mp-chatbox .mp-chatbin { width: 100%; box-sizing: border-box; font: 600 0.9rem/1.2 system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: 0.02em; text-transform: none; font-style: normal; padding: 0.45rem 0.6rem; }
 .mp-p .mp-kick { color: #ff8a80; border-color: rgba(255, 75, 62, 0.45); }   /* [kick] */
+
+/* [pin] the pin on each car card (top-right) and the PINNED row */
+.cg-pin { position: absolute; right: 0.45rem; top: 0.45rem; z-index: 2; display: grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: 50%; color: rgba(255, 255, 255, 0.75); background: rgba(10, 10, 14, 0.6); border: 1px solid rgba(255, 255, 255, 0.14); opacity: 0; transition: opacity 0.15s, color 0.15s, background 0.15s, transform 0.15s; cursor: pointer; }
+.cg-card:hover .cg-pin, .cg-card.focus .cg-pin, .cg-pin.on { opacity: 1; }
+.cg-pin:hover { transform: scale(1.12); color: #fff; }
+.cg-pin.on { color: #fff; background: var(--acc); border-color: transparent; box-shadow: 0 0 0.6rem rgba(255, 45, 85, 0.55); }
+.cg-sec.pinned b { display: inline-flex; align-items: center; gap: 0.4rem; color: #fff; }
+.cg-sec.pinned b svg { color: var(--acc); }
+@media (hover: none) { .cg-pin { opacity: 0.85; } }

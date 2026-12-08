@@ -40,6 +40,7 @@ const DIFF_TEXT = {
 // [cargrid] car classes: tab order (new classes sort last)
 const CLASS_ORDER = ['street', 'drift', 'tuner', 'sports', 'rally', 'muscle', 'super', 'hyper', 'ev', 'gt', 'prototype', 'formula', 'classic'];   // [garage] cheap street cars first, race cars last   // [f1] formula: the open-wheel class; [evrace] rally / gt / prototype
 const CLASS_TEXT = {};   // [roster] plain class names only (no flavour lines)
+const PIN_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M15 3l6 6-2.2.6-3.6 3.6.4 4.6-1.4 1.4-3.6-3.6L5 21l-1-1 5.4-5.6-3.6-3.6 1.4-1.4 4.6.4 3.6-3.6z"/></svg>';   // [pin]
 const GRID_ICON = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="7.5" height="7.5"/><rect x="13.5" y="3" width="7.5" height="7.5"/><rect x="3" y="13.5" width="7.5" height="7.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5"/></svg>';
 const LOCK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="5" y="11" width="14" height="10" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 const CAR_BASE = (import.meta.env && import.meta.env.BASE_URL ? import.meta.env.BASE_URL : './') + 'drift/cars/';
@@ -839,17 +840,22 @@ export class Menus {
       const t = this.b(tabsEl, `${k === 'all' ? 'ALL' : esc(k.toUpperCase())}<em>${n}</em>`, () => setTab(k), 'cg-tab');
       t.dataset.k = k; return t;
     });
-    for (const k of classes) {
-      heads[k] = h('div', 'cg-sec', grid, `<b>${esc(k.toUpperCase())}</b><i></i>`);
-      for (const c of cars.filter((x) => String(x.class || 'other').toLowerCase() === k)) {
-        const sel = c.id === g.save.car, locked = !!c.locked;
-        const card = h('button', 'cg-card' + (sel ? ' sel' : '') + (locked ? ' locked' : ''), grid, `
+    // [pin] pinned cars: their own PINNED row at the top (and first on their class's tab); the pin on each card, H / gamepad Y
+    const pins = new Set((Array.isArray(g.save.pins) ? g.save.pins : []).filter((id) => cars.some((c) => c.id === id)));
+    const togglePin = (id) => { if (pins.has(id)) pins.delete(id); else pins.add(id); g.save.pins = [...pins]; this.persist(); this.sfx('uiTick'); this._gridFocus = id; this.render(); const f = this._gridCards && this._gridCards.find((c) => c._car.id === id); if (f) this.setFocus(f, true); };
+    const groups = [...(pins.size ? [['pinned', cars.filter((c) => pins.has(c.id))]] : []), ...classes.map((k) => [k, cars.filter((x) => String(x.class || 'other').toLowerCase() === k && !pins.has(x.id))])];
+    for (const [k, list] of groups) {
+      heads[k] = h('div', 'cg-sec' + (k === 'pinned' ? ' pinned' : ''), grid, `<b>${k === 'pinned' ? PIN_ICON + 'PINNED' : esc(k.toUpperCase())}</b><i></i>`);
+      for (const c of list) {
+        const sel = c.id === g.save.car, locked = !!c.locked, pinned = pins.has(c.id);
+        const card = h('button', 'cg-card' + (sel ? ' sel' : '') + (locked ? ' locked' : '') + (pinned ? ' pinned' : ''), grid, `
           <div class="cg-thumb"><img alt="" draggable="false" decoding="async"><div class="cg-load"></div>${sel ? '<span class="cg-cur">SELECTED</span>' : ''}
             <span class="cg-lock"><span class="cg-tag">${LOCK_ICON}${c.price ? `<b>$${num(c.price)}</b>` : ''}</span></span></div>
           <div class="cg-in">
             <div class="cg-name">${esc(c.name)}</div>
           </div>`);
-        card.dataset.nav = ''; card.dataset.k = k; card._car = c;
+        card.dataset.nav = ''; card.dataset.k = String(c.class || 'other').toLowerCase(); card.dataset.sec = k; card._car = c;
+        { const pin = h('span', 'cg-pin' + (pinned ? ' on' : ''), card, PIN_ICON); pin.title = pinned ? 'Unpin (H)' : 'Pin to the top (H)'; pin.setAttribute('role', 'button'); pin.setAttribute('aria-label', pinned ? 'Unpin ' + c.name : 'Pin ' + c.name); pin.onclick = (e) => { e.stopPropagation(); e.preventDefault(); togglePin(c.id); }; }
         if (sel) card.dataset.autofocus = '';
         card._onFocus = () => { this._gridFocus = c.id; this.warmPick(c.id); };
         card.addEventListener('pointerenter', () => this.warmPick(c.id));   // [uiv2]
@@ -870,13 +876,15 @@ export class Menus {
       tab = this._gridTab = k;
       tabBtns.forEach((t) => t.classList.toggle('on', t.dataset.k === k));
       for (const c of cards) c.style.display = k === 'all' || c.dataset.k === k ? '' : 'none';
-      for (const [hk, el] of Object.entries(heads)) el.style.display = k === 'all' || hk === k ? '' : 'none';
+      for (const [hk, el] of Object.entries(heads)) el.style.display = (hk === 'pinned' ? cards.some((c) => c.dataset.sec === 'pinned' && c.style.display !== 'none') : k === 'all' || hk === k) ? '' : 'none';
       grid.classList.remove('swap'); void grid.offsetWidth; grid.classList.add('swap');
       const f = this.focusEl;
       if (!f || (f.classList.contains('cg-card') && f.style.display === 'none')) { const first = cards.find((c) => c.style.display !== 'none'); if (first) this.setFocus(first, true); }
       body.scrollTo({ top: 0, behavior: 'smooth' });
     };
     setTab(tab);
+    this.pageAlt = () => { const f = this.focusEl; if (f && f._car) togglePin(f._car.id); };   // [pin] H / gamepad Y pins the focused car
+    if (this._gridFocus) { const f = cards.find((c) => c._car.id === this._gridFocus && c.style.display !== 'none'); if (f) f.dataset.autofocus = ''; }
     this.pageKey = (dx, dy, force) => {
       if (!force) return false;
       const ks = tabBtns.map((t) => t.dataset.k), i = ks.indexOf(tab);
