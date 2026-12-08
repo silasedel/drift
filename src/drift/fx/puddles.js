@@ -344,15 +344,15 @@ export function waterGrip(depth, speed) {
   //    to full at V, and more of it the deeper the water is than the grooves (2.5-8 mm)
   //  - floor 0.22: even a fully planing tire keeps some contact (tread edges, the puddle's own unevenness)
   const h = 1.5 + 7.5 * clamp(depth, 0, 1);
-  const wet0 = 0.74 - 0.012 * (h - 1.5);
+  const wet0 = 0.8 - 0.011 * (h - 1.5);   // [pud2] the user: puddles a little less slippery (was 0.74 - 0.012: 0.74-0.65 of dry, now 0.80-0.72)
   const Vp = 10.35 * Math.sqrt(32) * 0.44704;
   const film = smooth(2.5, 8, h);
   const x = clamp((speed - 0.45 * Vp) / (0.55 * Vp), 0, 1);
   const lift = Math.pow(x, 1.6) * (0.35 + 0.65 * film);
-  return Math.max(0.22, wet0 * (1 - 0.8 * lift));
+  return Math.max(0.28, wet0 * (1 - 0.72 * lift));   // [pud2] planing a touch milder (0.8 -> 0.72, floor 0.22 -> 0.28)
 }
 /** grip of a tire that is still wet (wet 1 = just out of the water) on the road after it */
-export const wetTireGrip = (wet) => 1 - 0.1 * Math.pow(clamp(wet, 0, 1), 1.5);
+export const wetTireGrip = (wet) => 1 - 0.07 * Math.pow(clamp(wet, 0, 1), 1.5);
 
 export class Puddles {
   constructor(game, stage) {
