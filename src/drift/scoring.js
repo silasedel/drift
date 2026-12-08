@@ -52,12 +52,13 @@ export const TAP = {
   HARD_VN: 2.25,     // tap ceiling = crash floor, every part
   FRONT_VN: 1.0,     // the nose meets the wall harder than a brush: crash
   TAP_VN_MIN: 0.15,  // a tap is a real touch, not a resting one
-  TAP_TIME: 0.45,    // s in contact: longer is a wall ride (SCRAPE)
-  TAP_LOSS: 0.1, CRASH_LOSS: 0.3,   // share of the speed the contact took
-  TAP_YAW: 1.8, CRASH_YAW: 2.8,     // rad/s of yaw-rate change the contact caused within ~0.15 s (a clean tail tap kicks ~0.6 x its vn)
+  TAP_TIME: 0.6,     // s in contact: longer is a wall ride (SCRAPE)   [tap2] 0.45 -> 0.6, a bit more generous
+  TAP_LOSS: 0.15, CRASH_LOSS: 0.3,   // [tap2] tap 0.10 -> 0.15   // share of the speed the contact took
+  TAP_YAW: 2.2, CRASH_YAW: 2.8,     // [tap2] tap 1.8 -> 2.2     // rad/s of yaw-rate change the contact caused within ~0.15 s (a clean tail tap kicks ~0.6 x its vn)
   RAW_CRASH: 1.5,    // a hit with no contact point (vehicle.hardHit: a swept push-back, a light pole)
+  TAP_HOLD: 0.5,     // [tap2] s a tap waits before it pays: a crash inside it cancels the tap (never both)
   EV_GAP: 0.25,      // s: touches closer than this are one event; the verdict of a clean event comes this long after its last touch
-  TAP_ANGLE: 18, TAP_SPEED: 9,      // degrees, m/s: drifting for real when it touched
+  TAP_ANGLE: 15, TAP_SPEED: 8,      // [tap2] 18 deg / 9 m/s -> 15 / 8      // degrees, m/s: drifting for real when it touched
 };
 
 export class Scoring {
@@ -86,7 +87,7 @@ export class Scoring {
   }
   lose(reason) {
     if (this.chain > 40) this.push(reason || 'DRIFT LOST', 'fail');
-    this.ev = null;   // [tap] a reset / fall ends any open contact event unjudged
+    this.ev = null; this.tapHold = null;   // [tap] a reset / fall ends any open contact event unjudged (and a held tap)
     this.endChain(); this.chainT = 0; this.drifting = false;
   }
   // [tap] one contact event's verdict, exactly once: 'crash' | 'tap' | 'scrape'
@@ -95,8 +96,11 @@ export class Scoring {
     const rec = { kind, why, vn: +ev.vn.toFixed(2), parts: Object.keys(ev.parts).join('+') || (ev.raw ? 'raw' : ''), t: +ev.touchT.toFixed(2), loss: +(ev.loss / Math.max(1, ev.v0)).toFixed(2), yaw: +ev.yaw.toFixed(2), drift: ev.drifting, kmh: Math.round(ev.v0 * 3.6), angle: Math.round(ev.angle), pts: 0, text: '' };
     this.verdicts.push(rec); if (this.verdicts.length > 64) this.verdicts.shift();
     if (kind === 'crash') {
+      if (this.tapHold) { const r0 = this.verdicts.find((x) => x.held && x.kind === 'tap' && !x.paid); if (r0) r0.kind = 'tap-cancelled'; this.tapHold = null; }   // [tap2] a crash right after a tap: only the crash counts
       S.hits++; rec.lost = this.chain > 0;
       this.push(rec.text = 'CRASH · ' + why, 'fail'); this.endChain(); this.chainT = 0; this.drifting = false;
+    } else if (kind === 'tap' && !ev.held) {   // [tap2] held first (TAP_HOLD): paid by contacts() unless a crash comes first
+      this.tapHold = { t: TAP.TAP_HOLD, ev, v: { x: v.x, z: v.z } }; rec.held = true;
     } else if (kind === 'tap') {
       const fresh = Math.hypot(v.x - this.tapX, v.z - this.tapZ) > 30 || this.taps === 0;
       this.taps++; S.wallTaps++; this.tapX = v.x; this.tapZ = v.z;
@@ -113,6 +117,7 @@ export class Scoring {
   // [tap] the contact event watch (see the header): c = vehicle.cl of this step
   contacts(dt, v, c) {
     const T = TAP, ab = Math.abs(v.beta);
+    if (this.tapHold && (this.tapHold.t -= dt) <= 0) { const H = this.tapHold; this.tapHold = null; if (this.chain <= 0 && !this.drifting) return void (this.tapHold = null); H.ev.held = true; const r0 = this.verdicts.find((x) => x.held && x.kind === 'tap' && !x.paid); if (r0) r0.paid = true; this.judge(H.ev, 'tap', '', H.v); this.verdicts.pop(); }   // [tap2] the held tap pays now
     const touching = !!c && c.n > 0, raw = c ? c.raw : 0;
     let ev = this.ev;
     if ((touching || raw > 0) && !ev) {

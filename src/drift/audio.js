@@ -785,8 +785,12 @@ export class DriftAudio {
     const b = this._pick(pool); if (!b || !(gain > 0) || !(gain - gain === 0) || !(rate > 0) || !(rate - rate === 0)) return;   // [nf]
     const ctx = this.ctx, src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = b; src.playbackRate.value = rate; g.gain.value = gain;
     if (lp) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; src.connect(f); f.connect(g); } else src.connect(g);
-    g.connect(bus); if (rev) this._send(g, rev, bus);
-    src.start(when || ctx.currentTime);
+    // [pop2] exhaust pops are a sharp crack, not a boom: the backfire takes carry ~0.6 s of their recording space's tail, so
+    // they are cut to a short exponential decay (gone by ~0.25 s), and pops / crackles send far less to the map's reverb
+    const pop = pool === 'backfire' || pool === 'crackle', t0 = when || ctx.currentTime;
+    if (pool === 'backfire') { g.gain.setValueAtTime(gain, t0); g.gain.setTargetAtTime(0, t0 + 0.035, 0.04); }
+    g.connect(bus); if (rev) this._send(g, pop ? rev * 0.25 : rev, bus);
+    src.start(t0); if (pool === 'backfire') src.stop(t0 + 0.4);   // (stop only after start: Web Audio throws otherwise)
     if (bus._srcs) bus._srcs.push(src);   // an impact: _impacts() may cut it short
   }
   // [hit] one crash event's bus: dry and reverb send both pass a fader, so the whole hit (recorded takes, synth
