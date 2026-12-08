@@ -319,6 +319,7 @@ export class DriftHUD {
     const cq = f.MX ? f.MX(v.x, v.z) : null, x0 = cq ? cq[0] : -v.x, y0 = cq ? cq[1] : -v.z;   // [mm] the same turn + fit as the track
     const mu = Math.round(((x0 * f.rc - y0 * f.rs) * f.k + f.ox - 50) * 4) / 4, mv = Math.round(((x0 * f.rs + y0 * f.rc) * f.k + f.oy - 50) * 4) / 4;
     if (mu !== c.mu || mv !== c.mv) { c.mu = mu; c.mv = mv; n.mcar.style.transform = `translate3d(${mu}%,${mv}%,0)`; }
+    this.mapPeers(f);   // [mp] the other players in the lobby on this map: dots in their paint
     const mp = Math.round(clamp(d.progress || 0, 0, 1) * 200) / 200;
     if (mp !== c.mp) { c.mp = mp; n.mdone.style.strokeDasharray = `${mp} 1`; }
     // next corner: called from 220 m out, "NOW" from its entry to the apex
@@ -341,6 +342,21 @@ export class DriftHUD {
     }
   }
 
+  // [mp] lobby players on the minimap: one small dot each, in the color of their car's paint (mp.minimapPeers())
+  mapPeers(f) {
+    const g = this.game, n = this.n, ps = g.mp && g.mp.minimapPeers ? g.mp.minimapPeers() : [], D = this.mpDots || (this.mpDots = new Map());
+    const keep = new Set();
+    for (const p of ps) {
+      let el = D.get(p.id); if (!el) { el = document.createElement('i'); el.className = 'm-peer'; n.map.insertBefore(el, n.mcar); D.set(p.id, el); }
+      keep.add(p.id);
+      const q = f.MX ? f.MX(p.x, p.z) : null, x0 = q ? q[0] : -p.x, y0 = q ? q[1] : -p.z;
+      const mu = Math.round(((x0 * f.rc - y0 * f.rs) * f.k + f.ox - 50) * 4) / 4, mv = Math.round(((x0 * f.rs + y0 * f.rc) * f.k + f.oy - 50) * 4) / 4;
+      const tf = `translate3d(${mu}%,${mv}%,0)`; if (el._tf !== tf) { el._tf = tf; el.style.transform = tf; }
+      if (el._c !== p.color) { el._c = p.color; el.style.setProperty('--pc', p.color); }
+    }
+    for (const [id, el] of D) if (!keep.has(id)) { el.remove(); D.delete(id); }
+  }
+
   /** '3' '2' '1' 'GO' … empty / null hides it. Anything that is not a digit auto-hides after a beat. */
   countdown(text) {
     const n = this.n;
@@ -356,6 +372,9 @@ export class DriftHUD {
   banner(title, sub = '', dur = 2.8) {
     const n = this.n;
     if (!title) { n.banner.classList.add('off'); this.until.banner = 0; return; }
+    // [mp] the same banner already on screen (WAITING FOR PLAYERS, refreshed every second): only its text and time change.
+    // Restarting the rise animation each time made it flicker in and out
+    if (n.bannerT.textContent === title && !n.banner.classList.contains('off') && this.until.banner > performance.now()) { if (n.bannerS.textContent !== (sub || '')) n.bannerS.textContent = sub || ''; this.until.banner = performance.now() + dur * 1000; return; }
     n.bannerT.textContent = title; n.bannerS.textContent = sub || '';
     n.banner.classList.add('off'); void n.banner.offsetWidth; n.banner.classList.remove('off');
     this.until.banner = performance.now() + dur * 1000;

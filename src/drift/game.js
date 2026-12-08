@@ -1383,7 +1383,7 @@ export class Game {
       }
       if (AIR) this.airPost(v, road, AIR, x0, z0);   // [isl4] faces of the crack are walls to a car below them; the edge lip
       if (road.opts.stepHook) road.opts.stepHook(this, v, road, AIR);   // [gapB] a map's own per-step rules (Sakura: the gutter rail, its bonuses)
-      if (this.mp && this.mp.mode === 'real') this.mp.collide(v, _c8);   // [mp] realistic mode: solid opponents
+      if (this.mp && this.mp.mode === 'real') this.mp.collide(v, _c8, H);   // [mp] realistic mode: solid opponents ([mpfix] rigid-body impulse against their predicted pose)
       if (v.x !== cx0 || v.z !== cz0) this._wallT = 0;
       if (v.lastImpact > impactMax) impactMax = v.lastImpact;
       // smoke + skid marks

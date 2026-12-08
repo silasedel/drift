@@ -1,8 +1,9 @@
 // DRIFT WORLD — online lobbies. Everyone who enters the same 4-character code shares a lobby over the same free public
 // MQTT brokers the phone controller uses (netlink.js): no account, no server of our own, works from the GitHub Pages site.
-// Each player sends a small state packet (~15 Hz while driving, 1 Hz in menus): name, map, car, paint, pose, speed, score.
-// Players on the same map see each other as translucent ghost cars with a name tag (no collisions), interpolated
-// ~150 ms behind real time so the motion is smooth. The lobby survives map changes and trips to the main menu, and the
+// Each player sends a small state packet (20 Hz while driving, 1 Hz in menus): name, map, car, paint, pose, velocity, yaw
+// rate, score. Players on the same map see each other (ghost: see-through, no contact; real: solid cars). [mpfix] A remote
+// car is drawn where it is NOW: dead-reckoned from its latest packet by the measured one-way latency (velocity + yaw rate),
+// with the drawn pose easing onto that prediction (no 150 ms lag behind the real car, no snapping). The lobby survives map changes and trips to the main menu, and the
 // code is remembered so a page reload rejoins it. Only game state goes over the wire: the name you chose, nothing else.
 import * as THREE from 'three';
 import { Broker, BROKERS } from '../game/netlink.js';
@@ -11,6 +12,10 @@ import { leaderboard } from './leaderboard.js';
 
 const NS = 'driftworld-mp-v1/', CODE_KEY = 'driftworld.mp.code', HOST_KEY = 'driftworld.mp.host', MODE_KEY = 'driftworld.mp.mode', ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const PEER_TIMEOUT = 8, SEND_HZ = 20, GROUP_WAIT = 25, RUN = new Set(['play', 'countdown', 'paused']);
+const PRED_MAX = 0.45, SMOOTH_T = 0.09, SNAP_D = 7;   // [mpfix] dead reckoning: at most 0.45 s ahead; the drawn car eases onto the prediction in ~90 ms; teleports past 7 m
+const r3 = (x) => Math.round(x * 1000) / 1000;
+// [mpfix] host flag per tab (sessionStorage): two tabs of one browser share localStorage, and both used to think they were the host
+const ss = { get(k) { try { return sessionStorage.getItem(k) || ''; } catch (e) { return ''; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch (e) { /* private mode */ } }, del(k) { try { sessionStorage.removeItem(k); } catch (e) { /* private mode */ } } };
 const _e = new THREE.Euler(), _v = new THREE.Vector3(), _q0 = new THREE.Quaternion(), _q1 = new THREE.Quaternion();
 const r2 = (x) => Math.round(x * 100) / 100;
 const lerpAng = (a, b, f) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * f; };
@@ -33,13 +38,19 @@ export class Multiplayer {
     let saved = ''; try { saved = localStorage.getItem(CODE_KEY) || ''; } catch (e) { /* private mode */ }
     if (normCode(saved).length >= 4) this.join(saved, true);   // [mpb] back into the last lobby quietly: no badge until someone else is there
     addEventListener('pagehide', () => this.send({ t: 'bye' }));
+    // [mpfix] a tab in the background gets no animation frames: keep the lobby alive from a timer (state at 1 Hz, the group
+    // start), so the others neither drop this player nor wait on it, and the host's next race still pulls it along
+    this._upd = performance.now();
+    setInterval(() => { if (!this.code || performance.now() - this._upd < 1500) return; try { this.clock += 1; this.sendState(); this.groupTick(1); } catch (e) { /* next tick */ } }, 1000);
   }
   get name() { return leaderboard.lastName() || 'PLAYER'; }
   get active() { return !!this.code; }
   get connected() { return this.brokers.some((b) => b.ok); }
   list() { return [...this.peers.values()].sort((a, b) => a.name.localeCompare(b.name)); }
 
-  create() { let c = ''; for (let i = 0; i < 4; i++) c += ABC[Math.floor(Math.random() * ABC.length)]; try { localStorage.setItem(HOST_KEY, c); } catch (e) { /* private mode */ } this.join(c); return c; }
+  create() { let c = ''; for (let i = 0; i < 4; i++) c += ABC[Math.floor(Math.random() * ABC.length)]; ss.set(HOST_KEY, c); this.join(c); return c; }
+  /** [mpfix] someone in the lobby is the host (and it is not me) */
+  hostPresent() { for (const p of this.peers.values()) if (p.host) return true; return false; }
   /** host only: switch the lobby between 'ghost' and 'real' (everyone follows) */
   setMode(m) {
     if (!this.host) return false;
@@ -54,7 +65,7 @@ export class Multiplayer {
     if (code === this.code) return true;
     this.leave(true);
     this.code = code; this.topic = NS + code + '/all';
-    let hc = ''; try { hc = localStorage.getItem(HOST_KEY) || ''; } catch (e) { /* private mode */ } this.host = hc === code;
+    this.host = ss.get(HOST_KEY) === code; this.noHostT = 0;
     try { localStorage.setItem(CODE_KEY, code); } catch (e) { /* private mode */ }
     this.brokers = BROKERS.map((u) => new Broker(u, this.topic, (d) => this.recv(d), () => { this.sendT = 0; }));
     this.sendT = 0; this.changed();
@@ -68,7 +79,7 @@ export class Multiplayer {
     this.peers.clear(); this.seen.clear(); this.code = null; this.host = false; this.group = null; this.tags.innerHTML = ''; if (!quiet) this.explicit = false;
     this.badge.hidden = true; this.badge.innerHTML = '';   // [mp] gone from the lobby at once, not on the next frame
     const R = this.g.run; if (R && R.hold) { R.hold = false; this.g.hud && this.g.hud.banner && this.g.hud.banner(''); }
-    if (!quiet) { try { localStorage.removeItem(CODE_KEY); localStorage.removeItem(HOST_KEY); } catch (e) { /* private mode */ } }
+    if (!quiet) { try { localStorage.removeItem(CODE_KEY); } catch (e) { /* private mode */ } ss.del(HOST_KEY); }
     this.changed();
   }
   send(obj) {
@@ -86,6 +97,13 @@ export class Multiplayer {
       return;
     }
     if (d.t === 'start' && d.ho && this.group && this.group.id === d.id && !this.group.started) { this.group.started = true; this.releaseHold(); return; }
+    // [mpfix] latency probe: every 2 s each player pings, everyone answers at once; half the round trip is how far ahead a
+    // remote car is predicted
+    if (d.t === 'pi') { if (Number.isFinite(d.tm)) this.send({ t: 'po', to: d._s, tm: d.tm }); return; }
+    if (d.t === 'po') {
+      const p = this.peers.get(d._s); if (d.to !== this.me || !p || !Number.isFinite(d.tm)) return;
+      const rtt = Math.min(1.5, Math.max(0.01, this.clock - d.tm)); p.rtt = p.rtt == null ? rtt : rtt < p.rtt ? p.rtt + (rtt - p.rtt) * 0.5 : p.rtt + (rtt - p.rtt) * 0.15; return;
+    }
     if (d.t !== 'st') return;
     let p = this.peers.get(d._s), isNew = false;
     if (!p) { p = { id: d._s, samples: [], ghost: null, tag: null, loading: null }; this.peers.set(d._s, p); isNew = true; }
@@ -94,6 +112,11 @@ export class Multiplayer {
     p.name = name; p.map = String(d.map || ''); p.car = String(d.car || ''); p.paint = d.pt ?? null; p.state = String(d.st || 'menu');
     p.score = Math.max(0, Math.round(+d.sc || 0)); p.speed = +d.sp || 0; p.seen = this.clock; p.host = !!d.ho; p.rd = typeof d.rd === 'string' ? d.rd : '';
     if (p.host && !this.host && (d.md === 'real' || d.md === 'ghost') && d.md !== this.mode) { this.mode = d.md; this.restyle(); this.changed(); }
+    if (p.host && this.host && d._s < this.me) { this.host = false; ss.del(HOST_KEY); this.changed(); }   // [mpfix] two hosts (a copied tab): the lower id keeps it
+    // [mpfix] outline for contacts (half length, half width, center offset), mass, and the run for the race results
+    if (Array.isArray(d.dm) && d.dm.length === 3 && d.dm.every(Number.isFinite)) p.dm = d.dm;
+    if (Number.isFinite(d.ms) && d.ms > 300 && d.ms < 4000) p.ms = d.ms;
+    p.run = Array.isArray(d.r) && d.r.length >= 5 ? { map: String(d.r[0] || ''), gid: String(d.r[1] || ''), fin: !!d.r[2], score: +d.r[3] || 0, time: +d.r[4] || 0, lap: !!d.r[5] } : null;
     if (Array.isArray(d.p) && d.p.length >= 6 && d.p.every(Number.isFinite)) {
       // [mp] place samples on the SENDER's clock (mapped to ours by the smallest seen offset, which drifts up slowly), so
       // broker jitter does not shake the car; the playback delay adapts to how jittery this player's packets are
@@ -106,27 +129,70 @@ export class Multiplayer {
       }
       const L = p.samples[p.samples.length - 1];
       if (!L || ts > L.t + 1e-4) {
-        p.samples.push({ t: ts, x: d.p[0], y: d.p[1], z: d.p[2], h: d.p[3], pi: d.p[4], ro: d.p[5], vx: Number.isFinite(d.p[6]) ? d.p[6] : null, vz: Number.isFinite(d.p[7]) ? d.p[7] : null, br: +d.br || 0 });
-        if (p.samples.length > 60) p.samples.splice(0, p.samples.length - 60);
+        p.samples.push({ t: ts, x: d.p[0], y: d.p[1], z: d.p[2], h: d.p[3], pi: d.p[4], ro: d.p[5], vx: Number.isFinite(d.p[6]) ? d.p[6] : 0, vz: Number.isFinite(d.p[7]) ? d.p[7] : 0, w: Number.isFinite(d.p[8]) ? d.p[8] : 0, br: +d.br || 0 });
+        if (p.samples.length > 8) p.samples.splice(0, p.samples.length - 8);
       }
     }
     if (isNew || moved) this.changed();
+  }
+  sendState() {
+    const g = this.g, inRun = RUN.has(g.state) && !!g.run, v = g.veh, R = g.run, sc = g.scoring;
+    const live = sc ? (sc.score || 0) + Math.round(sc.chain || 0) : 0;
+    const m = { t: 'st', nm: this.name, map: inRun ? g.mapId : '', car: g.save && g.save.car, pt: this.paintHex(), st: inRun ? g.state : g.state === 'loading' ? 'loading' : g.state === 'results' ? 'results' : 'menu', ho: this.host ? 1 : 0, md: this.mode, tm: r3(this.clock), rd: R && R.hold && this.group ? this.group.id : '', sc: sc && !(R && R.free) ? Math.round(live) : 0 };   // [ui] practice maps send no score
+    // [mpfix] the run (driving and on the results): map, group, finished, score (lap maps: best lap), time, lap mode
+    if (R && g.mapId && (inRun || g.state === 'results')) {
+      const res = R.finished && g.results && g.results.map === g.mapId ? g.results : null, lap = !!(res ? res.lapMode : R.circuit);
+      m.r = [g.mapId, this.group ? this.group.id : '', R.finished ? 1 : 0, res ? (lap ? r3(res.bestLap || 0) : Math.round(res.score || 0)) : R.free ? 0 : Math.round(live), r2(res ? res.time || R.time || 0 : R.time || 0), lap ? 1 : 0];
+    }
+    if (inRun && v) {
+      m.p = [r2(v.x), r2(v.y ?? 0), r2(v.z), r3(v.h), r2(Math.atan(v.slopeF || 0)), r2(Math.atan(v.slopeR || 0)), r2(v.vx || 0), r2(v.vz || 0), r3(v.r || 0)]; m.sp = r2(v.speed || 0); m.br = r2(v.brake || 0);
+      if (this.mode === 'real') { const O = v.ol; if (O) m.dm = [r2(O.hl), r2(O.hw), r2(O.c)]; m.ms = Math.round(v.S && v.S.mass || 1300); }
+    }
+    this.send(m);
+  }
+  paintHex() { const g = this.g; try { const c = g.save && g.save.car, p = g.paintOf ? g.paintOf(c) : null; return p && p.hex ? p.hex : g.save.paint; } catch (e) { return g.save && g.save.paint; } }
+  /** [mp] the minimap's dots: lobby players driving this map, with their paint */
+  minimapPeers() {
+    const out = [], g = this.g; if (!this.code) return out;
+    for (const p of this.peers.values()) {
+      if (p.map !== g.mapId || !RUN.has(p.state) || !p.samples.length) continue;
+      const G = p.ghost, L = p.samples[p.samples.length - 1];
+      out.push({ id: p.id, x: G && G.live ? G.x : L.x, z: G && G.live ? G.z : L.z, color: this.colorOf(p) });
+    }
+    return out;
+  }
+  colorOf(p) {
+    if (typeof p.paint === 'string' && /^#[0-9a-f]{6}$/i.test(p.paint)) return p.paint;
+    try { const c = this.g.carList && this.g.carList.find((q) => q.id === p.car); if (c && c.paints && c.paints[0]) return String(c.paints[0]); } catch (e) { /* unknown car */ }
+    return '#9aa3ad';
+  }
+  /** [mpfix] the lobby's race results for this map: rows { me, name, car, fin, score, time, lap }, or null with nobody else in it */
+  raceRows(mapId) {
+    const g = this.g; if (!this.code) return null;
+    const gid = this.group ? this.group.id : '', rows = [];
+    for (const p of this.peers.values()) {
+      const r = p.run; if (!r || r.map !== mapId || (gid && r.gid && r.gid !== gid)) continue;
+      rows.push({ me: false, id: p.id, name: p.name, car: p.car, color: this.colorOf(p), fin: r.fin, score: r.score, time: r.time, lap: r.lap, racing: !r.fin && RUN.has(p.state) });
+    }
+    if (!rows.length) return null;
+    const res = g.results || {}, R = g.run;
+    rows.push({ me: true, id: this.me, name: this.name, car: g.save && g.save.car, color: this.paintHex(), fin: !!(R ? R.finished : true), score: res.lapMode ? res.bestLap || 0 : res.score || 0, time: res.time || 0, lap: !!res.lapMode, racing: false });
+    return rows;
   }
   changed() { this.uiT = 0; try { this.onChange && this.onChange(); } catch (e) { /* menu gone */ } }
 
   // ---- every frame (from game.loop, menus included)
   update(dt) {
+    this.frame = (this.frame || 0) + 1;
     if (!this.code) { this.badge.hidden = true; return; }
-    this.clock += dt;
-    const g = this.g, inRun = RUN.has(g.state) && !!g.run, v = g.veh;
+    this.clock += dt; this._upd = performance.now();
+    const g = this.g, inRun = RUN.has(g.state) && !!g.run;
     // send
     this.sendT -= dt;
-    if (this.sendT <= 0) {
-      this.sendT = inRun && g.state !== 'paused' ? 1 / SEND_HZ : 1;
-      const m = { t: 'st', nm: this.name, map: inRun ? g.mapId : '', car: g.save && g.save.car, pt: g.save && g.save.paint, st: inRun ? g.state : (g.state === 'loading' ? 'loading' : 'menu'), ho: this.host ? 1 : 0, md: this.mode, tm: Math.round(this.clock * 1000) / 1000, rd: g.run && g.run.hold && this.group ? this.group.id : '', sc: g.scoring && !(g.run && g.run.free) ? Math.round(g.scoring.score || 0) : 0 };   // [ui] practice maps send no score
-      if (inRun && v) { m.p = [r2(v.x), r2(v.y ?? 0), r2(v.z), Math.round(v.h * 1000) / 1000, r2(Math.atan(v.slopeF || 0)), r2(Math.atan(v.slopeR || 0)), r2(v.vx || 0), r2(v.vz || 0)]; m.sp = r2(v.speed || 0); m.br = r2(v.brake || 0); }
-      this.send(m);
-    }
+    if (this.sendT <= 0) { this.sendT = inRun && g.state !== 'paused' ? 1 / SEND_HZ : g.state === 'results' ? 0.5 : 1; this.sendState(); }
+    if (this.peers.size && (this.pingT = (this.pingT || 0) - dt) <= 0) { this.pingT = 2; this.send({ t: 'pi', tm: r3(this.clock) }); }
+    // [mpfix] the host left: after 4 s without one, the player with the lowest id takes over (picks the next race)
+    if (!this.host && this.peers.size) { if (this.hostPresent()) this.noHostT = 0; else if ((this.noHostT = (this.noHostT || 0) + dt) > 4 && [...this.peers.keys()].every((id) => id > this.me)) { this.host = true; ss.set(HOST_KEY, this.code); this.changed(); } }
     this.groupTick(dt);
     // forget players who went quiet
     for (const [id, p] of this.peers) if (this.clock - p.seen > PEER_TIMEOUT) { this.dropGhost(p); this.peers.delete(id); this.changed(); }
@@ -210,36 +276,43 @@ export class Multiplayer {
     })();
     return null;
   }
+  // [mpfix] where the remote car is NOW: its latest packet carried forward by the packet's age plus the one-way latency
+  // (half the measured round trip), along an arc (velocity turned at the yaw rate). out: { x, z, h, vx, vz, w }
+  predict(p, out) {
+    const S = p.samples, a = S[S.length - 1], lat = Math.min(0.25, (p.rtt ?? 0.12) / 2);
+    const tau = Math.min(PRED_MAX, Math.max(0, this.clock - a.t + lat)), w = Math.max(-3, Math.min(3, a.w || 0)), th = w * tau;
+    let dx = a.vx * tau, dz = a.vz * tau, vx = a.vx, vz = a.vz;
+    if (Math.abs(th) > 1e-4) {
+      // velocity (vx, vz) along heading phi = atan2(vx, vz) turns with the car: integral of the turning vector over tau
+      const sp = Math.hypot(a.vx, a.vz), ph = Math.atan2(a.vx, a.vz);
+      dx = sp * (Math.cos(ph) - Math.cos(ph + th)) / w; dz = sp * (Math.sin(ph + th) - Math.sin(ph)) / w;
+      vx = sp * Math.sin(ph + th); vz = sp * Math.cos(ph + th);
+    }
+    out.x = a.x + dx; out.z = a.z + dz; out.h = a.h + th; out.vx = vx; out.vz = vz; out.w = w; out.tau = tau;
+    return out;
+  }
   poseGhost(p, dt) {
     const G = this.ensureGhost(p); if (!G) return;
-    const g = this.g, M = G.model, S = p.samples;
-    // [mp] playback delay: one send interval plus twice this player's measured jitter (60..250 ms)
-    const delay = Math.min(0.25, Math.max(0.06, 1 / SEND_HZ + 2 * (p.jit ?? 0.03))), t = this.clock - delay;
-    let a = S[S.length - 1], b = a, ext = 0;
-    if (t < S[0].t) { a = b = S[0]; }
-    else if (t >= a.t) { ext = Math.min(0.35, t - a.t); }               // ran out of packets: carry on along the last velocity
-    else for (let i = S.length - 1; i > 0; i--) if (S[i - 1].t <= t) { a = S[i - 1]; b = S[i]; break; }
-    const span = b.t - a.t, f = span > 1e-4 ? Math.min(1, Math.max(0, (t - a.t) / span)) : 0;
-    let x, y, z;
-    if (ext > 0 || a === b) {
-      const vx = a.vx ?? 0, vz = a.vz ?? 0; x = a.x + vx * ext; y = a.y; z = a.z + vz * ext;
-    } else {
-      // cubic Hermite with the sent velocities: smooth through every packet, no corners at 20 Hz
-      const avx = a.vx ?? (b.x - a.x) / span, avz = a.vz ?? (b.z - a.z) / span, bvx = b.vx ?? avx, bvz = b.vz ?? avz;
-      const f2 = f * f, f3 = f2 * f, h00 = 2 * f3 - 3 * f2 + 1, h10 = f3 - 2 * f2 + f, h01 = -2 * f3 + 3 * f2, h11 = f3 - f2;
-      x = h00 * a.x + h10 * span * avx + h01 * b.x + h11 * span * bvx;
-      z = h00 * a.z + h10 * span * avz + h01 * b.z + h11 * span * bvz;
-      y = a.y + (b.y - a.y) * f;
+    const g = this.g, M = G.model, S = p.samples, a = S[S.length - 1], P = this.predict(p, G.pred || (G.pred = {}));
+    // the drawn pose moves with the predicted velocity and eases onto the prediction (no jumps when a packet corrects it)
+    const k = 1 - Math.exp(-dt / SMOOTH_T);
+    if (!G.placed || Math.hypot(P.x - G.x, P.z - G.z) > SNAP_D) { G.x = P.x; G.z = P.z; G.h = P.h; }
+    else {
+      G.x += (G.vx || 0) * dt; G.z += (G.vz || 0) * dt; G.h += (G.w || 0) * dt;
+      G.x += (P.x - G.x) * k; G.z += (P.z - G.z) * k; G.h = lerpAng(G.h, P.h, k);
     }
+    G.vx = P.vx; G.vz = P.vz; G.w = P.w;
+    // a contact this frame shoved them on our screen (kv, decays): the push shows at once, before their own packets do
+    if (G.kvx || G.kvz || G.kw) { G.x += G.kvx * dt; G.z += G.kvz * dt; G.h += G.kw * dt; const dk = Math.exp(-dt / 0.18); G.kvx *= dk; G.kvz *= dk; G.kw *= dk; if (Math.abs(G.kvx) + Math.abs(G.kvz) + Math.abs(G.kw) < 0.02) G.kvx = G.kvz = G.kw = 0; }
+    // height, pitch and roll: between the last two packets (they change slowly)
+    const b0 = S.length > 1 ? S[S.length - 2] : a, sp = a.t - b0.t, f = sp > 1e-4 ? Math.min(1, Math.max(0, (this.clock - (p.jit ?? 0.03) - b0.t) / sp)) : 1;
+    const y = b0.y + (a.y - b0.y) * f, pi = b0.pi + (a.pi - b0.pi) * f, ro = b0.ro + (a.ro - b0.ro) * f;
+    G.y = G.placed && Math.abs(y - (G.y ?? y)) < 3 ? G.y + (y - G.y) * Math.min(1, dt * 15) : y;
+    G.placed = true;
     if (!M.root.parent) g.scene.add(M.root);
     M.root.visible = true;
-    // snap if they teleported (restart, new map); otherwise only soak up tiny corrections
-    if (G.placed && _v.set(x, y, z).distanceToSquared(M.root.position) < 25 * 25) M.root.position.lerp(_v, Math.min(1, dt * 30)); else M.root.position.set(x, y, z);
-    G.placed = true;
-    const hh = ext > 0 ? a.h : lerpAng(a.h, b.h, f);
-    _e.set(a.pi + (b.pi - a.pi) * f, hh + Math.PI, a.ro + (b.ro - a.ro) * f, 'YXZ'); M.root.quaternion.setFromEuler(_e);
-    G.x = M.root.position.x; G.z = M.root.position.z; G.h = hh; G.y = M.root.position.y;
-    G.vx = a.vx ?? (span > 1e-4 ? (b.x - a.x) / span : 0); G.vz = a.vz ?? (span > 1e-4 ? (b.z - a.z) / span : 0);
+    M.root.position.set(G.x, G.y, G.z);
+    _e.set(pi, G.h + Math.PI, ro, 'YXZ'); M.root.quaternion.setFromEuler(_e);
     G.live = true;
     G.wheel -= (p.speed / 0.33) * dt; if (M.wheels) for (const w of M.wheels) if (w) w.rotation.x = G.wheel;
     // name tag above the roof
@@ -250,35 +323,67 @@ export class Multiplayer {
       p.tag.hidden = !vis;
       if (vis) {
         p.tag.style.transform = `translate(${((_v.x + 1) / 2 * innerWidth).toFixed(1)}px, ${((1 - _v.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%, -100%) scale(${Math.max(0.6, Math.min(1, 40 / Math.max(1, dist))).toFixed(2)})`;
-        const txt = `${esc(p.name)}<i>${p.score ? p.score.toLocaleString() : ''}</i>`; if (p.tag._t !== txt) { p.tag._t = txt; p.tag.innerHTML = txt; }
+        const txt = esc(p.name), col = this.colorOf(p); if (p.tag._t !== txt) { p.tag._t = txt; p.tag.textContent = p.name; }   // [mpfix] the name only (no score)
+        if (p.tag._c !== col) { p.tag._c = col; p.tag.style.setProperty('--pc', col); }
       }
     }
   }
   // [mp] realistic mode: the other cars are solid. Each player resolves its own car against the others (moving, heavy
   // obstacles at their latest pose), so a hit pushes both apart on both screens. corners = vehicle.corners() output.
-  collide(v, corners) {
+  // [mpfix] Car against car, as two rigid bodies. Each player resolves only its own car, against the other car's PREDICTED
+  // pose (where it is now, not where it was 150 ms ago), and applies its own half of one impulse computed for the pair
+  // (both masses and yaw inertias): along the contact normal from the relative velocity at the contact point, with
+  // restitution, plus friction along the faces. The other player's game finds the same contact on its side and applies the
+  // equal and opposite half, so the two never fight. Overlap is removed gently (each car its own half, a few cm a step),
+  // and no impulse is applied while the cars are already separating: no teleports, no sticking. Called every physics step
+  // (h = 1/240 s); the remote car's pose is carried along its velocity between frames.
+  collide(v, corners, h = 1 / 240) {
     if (this.mode !== 'real' || !this.code) return;
-    const HW = 0.95, HL = 2.3;
+    const m1 = v.S.mass, I1 = v.Iz || m1 * 2.5, O = v.ol || { hl: 2.3, hw: 0.95, c: 0 };
     for (const p of this.peers.values()) {
       const G = p.ghost; if (!G || !G.live) continue;
-      const dx = v.x - G.x, dz = v.z - G.z; if (dx * dx + dz * dz > 49 || Math.abs((v.y ?? 0) - (G.y ?? 0)) > 2.5) continue;
-      const fx = Math.sin(G.h), fz = Math.cos(G.h), rx = -fz, rz = fx;              // their forward / right
-      const mfx = Math.sin(v.h), mfz = Math.cos(v.h), mrx = -mfz, mrz = mfx;        // mine
-      const hit = (px, pz, nx, nz, pen) => { v.vx -= G.vx; v.vz -= G.vz; v.contact(px, pz, nx, nz, Math.min(pen, 0.5), 0.22, 0.25); v.vx += G.vx; v.vz += G.vz; };
-      // my corners inside their box
+      if (G.cs !== this.frame) { G.cs = this.frame; G.cx = G.x; G.cz = G.z; G.ch = G.h; G.cvx = G.vx + (G.kvx || 0); G.cvz = G.vz + (G.kvz || 0); G.cw = (G.w || 0) + (G.kw || 0); }
+      else { G.cx += G.cvx * h; G.cz += G.cvz * h; G.ch += G.cw * h; }
+      const dm = p.dm || [2.3, 0.95, 0], HL = dm[0], HW = dm[1];
+      const fx = Math.sin(G.ch), fz = Math.cos(G.ch), rx = -fz, rz = fx, ox = G.cx + fx * dm[2], oz = G.cz + fz * dm[2];   // their box center, forward, right
+      const dx = v.x - ox, dz = v.z - oz; if (dx * dx + dz * dz > 64 || Math.abs((v.y ?? 0) - (G.y ?? 0)) > 2.5) continue;
+      const mfx = Math.sin(v.h), mfz = Math.cos(v.h), mrx = -mfz, mrz = mfx, mx = v.x + mfx * O.c, mz = v.z + mfz * O.c;
+      // the deepest corner of either box inside the other: contact point, normal (toward my car), depth
+      let best = null;
       for (let k = 0; k < 4; k++) {
-        const px = corners[k * 2], pz = corners[k * 2 + 1], lx = px - G.x, lz = pz - G.z;
+        const px = corners[k * 2], pz = corners[k * 2 + 1], lx = px - ox, lz = pz - oz;
         const a = lx * fx + lz * fz, b = lx * rx + lz * rz, ea = HL - Math.abs(a), eb = HW - Math.abs(b);
         if (ea <= 0 || eb <= 0) continue;
-        if (ea < eb) hit(px, pz, fx * Math.sign(a), fz * Math.sign(a), ea); else hit(px, pz, rx * Math.sign(b), rz * Math.sign(b), eb);
+        const c = ea < eb ? { px, pz, nx: fx * Math.sign(a), nz: fz * Math.sign(a), pen: ea } : { px, pz, nx: rx * Math.sign(b), nz: rz * Math.sign(b), pen: eb };
+        if (!best || c.pen > best.pen) best = c;
       }
-      // their corners inside my box
       for (const sa of [-1, 1]) for (const sb of [-1, 1]) {
-        const px = G.x + fx * HL * sa + rx * HW * sb, pz = G.z + fz * HL * sa + rz * HW * sb, lx = px - v.x, lz = pz - v.z;
-        const a = lx * mfx + lz * mfz, b = lx * mrx + lz * mrz, ea = HL - Math.abs(a), eb = HW - Math.abs(b);
+        const px = ox + fx * HL * sa + rx * HW * sb, pz = oz + fz * HL * sa + rz * HW * sb, lx = px - mx, lz = pz - mz;
+        const a = lx * mfx + lz * mfz, b = lx * mrx + lz * mrz, ea = O.hl - Math.abs(a), eb = O.hw - Math.abs(b);
         if (ea <= 0 || eb <= 0) continue;
-        if (ea < eb) hit(px, pz, -mfx * Math.sign(a), -mfz * Math.sign(a), ea); else hit(px, pz, -mrx * Math.sign(b), -mrz * Math.sign(b), eb);
+        const c = ea < eb ? { px, pz, nx: -mfx * Math.sign(a), nz: -mfz * Math.sign(a), pen: ea } : { px, pz, nx: -mrx * Math.sign(b), nz: -mrz * Math.sign(b), pen: eb };
+        if (!best || c.pen > best.pen) best = c;
       }
+      if (!best) continue;
+      const { px, pz, nx, nz } = best, pen = Math.min(best.pen, 1.2);
+      // my half of the overlap, a few cm per step at most (~7 m/s): eased out over a few steps, never a jump
+      const push = Math.min(pen * 0.5 * 0.35, 0.03); v.x += nx * push; v.z += nz * push;
+      const m2 = p.ms || m1, I2 = m2 * (I1 / m1);
+      const r1x = px - v.x, r1z = pz - v.z, r2x = px - G.cx, r2z = pz - G.cz;
+      const v1x = v.vx + v.r * r1z, v1z = v.vz - v.r * r1x, v2x = G.cvx + G.cw * r2z, v2z = G.cvz - G.cw * r2x;
+      const vrx = v1x - v2x, vrz = v1z - v2z, vn = vrx * nx + vrz * nz;
+      if (vn >= -0.05) continue;                                            // separating (or resting): nothing more to do
+      const e = 0.3 * Math.max(0.35, Math.min(1, 1 - Math.abs(vn) / 25));     // a hard hit crumples: less comes back
+      const rn1 = r1z * nx - r1x * nz, rn2 = r2z * nx - r2x * nz;
+      const j = -(1 + e) * vn / (1 / m1 + rn1 * rn1 / I1 + 1 / m2 + rn2 * rn2 / I2);
+      const tx = -nz, tz = nx, vt = vrx * tx + vrz * tz, rt1 = r1z * tx - r1x * tz, rt2 = r2z * tx - r2x * tz;
+      const jt = Math.max(-0.35 * j, Math.min(0.35 * j, -vt / (1 / m1 + rt1 * rt1 / I1 + 1 / m2 + rt2 * rt2 / I2)));
+      v.vx += (j * nx + jt * tx) / m1; v.vz += (j * nz + jt * tz) / m1; v.r += (rn1 * j + rt1 * jt) / I1;
+      // the same impulse, reversed, on our copy of them: the rest of this frame's steps see them moving away, and the
+      // drawn car shows the shove at once (decays as their own packets with the real reaction come in)
+      const dvx = -(j * nx + jt * tx) / m2, dvz = -(j * nz + jt * tz) / m2, dw = -(rn2 * j + rt2 * jt) / I2;
+      G.cvx += dvx; G.cvz += dvz; G.cw += dw; G.kvx = (G.kvx || 0) + dvx; G.kvz = (G.kvz || 0) + dvz; G.kw = (G.kw || 0) + dw;
+      v.hardHit(j / m1); this.lastHit = { t: this.clock, j, vn };
     }
   }
   // [mp] realistic mode start grid: players on this map, ordered by id, two abreast, rows 7 m apart.

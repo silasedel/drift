@@ -1015,6 +1015,8 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .m-done { stroke: #fff; stroke-dasharray: 0 1; }
 .m-fin { fill: var(--ink); stroke: #fff; stroke-width: 1.1; }
 .m-car { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.m-peer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }   /* [mp] lobby players on the minimap */
+.m-peer::after { content: ''; position: absolute; left: 50%; top: 50%; width: 0.5rem; height: 0.5rem; margin: -0.25rem; border-radius: 50%; background: var(--pc, #9aa3ad); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.75), 0 0 0 2px rgba(255, 255, 255, 0.55); }
 .m-car::after { content: ''; position: absolute; left: 50%; top: 50%; width: 0.66rem; height: 0.66rem; margin: -0.33rem; border-radius: 50%; background: var(--acc); box-shadow: 0 0 0 1.5px #fff, 0 0 0.6rem rgba(255, 45, 85, 0.9); }
 .dh-corner { position: absolute; left: calc(var(--sl) + var(--pad)); bottom: calc(var(--sb) + 11.3rem); display: flex; align-items: center; gap: 0.55rem; padding: 0.3rem 0.75rem 0.32rem 0.5rem; text-shadow: none; background: rgba(8, 8, 10, 0.74); border-left: 0.22rem solid #fff; }
 .dh-corner.off { display: none; }
@@ -1340,10 +1342,11 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
    coach and hints bottom center, minimap bottom left, dash bottom right) */
 .mp-badge.ingame { pointer-events: none; opacity: 0.82; top: 50%; bottom: auto; right: auto; left: calc(env(safe-area-inset-left, 0px) + 12px); transform: translateY(-50%); max-width: min(17rem, 30vw); }
 .mp-tags { position: fixed; inset: 0; pointer-events: none; z-index: 55; overflow: hidden; }
-.mp-tag { position: absolute; left: 0; top: 0; padding: 4px 9px; border-radius: 6px; background: rgba(10, 12, 16, 0.66); color: #fff; white-space: nowrap;
-  font: 800 13px/1 system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: 0.04em; transform-origin: 50% 100%; border-bottom: 2px solid #ff4b3e; }
-.mp-tag i { font-style: normal; font-weight: 600; color: #ffcf6b; margin-left: 7px; }
-.mp-tag i:empty { display: none; }
+/* [mpfix] name tag over a remote car: the name only, italic display type with a dark outline, an accent bar in their paint */
+.mp-tag { position: absolute; left: 0; top: 0; padding: 2px 10px 3px 12px; color: #fff; white-space: nowrap; transform-origin: 50% 100%;
+  font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 19px; line-height: 1; letter-spacing: 0.05em; text-transform: uppercase;
+  text-shadow: 0 0 2px #000, 0 0 2px #000, 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 10px rgba(255, 45, 85, 0.35);
+  background: linear-gradient(90deg, rgba(10, 12, 16, 0.55), rgba(10, 12, 16, 0)); border-left: 4px solid var(--pc, var(--acc)); }
 .mp-panel { min-width: min(520px, 86vw); }
 .mp-panel .mp-row { display: flex; gap: 10px; margin: 14px 0 10px; }
 .mp-panel .mp-join { display: flex; gap: 10px; align-items: center; }
@@ -1483,3 +1486,24 @@ body:has(.fm-loading:not(.out)) .mp-tags { visibility: hidden; }
 
 /* [hud] the user: no next-corner call ("MEDIUM LEFT 500 FT"); the minimap shows what is coming */
 .dh-corner { display: none !important; }
+/* [mpfix] lobby panel: you are in the lobby (DONE only closes the panel) */
+.mp-inlobby { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 2px 0 6px; font-weight: 800; letter-spacing: 0.16em; font-size: 12px; }
+.mp-inlobby i { width: 8px; height: 8px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 8px #3ddc84; animation: mp-live 1.6s ease-in-out infinite; }
+.mp-inlobby b { color: #fff; } .mp-inlobby span { color: #aab3bd; }
+@keyframes mp-live { 50% { opacity: 0.35; } }
+/* [mpfix] multiplayer finish: the lobby's standings */
+.rs-mp { display: flex; flex-direction: column; gap: 0.25rem; margin: 0.4rem 0 0.2rem; }
+.rs-mp-h, .rs-mp-r { display: grid; grid-template-columns: minmax(8rem, 1.6fr) minmax(6rem, 0.8fr) minmax(6rem, 0.8fr); align-items: baseline; gap: 1rem; padding: 0.45rem 0.9rem; }
+.rs-mp-h span { font-weight: 700; font-size: 0.66rem; letter-spacing: 0.24em; color: var(--mute); }
+.rs-mp-r { background: rgba(12, 12, 16, 0.55); border: 1px solid rgba(255, 255, 255, 0.08); }
+.rs-mp-r .sc { font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 1.6rem; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.rs-mp-r .nm { display: flex; align-items: center; gap: 0.55rem; font-weight: 800; font-size: 1rem; color: #fff; text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; overflow: hidden; }
+.rs-mp-r .nm i { width: 0.7rem; height: 0.7rem; border-radius: 50%; flex: none; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.6); }
+.rs-mp-r .nm em { font-style: normal; font-size: 0.6rem; letter-spacing: 0.22em; color: var(--acc-hi); }
+.rs-mp-r .tm { font-family: var(--disp); font-style: italic; font-weight: 700; font-size: 1.15rem; letter-spacing: 0.04em; color: #d4d4dc; white-space: nowrap; }
+.rs-mp-r.me { border-color: var(--acc); background: linear-gradient(90deg, rgba(255, 45, 85, 0.22), rgba(12, 12, 16, 0.55) 70%); }
+.rs-mp-r.me .sc { color: var(--acc-hi); }
+.rs-mp-r.racing { opacity: 0.85; } .rs-mp-r.racing .tm { color: var(--amber, #f5b83d); font-family: var(--body); font-style: normal; font-size: 0.72rem; letter-spacing: 0.22em; }
+.rs-mp-wait { display: flex; align-items: center; gap: 0.6rem; font-weight: 800; font-size: 0.8rem; letter-spacing: 0.22em; color: #d4d4dc; padding: 0 0.8rem; }
+.rs-mp-wait i { width: 8px; height: 8px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 8px var(--acc); animation: mp-live 1.6s ease-in-out infinite; }
+@media (max-width: 760px) { .rs-mp-h, .rs-mp-r { grid-template-columns: minmax(6rem, 1fr) minmax(4.5rem, 0.7fr) minmax(4.5rem, 0.7fr); } }

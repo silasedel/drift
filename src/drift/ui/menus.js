@@ -345,11 +345,12 @@ export class Menus {
           const can = p.map && mapName(p.map) && !(g.mapId === p.map && ['play', 'countdown', 'paused'].includes(g.state));
           return `<div class="mp-p"><b>${esc(p.name)}</b><span>${p.host ? 'host · ' : ''}${where}${p.score && p.map ? ' · ' + p.score.toLocaleString() : ''}</span>${can ? `<button class="fm-b mp-go" data-map="${esc(p.map)}"><span>JOIN MAP</span></button>` : ''}</div>`;
         }).join('') : '<div class="mp-p empty">Waiting for players: share the code.</div>';
-        P.innerHTML = `<h3>LOBBY</h3><div class="mp-code">${mp.code}</div><p class="mp-st">${mp.connected ? 'Connected' : 'Connecting…'} · tell a friend to open the game, choose MULTIPLAYER and enter this code</p>
+        const nP = ps.length + 1;   // [mpfix] you are still in the lobby after DONE: only LEAVE LOBBY takes you out
+        P.innerHTML = `<h3>LOBBY</h3><div class="mp-inlobby"><i></i><b>IN LOBBY · ${mp.code}</b><span>${nP} PLAYER${nP === 1 ? '' : 'S'}</span></div><div class="mp-code">${mp.code}</div><p class="mp-st">${mp.connected ? 'Connected' : 'Connecting…'} · tell a friend to open the game, choose MULTIPLAYER and enter this code</p>
           <div class="mp-mode"><span>MODE</span>${mp.host ? `<button class="fm-b mp-m${mp.mode === 'ghost' ? ' on' : ''}" data-m="ghost"><span>GHOST</span></button><button class="fm-b mp-m${mp.mode === 'real' ? ' on' : ''}" data-m="real"><span>REALISTIC</span></button>` : `<b>${mp.mode === 'real' ? 'REALISTIC' : 'GHOST'}</b><em>the host chooses</em>`}</div>
           <p class="mp-st">${mp.mode === 'real' ? 'Solid cars that hit each other; everyone starts side by side on the grid.' : 'See-through cars, no contact; everyone starts on the same spot.'}</p>
           <div class="mp-list"><div class="mp-p me"><b>${name}</b><span>you${mp.host ? ' · host' : ''}</span></div>${rows}</div>
-          <div class="mp-foot"><button class="fm-b mp-leave"><span>LEAVE LOBBY</span></button><button class="fm-b mp-name"><span>CHANGE NAME</span></button><button class="fm-b primary mp-close"><span>CLOSE</span></button></div>`;
+          <div class="mp-foot"><button class="fm-b mp-leave"><span>LEAVE LOBBY</span></button><button class="fm-b mp-name"><span>CHANGE NAME</span></button><button class="fm-b primary mp-close"><span>DONE</span></button></div>`;
         P.querySelector('.mp-leave').onclick = () => { mp.leave(); draw(); };
         P.querySelectorAll('.mp-m').forEach((b) => { b.onclick = () => { mp.setMode(b.dataset.m); draw(); }; });
         P.querySelectorAll('.mp-go').forEach((b) => { b.onclick = () => { close(); this.launch(b.dataset.map); }; });
@@ -1114,6 +1115,8 @@ export class Menus {
     const s = h('div', 'fm-screen fm-results', this.layer);
     const P = h('div', 'rs-panel', s);
     h('div', 'rs-head', P, `<span>${r.practice ? 'SESSION OVER' : 'RUN COMPLETE'}</span><b>${esc(r.mapName || (maps[mi] && maps[mi].name) || '')}</b>${r.practice ? '' : r.isBest ? '<em>NEW BEST</em>' : ''}`);   // [ui] no per-car bests: your score, your best, the board
+    const mpRows = g.mp && g.mp.raceRows ? g.mp.raceRows(r.map) : null;   // [mpfix] in a lobby with others on this map: the race results
+    if (mpRows) { this.mpResults(P, r, mpRows, maps[mi]); return; }
     const main = h('div', 'rs-main', P);
     // [lead] no medal targets any more: the results lead with the score and your best (no medal disc, no stars)
     const A = t ? h('div', 'rs-award', main, `
@@ -1175,6 +1178,38 @@ export class Menus {
     }
   }
   /** results → menu (optionally straight into the garage). The game's toMenu() normally calls showMain() itself. */
+  // [mpfix] multiplayer finish: the lobby's standings for this race (name, score, time; you highlighted), live
+  // while others are still driving (RACING with their score so far). Only the host picks the next race (everyone follows);
+  // the others wait for it here.
+  mpResults(P, r, rows0, map) {
+    const g = this.g, mp = g.mp;
+    const lap = !!r.lapMode;
+    // the user's spec: NAME, SCORE, TIME, sorted by score (highest first; lap maps: fastest lap first); you highlighted
+    const sorted = (rows) => rows.slice().sort((a, b) => (lap ? (a.score || 1e9) - (b.score || 1e9) : b.score - a.score));
+    { const hs = P.querySelector('.rs-head span'); if (hs) hs.textContent = 'RACE RESULTS'; }
+    const T = h('div', 'rs-mp', P);
+    const draw = (rows) => {
+      T.innerHTML = `<div class="rs-mp-h"><span>NAME</span><span>${lap ? 'BEST LAP' : 'SCORE'}</span><span>TIME</span></div>` + sorted(rows).map((x) => {
+        const sc = lap ? (x.fin && x.score ? fmtTime(x.score) : '–') : num(x.score);
+        return `<div class="rs-mp-r${x.me ? ' me' : ''}${x.fin ? '' : ' racing'}"><span class="nm"><i style="background:${esc(x.color || '#9aa3ad')}"></i>${esc(x.name)}${x.me ? '<em>YOU</em>' : ''}</span><b class="sc">${sc}</b><span class="tm">${x.fin ? fmtTime(x.time) : x.racing ? 'RACING' : 'NOT FINISHED'}</span></div>`;
+      }).join('');
+    };
+    draw(rows0);
+    const tick = setInterval(() => { if (!T.isConnected) { clearInterval(tick); return; } const rows = mp.raceRows(r.map); if (rows) draw(rows); }, 500);
+    const acts = h('div', 'rs-actions', P);
+    const lead = mp.host || !mp.hostPresent();
+    const maps = this.maps(), mi = maps.findIndex((m) => m.id === r.map), next = mi >= 0 && maps[mi + 1] && !HIDDEN_MAPS.has(maps[mi + 1].id) ? maps[mi + 1] : null;
+    let pick = null;
+    if (lead) {
+      pick = this.b(acts, 'RACE AGAIN', () => g.restart(), 'big');
+      if (next) pick = this.b(acts, 'NEXT RACE' + ICON.right, () => this.launch(next.id), 'big');
+    } else h('div', 'rs-mp-wait', acts, '<i></i>THE HOST PICKS THE NEXT RACE');
+    const ga = this.b(acts, 'GARAGE', () => this.leaveTo('garage'), 'big');
+    this.b(acts, 'MENU', () => this.leaveTo(null), 'big');
+    pick = pick || ga; pick.classList.add('primary'); pick.dataset.autofocus = '';
+    this.stack = [{ fn: () => {}, focus: -1 }];
+    this.focusAuto();
+  }
   leaveTo(view, extra) {
     this._after = view ? { view, t: performance.now(), ...(extra || {}) } : null;
     const before = this.view;
