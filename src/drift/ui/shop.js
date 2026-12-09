@@ -3,7 +3,8 @@
 // keyboard / gamepad / touch work as everywhere else. All state lives in game.career (career.js); this file only draws it.
 import './shop.css';
 import { h, esc, num, clamp, ICON } from './pedals.js';
-import { modShopPage as msPage } from './modshop.js';   // [modshop]
+import { modShopPage as msPage } from './modshop.js';
+import { paintLocked } from '../carpaint.js';   // [cyb] bare-metal cars: the factory finish only   // [modshop]
 import { ECONOMY_ON, PROGRESSION_ON, CATS, SLOTS, PART, partsFor, partPrice, stockText, carPrice, FINISHES, PALETTE, paintCost, factoryPaint, paintKey, infoFor, TUNES, tuneDefaults } from '../career.js';
 const PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z"/></svg>';
 const SOUND_SLOTS = new Set(['swap', 'intake', 'exhaust', 'ecu', 'cams', 'build', 'fi']);   // parts with a voice: a preview button
@@ -70,7 +71,7 @@ function statsCard(M, parent) {
       const em = row.querySelector('em'); em.textContent = cmp && d ? (d > 0 ? '+' : '') + d.toFixed(1) : ''; em.className = d > 0 ? 'up' : d < 0 ? 'dn' : '';
     }
     const f = (lbl, a, b, unit, lower) => { const dd = b - a, good = lower ? dd < 0 : dd > 0; return `<div><span>${lbl}</span><b>${b}<u>${unit}</u></b>${cmp && Math.abs(dd) > 1e-6 ? `<em class="${good ? 'up' : 'dn'}">${dd > 0 ? '+' : ''}${Number.isInteger(dd) ? num(dd) : dd.toFixed(1)}</em>` : ''}</div>`; };
-    const R0 = now.real, R1 = n.real, kg = (x) => Math.round(mph() ? x * 2.20462 : x), z = (x) => Math.round((x || 0) * (mph() ? 0.95 : 1) * 10) / 10, top = (x) => Math.round(mph() ? (x || 0) * 0.621371 : x || 0);
+    const R0 = now.real, R1 = n.real, kg = (x) => Math.round(mph() ? x * 2.20462 : x), z = (x) => (x > 0 ? Math.round(x * (mph() ? 0.95 : 1) * 10) / 10 : '–'), top = (x) => Math.round(mph() ? (x || 0) * 0.621371 : x || 0);
     el.querySelector('.sh-fig').innerHTML = f('POWER', R0.hp, R1.hp, 'HP') + f('WEIGHT', kg(R0.kg), kg(R1.kg), mph() ? 'LB' : 'KG', true) + f(mph() ? '0–60' : '0–100', z(R0.zeroTo100), z(R1.zeroTo100), 'S', true) + f('TOP', top(R0.topKmh), top(R1.topKmh), mph() ? 'MPH' : 'KM/H');
   };
   return el;
@@ -138,7 +139,7 @@ export function paintShopPage(M) {
     const owned = C.ownsPaint(car, sel.hex, sel.finish), c = cost(), worn = paintKey(sel.hex, sel.finish) === paintKey(g.paintOf(id).hex, g.paintOf(id).finish);
     foot.querySelector('.ps-sel i').style.setProperty('--c', sel.hex);
     foot.querySelector('.ps-sel b').textContent = nameOf(sel.hex).toUpperCase();
-    foot.querySelector('.ps-sel span').textContent = (FINISHES.find((f) => f[0] === sel.finish) || [0, sel.finish])[1];
+    foot.querySelector('.ps-sel span').textContent = String((FINISHES.find((f) => f[0] === sel.finish) || [0, sel.finish])[1] || '').toUpperCase();
     foot.querySelector('.ps-price').innerHTML = !ECONOMY_ON ? '' : worn ? `${CHECK}ON THE CAR` : C.creative ? 'FREE' : owned ? `${CHECK}OWNED` : money(c);
     go.querySelector('span').textContent = worn ? 'ON THE CAR' : C.creative || owned ? 'APPLY' : `BUY ${money(c)}`;
     go.classList.toggle('poor', !C.creative && !owned && C.money < c);
@@ -154,7 +155,9 @@ export function paintShopPage(M) {
     else g.previewPaint(sel.hex, sel.finish);
     drawFoot();
   };
-  for (const [f, label, add] of FINISHES) {
+  const locked = paintLocked(car);   // [cyb] a bare-metal car (the Cybertruck's stainless): its own finish only, no colors or finishes to choose
+  if (locked) { finEl.style.display = 'none'; cusEl.style.display = 'none'; facEl.querySelector('.ps-k').textContent = 'FINISH'; }
+  if (!locked) for (const [f, label, add] of FINISHES) {
     const b = h('button', '', finSeg, `${label}${add && !C.creative ? `<small>+${money(paintCost(id, 'custom', f) - paintCost(id, 'custom', 'solid'))}</small>` : ''}`); b._f = f; b.dataset.nav = '';
     b.onclick = (e) => { e.stopPropagation(); M.sfx('ui'); pick(sel.hex, f, sel.kind); };
   }
@@ -164,7 +167,7 @@ export function paintShopPage(M) {
     return b;
   };
   (car.paints || []).forEach((hex) => { const pi = info.find((x) => String(x.hex).toLowerCase() === String(hex).toLowerCase()); sw(facEl.querySelector('.ps-grid'), hex, pi ? pi.name : 'Factory', 'factory', pi && pi.finish); });
-  for (const [name, hex] of PALETTE) sw(cusEl.querySelector('.ps-grid'), hex, name, 'custom');
+  if (!locked) for (const [name, hex] of PALETTE) sw(cusEl.querySelector('.ps-grid'), hex, name, 'custom');
   const apply = () => {
     const worn = g.paintOf(id); if (paintKey(sel.hex, sel.finish) === paintKey(worn.hex, worn.finish)) return;
     const done = () => { g.setPaint(sel.hex, sel.finish); M.sfx('bank'); refreshMoney(M, true); drawFoot(); };

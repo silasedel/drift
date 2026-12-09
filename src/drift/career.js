@@ -147,13 +147,15 @@ export function infoFor(I, inst) {
   return { ...I, turbo: w.turbo, sc: false, rotary: w.engine === 'rotary', diesel: false, orig: I.orig, swapped: w.id };
 }
 
+// [fun2] stock tires that are not road radials (no carspecs entry): the Cybertruck's 35-inch all-terrains
+const STOCK_CMP = { cybertruck: 'at' };
 // What a car is, for which parts make sense on it
 export function carInfo(car, real = {}) {
   const sp = car.spec || {}, ev = !!sp.electric || sp.engine === 'electric', cls = String(car.class || '').toLowerCase();
   const txt = `${car.resembles || ''} ${(car.info && car.info.engine) || ''}`, orig = (ORIG.find(([re]) => re.test(txt)) || [])[1] || null;
   const front = !/mid|rear/i.test(String(sp.layout || '')) && !/super|hyper/.test(cls);
   return { id: car.id, ev, race: RACE.has(cls) || car.id === 'hoonicorn', turbo: !!sp.turbo, sc: car.id === 'c6' || car.id === 'gt500', rotary: sp.engine === 'rotary', orig, front, layout: sp.layout || 'front', wf: real.wf,
-    diesel: car.id === 'r18', noclutch: !!real.noclutch || ev, diff: real.diff || 'open', kit: real.kit || 0, cmp: real.cmp || 'summer', awd: sp.drivetrain === 'AWD', winged: WINGED.has(car.id), tailed: TAILED.has(car.id), cls };
+    diesel: car.id === 'r18', noclutch: !!real.noclutch || ev, diff: real.diff || 'open', kit: real.kit || 0, cmp: real.cmp || STOCK_CMP[car.id] || 'summer', awd: sp.drivetrain === 'AWD', winged: WINGED.has(car.id), tailed: TAILED.has(car.id), cls };
 }
 const road = (I) => !I.race, ice = (I) => !I.race && !I.ev;
 // Each part: id, slot, name, desc, price (x partScale), ok(I) = offered on this car, fx = what it does (see modSpec / voiceMod / looks)
@@ -248,17 +250,22 @@ export const RETIRED = new Set(['hooks', 'flaps', 'vortex', 'glowBlue', 'glowPin
 export const partPrice = (p, carId) => Math.round(p.price * partScale(carId) / 10) * 10;
 // [fun] the FUN class gets only what an owner could really fit to it (no wings or body kits on a golf cart)
 const FUN_OK = {
-  keitruck: 'intake catback ecu cams build1 turboS lsd15 lsd2 clutch1 shifter final tStreet tSport tDrift coilS angle1 brk1 w1 rBlack rBronze rGun rWhite rChrome hooks tint20 smoked',
-  golfcart: 'evsoft tStreet tSport rBlack rGun rChrome glowBlue glowPink glowGreen',
-  gokart: 'ecu final tSport tSemi tDrift',
-  quad: 'intake catback straight ecu cams final tStreet tSport tDrift coilS rBlack rGun',
-  cybertruck: 'tStreet tSport tDrift coilS rBlack rGun rWhite hooks tint20 tint5 glowBlue',
-  rv: 'intake catback ecu final tStreet coilS brk1 rBlack rChrome hooks tint20 smoked',
-  slingshot: 'intake catback ecu cams lsd15 clutch1 shifter final tStreet tSport tDrift coilS brk1 rBlack rGun rChrome',
-  ct680: 'intake straight ecu final tStreet coilS brk1 rBlack rChrome hooks tint20 smoked',
+  // [fun2] each part here changes the stats or the looks on that vehicle (dev/funmods.mjs); none that mean nothing on it: no LSD on
+  // a solid axle (kart, quad) or a single rear wheel (Slingshot), no street tires on cars whose stock tire already is one (the
+  // compound would not change), no wings, kits or body parts; no wheel refinish where the model's wheel is one textured piece
+  // with its tire (kei truck, quad, CT680, kart: a new color would paint the tire too) or would look the same (RV chrome)
+  keitruck: 'intake catback ecu cams build1 lsd15 lsd2 clutch1 shifter final tSport tDrift coilS brk1 w1',
+  golfcart: 'evsoft rBlack rGun rChrome',
+  gokart: 'final',
+  quad: 'intake catback straight ecu cams final coilS',
+  cybertruck: 'tSport rGun rChrome',
+  rv: 'intake catback ecu final brk1 rBlack rWhite',
+  slingshot: 'intake catback ecu cams turboS clutch1 shifter final tDrift coilS brk1 rBlack rGun rChrome',
+  ct680: 'intake straight ecu final brk1',
 };
 const FUN_SET = Object.fromEntries(Object.entries(FUN_OK).map(([k, v]) => [k, new Set(v.split(' '))]));
-export const partsFor = (I) => PARTS.filter((p) => p.ok(I) && (!FUN_SET[I.id] || FUN_SET[I.id].has(p.id)));
+export const funOk = (I, id) => !FUN_SET[I && I.id] || FUN_SET[I.id].has(id);   // [fun2] the mod shop's rows (modtiers.js) ask this too
+export const partsFor = (I) => PARTS.filter((p) => p.ok(I) && funOk(I, p.id));
 /** stock description of a slot on this car (what is fitted before any part) */
 export function stockText(slot, I) {
   if (slot === 'tires') return { bias: 'Bias-ply', old: 'Period radials', summer: 'Summer tires', uhp: 'Max-performance tires', track: 'Track tires', slick: 'Racing slicks' }[I.cmp] || 'Stock tires';
@@ -293,7 +300,8 @@ export function modSpec(car, installed, stock, I, tv = null) {
     load *= f.load || 1; roll *= f.roll || 1; brake *= f.brake || 1; shift *= f.shift || 1; finalK *= f.finalK || 1; clutch = Math.max(clutch, f.clutch || 0);
     if (turbo) { pb *= f.pb || 1; tb *= f.tb || 1; }
     if (f.kit) kit = f.kit; if (f.turbo) up = f.turbo;
-    if (f.cmp) { real.cmp = f.cmp; gripK *= f.grip / ({ bias: 0.93, old: 0.97, summer: 1, uhp: 1.04, track: 1.1, slick: 1.15 }[(I && I.cmp) || 'summer'] || 1); }
+    if (f.cmp) { real.cmp = f.cmp; gripK *= f.grip / ({ bias: 0.93, old: 0.97, summer: 1, uhp: 1.04, track: 1.1, slick: 1.15, at: 0.88 }[(I && I.cmp) || 'summer'] || 1);
+      if (I && I.cmp === 'at') Object.assign(tune, { slipPeakA: 0.145, rearSlide: 0.71, tireFall: 0.9 }); }   // [fun2] road radials in place of all-terrains: a road tire's peak and slide (cars.js TUNE.cybertruck)
     if (f.diff) real.diff = f.diff;
     if (f.akit) { real.kit = f.akit; real.lock = f.lock; }
     if (f.cl) { cl += f.cl; clR += f.cl * f.clR; cd += f.cd || 0; }
@@ -354,6 +362,7 @@ export function modSpec(car, installed, stock, I, tv = null) {
       if (has('lsd') && T0.preload != null) S.diffPreload = T0.preload;
       if (has('brakes') && T0.bias) S.brakeBias = T0.bias;
       if (brake !== 1) S.brakeForce *= brake;
+      if (has('ecu') && S.vGov && I && I.ev) S.vGov *= 1.25;   // [fun2] a golf cart's speed code: the controller's 19 mph cap lifted to ~24
       if (shift !== 1 || clutch === 2) S.shiftTime *= shift * (clutch === 2 ? 0.88 : 1);
       if (clutch) { S.clutchCap *= clutch === 2 ? 1.45 : 1.2; S.kickGain *= clutch === 2 ? 1.25 : 1.12; }
     },

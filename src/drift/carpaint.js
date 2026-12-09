@@ -19,6 +19,7 @@
 //   satin     a semi-gloss clear: blurred reflections, still some depth. Aliases: semigloss, eggshell
 //   matte     a matte clear coat over the color: broad dull sheen, no mirror reflection. Aliases: flat, frozen, primer
 //   matte-metallic / satin-metallic: a metallic base under that clear (e.g. a "Magno" frozen gray); `{ metal: true }` does the same
+//   stainless bare brushed stainless steel, no paint and no clear (the Cybertruck). Aliases: steel, brushed, stainless-steel
 //
 // The physics behind the numbers: every finish is two layers. The clear coat is a dielectric (F0 0.04, IOR 1.5) whose
 // roughness is the finish's gloss (orange peel is a separate normal ripple in the shader); the base coat under it is either a
@@ -37,7 +38,19 @@ const FINISH = {
   candy: { specular: 0.5, metalness: 0.85, roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.035, peel: 0.01, flake: 0.14, flakeScale: 2600, flop: 0.62, flopTo: 'dark', flopK: 0.3 },
   satin: { specular: 0, metalness: 0.15, roughness: 0.5, clearcoat: 1, clearcoatRoughness: 0.24, peel: 0.006, flake: 0.06, flakeScale: 2200, flop: 0.2, flopTo: 'dark', flopK: 0.5 },
   matte: { specular: 0, metalness: 0.0, roughness: 0.8, clearcoat: 0.5, clearcoatRoughness: 0.72, peel: 0, flake: 0.04, flakeScale: 2200, flop: 0.1, flopTo: 'dark', flopK: 0.55 },
+  // [cyb] bare brushed stainless (the Cybertruck's exoskeleton): no paint, no clear coat. A metal (metalness 0.95: nearly all of its look is
+  // the environment it reflects, tinted by its own F0), roughness 0.24 (a satin mirror: the sky and the horizon read, blurred),
+  // and a fine grain along the car's length (brush: carmodel.js patchPaint streaks the roughness and the normal across it).
+  // The albedo is stainless's measured F0, about 0.56-0.58 linear, very slightly cool, whatever swatch color names it.
+  stainless: { specular: 1, metalness: 0.95, roughness: 0.24, clearcoat: 0, clearcoatRoughness: 0, peel: 0, flake: 0, flakeScale: 2200, flop: 0, flopTo: 'dark', flopK: 1, brush: 1, f0: [0.555, 0.565, 0.585] },
 };
+// [cyb] finishes that are bare material, not paint: a car whose factory paints are all bare offers no other color or finish
+// (paintLocked: the garage row, the paint shop, and an old save's paint fall back to the factory one)
+export const BARE_FINISHES = new Set(['stainless']);
+export function paintLocked(car) {
+  const pi = car && car.paintInfo;
+  return !!(pi && pi.length && pi.every((p) => { const f = finishOf(p && p.finish); return !!(f && BARE_FINISHES.has(f.finish)); }));
+}
 // a metallic base under a satin / matte clear (frozen / magno grays)
 const METAL_BASE = { specular: 0.5, metalness: 0.5, roughness: 0.42, flake: 0.12, flop: 0.4, flopTo: 'dark', flopK: 0.45 };
 
@@ -49,6 +62,7 @@ const ALIAS = {
   candyapple: 'candy', kandy: 'candy',
   semigloss: 'satin', 'semi-gloss': 'satin', eggshell: 'satin',
   flat: 'matte', frozen: 'matte', primer: 'matte', mat: 'matte', matt: 'matte',
+  'stainless-steel': 'stainless', steel: 'stainless', brushed: 'stainless', 'brushed-stainless': 'stainless',
 };
 /** A finish name (any case, aliases, "matte metallic") -> { finish: one of PAINT_FINISHES, metal: bool }; unknown -> null */
 export function finishOf(name) {
@@ -92,6 +106,7 @@ export function paintParams(color, finish = 'metallic', opts = {}) {
   const metal = !!(opts.metal || fo.metal) && (fo.finish === 'matte' || fo.finish === 'satin');
   const f = metal ? { ...FINISH[fo.finish], ...METAL_BASE } : FINISH[fo.finish];
   const c = new THREE.Color(color ?? 0x8a9099);
+  if (f.f0) c.setRGB(f.f0[0], f.f0[1], f.f0[2]);   // [cyb] a bare metal is its own color
   // keep the albedo physical without changing the hue: scale a too-bright color down, lift a too-dark one evenly
   const mx = Math.max(c.r, c.g, c.b);
   if (mx > ALB_MAX) c.multiplyScalar(ALB_MAX / mx);
@@ -101,7 +116,7 @@ export function paintParams(color, finish = 'metallic', opts = {}) {
   return {
     finish: fo.finish, metal, color: c,
     specular: f.specular, metalness: f.metalness, roughness: f.roughness, clearcoat: f.clearcoat, clearcoatRoughness: f.clearcoatRoughness,
-    peel: f.peel, flake: f.flake, flakeScale: f.flakeScale, flop: new THREE.Vector4(t.r, t.g, t.b, f.flop),
+    peel: f.peel, flake: f.flake, flakeScale: f.flakeScale, flop: new THREE.Vector4(t.r, t.g, t.b, f.flop), brush: f.brush || 0,
   };
 }
 
@@ -114,5 +129,6 @@ export function applyPaint(mat, p) {
   if (u.uFlake) u.uFlake.value.set(p.flake, p.flakeScale);
   if (u.uPeel) u.uPeel.value = p.peel;
   if (u.uFlop) u.uFlop.value.copy(p.flop);
+  if (u.uBrush) u.uBrush.value = p.brush || 0;   // [cyb] brushed metal grain (carmodel.js patchPaint)
   return mat;
 }

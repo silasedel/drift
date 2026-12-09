@@ -7,11 +7,12 @@
 //
 // Saves keep their parts exactly as fitted: a row whose parts match no step shows them as YOUR BUILD (nothing is rewritten),
 // the closest step is highlighted.
-import { PART, SWAP, infoFor } from './career.js';
+import { PART, SWAP, infoFor, funOk } from './career.js';
 
 // tier: 0 stock, 1 street, 2 sport, 3 race, 4 pro (how big a step it is; nothing is locked)
 
-const pick = (J, ids) => ids.filter((p) => PART[p] && PART[p].ok(J));
+// [fun2] and only what that vehicle may take (career.js FUN_OK: the FUN class gets what an owner could really fit)
+const pick = (J, ids) => ids.filter((p) => PART[p] && PART[p].ok(J) && funOk(J, p));
 // engine swaps that belong to the car's make (the scene's classic swaps), the universal LS for the rest
 const FAMILY = [[/nissan|infiniti|datsun/i, ['sr20', 'rb26']], [/toyota|lexus|subaru/i, ['1jz', '2jz']], [/mazda/i, ['13b', '20b']], [/honda|acura/i, ['k24']]];
 function swapsFor(car, J) {
@@ -25,7 +26,7 @@ function swapsFor(car, J) {
 // row: id, name, icon, slots (career.js slots it owns), cam (where the garage camera looks), opts(J, car) -> [{ id, name, sub, icon, tier, parts }]
 export const ROWS = {
   swap: { name: 'ENGINE SWAP', icon: 'swap', slots: ['swap'], cam: 'front',
-    opts: (J, car, I) => swapsFor(car, I).filter((w) => PART['sw_' + w] && PART['sw_' + w].ok(I)).map((w) => ({ id: 'sw_' + w, name: SWAP[w].name, sub: SWAP[w].full, icon: 'swap', tier: 4, parts: ['sw_' + w] })) },
+    opts: (J, car, I) => swapsFor(car, I).filter((w) => PART['sw_' + w] && PART['sw_' + w].ok(I) && funOk(I, 'sw_' + w)).map((w) => ({ id: 'sw_' + w, name: SWAP[w].name, sub: SWAP[w].full, icon: 'swap', tier: 4, parts: ['sw_' + w] })) },
   // [modshop] the engine stages are the engine itself (intake, ECU, cams, internals); the exhaust is its own row (it is what
   // the car sounds like: stock, cat-back, titanium cat-back, straight pipe)
   engine: { name: 'ENGINE', icon: 'engine', slots: ['intake', 'ecu', 'cams', 'build'], cam: 'front', sound: true,
@@ -106,7 +107,10 @@ export function rowOptions(rowId, car, I, inst) {
   const seen = new Set(), out = [];
   for (const o of R.opts(J, car, I)) {
     if (!o.parts.length) continue;
-    const k = key(o.parts); if (seen.has(k)) continue; seen.add(k); out.push(o);
+    const k = key(o.parts); if (seen.has(k)) continue; seen.add(k);
+    // [fun2] a step cut down to what this vehicle takes says what it really is (the kart's RACE drivetrain is only its sprocket)
+    const full = R.opts(infoFor({ ...I, id: '' }, inst), car, { ...I, id: '' }).find((x) => x.id === o.id);
+    out.push(full && full.parts.length !== o.parts.length ? { ...o, sub: o.parts.map((p) => PART[p].name).join(', ') } : o);
   }
   if (!out.length) return [];
   return [{ id: 'stock', name: rowId === 'wing' || rowId === 'kit' || rowId === 'hood' ? 'STOCK' : rowId === 'swap' ? 'ORIGINAL' : 'STOCK', sub: rowId === 'swap' ? 'The engine it left the factory with' : 'As the car left the factory', icon: R.icon, stock: true, tier: 0, parts: [] }, ...out];

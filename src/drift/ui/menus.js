@@ -13,6 +13,7 @@ import { normCode } from '../mp.js';
 import { setDevicePref } from '../input.js';   // [device]
 import { moneyChip, refreshMoney, buyCar, modShopPage, paintShopPage, resultsPay, settingsMode, money, SHOP_ICON } from './shop.js';   // [career]
 import { factoryPaint, paintKey, FINISHES, PALETTE } from '../career.js';
+import { paintLocked } from '../carpaint.js';   // [cyb]
 const SHOWROOM_VIEWS = new Set(['garage', 'cargrid', 'shop', 'paint', 'tune']);   // [career] the pages drawn over the 3D garage
 
 const DIRS = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
@@ -683,7 +684,9 @@ export class Menus {
         const st = g.save.career.cars[c.id], keys = [paintKey(fac.hex, fac.finish), ...Object.keys((st && st.paints) || {})];
         list = [...new Set(keys)].map((k) => { const [hex, finish] = k.split('/'); return { hex, finish }; });
       }
-      if (!list.some((x) => paintKey(x.hex, x.finish) === paintKey(worn.hex, worn.finish)) && !lk) list.push({ hex: worn.hex, finish: worn.finish });
+      const bare = paintLocked(c);   // [cyb] a bare-metal car shows its one finish, no paint-shop brush
+      if (bare) list = [{ hex: fac.hex, finish: fac.finish }];
+      if (!list.some((x) => paintKey(x.hex, x.finish) === paintKey(worn.hex, worn.finish)) && !lk && !bare) list.push({ hex: worn.hex, finish: worn.finish });
       const cur = list.findIndex((x) => paintKey(x.hex, x.finish) === paintKey(worn.hex, worn.finish));
       list.forEach((P, i) => {
         const sw = h('button', 'fg-sw' + (i === cur ? ' on' : '') + (P.finish === 'matte' || P.finish === 'satin' ? ' matte' : ''), paintsEl, '<i></i>');
@@ -696,7 +699,7 @@ export class Menus {
           paintLabel(c, P.hex, P.finish);
         };
       });
-      if (C) { const sb = h('button', 'fg-sw shop' + (lk ? ' off' : ''), paintsEl, SHOP_ICON.brush); sb.dataset.nav = ''; sb.title = 'Paint shop'; sb._onFocus = () => { pName.textContent = 'PAINT SHOP'; pFinish.textContent = C.creative ? '' : 'BUY A NEW COLOR'; }; sb.onclick = (e) => { e.stopPropagation(); this.sfx('uiSelect'); needOwn(() => this.push(() => paintShopPage(this)))(); }; }
+      if (C && !bare) { const sb = h('button', 'fg-sw shop' + (lk ? ' off' : ''), paintsEl, SHOP_ICON.brush); sb.dataset.nav = ''; sb.title = 'Paint shop'; sb._onFocus = () => { pName.textContent = 'PAINT SHOP'; pFinish.textContent = C.creative ? '' : 'BUY A NEW COLOR'; }; sb.onclick = (e) => { e.stopPropagation(); this.sfx('uiSelect'); needOwn(() => this.push(() => paintShopPage(this)))(); }; }
       paintLabel(c, (list[Math.max(0, cur)] || fac).hex, (list[Math.max(0, cur)] || fac).finish);
       if (had >= 0) { this.focusEl = null; const it = paintsEl.querySelector('.fg-sw.on') || paintsEl.children[Math.min(had, paintsEl.children.length - 1)]; if (it) this.setFocus(it, false); }   // [garage] focus lands on the worn color, not the old car's index
     };
@@ -713,7 +716,7 @@ export class Menus {
       errEl.classList.remove('on');
       let pr; try { pr = g.selectCar(id); } catch (err) { pr = Promise.reject(err); }
       busy(a || undefined);
-      Promise.resolve(pr).then((ok) => { if (my === seq) { busy(null); if (ok && shown !== at(g.save.car)) this.onCarShown(g.save.car); } }, (err) => {
+      Promise.resolve(pr).then((ok) => { if (my === seq) { busy(null); if (ok && shown !== at(g.save.car) && this.onCarShown) this.onCarShown(g.save.car); } }, (err) => {
         console.warn('[garage] car failed', id, err);
         if (my !== seq || !p.isConnected) return;
         busy(null); idx = shown;
@@ -789,7 +792,7 @@ export class Menus {
   /** headline figures of a car in the chosen units: { hp, wt, wu, z, zl } */
   figs(c) {
     const r = c.real || {}, mph = this.mph();
-    return { hp: num(r.hp), wt: num(mph ? (r.kg || 0) * 2.20462 : r.kg), wu: mph ? 'LB' : 'KG', z: fix((r.zeroTo100 || 0) * (mph ? 0.95 : 1), 1), zl: mph ? '0–60 MPH' : '0–100 KM/H' };
+    return { hp: num(r.hp), wt: num(mph ? (r.kg || 0) * 2.20462 : r.kg), wu: mph ? 'LB' : 'KG', z: r.zeroTo100 > 0 ? fix(r.zeroTo100 * (mph ? 0.95 : 1), 1) : '–', zl: mph ? '0–60 MPH' : '0–100 KM/H' };
   }
   /** the "car nerd" sheet: power / torque with rpm, weight and balance, engine, drivetrain, gearbox, sprint, top speed, years, fact */
   specsHtml(c) {

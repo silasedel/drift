@@ -12051,7 +12051,7 @@
   },
   {
    "id": "keitruck",
-   "name": "Honda Acty Truck (HA4)",
+   "name": "Honda Acty Truck (K-truck)",
    "class": "fun",
    "blurb": "The Japanese farm truck: a 656 cc three-cylinder under the seat, rear-wheel drive and 700 kg. Tiny tires, a tall body and no power, so every slide happens slowly and on purpose.",
    "source": "User download, source-models/incoming/simple-kei-truck/source/kei truck.zip -> kei_truck.fbx",
@@ -12164,13 +12164,61 @@
     "powerRpm": 5500,
     "torqueRpm": 5000,
     "fact": "Kei rules cap the truck at 3.4 m long and 660 cc; the engine sits under the bed, ahead of the rear axle."
-   }
+   },
+   "materials": [
+    [
+     "^paint:kei_body$",
+     {
+      "paintKey": {
+       "key": "#fdfdfd",
+       "tol": 0.045,
+       "lumMin": 0.45,
+       "gain": 1.05,
+       "skip": [
+        [
+         0.0,
+         0.0,
+         0.14,
+         0.08
+        ]
+       ]
+      }
+     }
+    ]
+   ],
+   "plates": {
+    "size": [
+     0.33,
+     0.165
+    ],
+    "front": [
+     0,
+     0.39,
+     -1.8093,
+     -0.114,
+     0.0
+    ],
+    "rear": [
+     0,
+     0.57,
+     1.5206,
+     0.12,
+     0.0
+    ]
+   },
+   "split": [
+    [
+     "^textured:kei truck$",
+     "paint:kei_body",
+     {}
+    ]
+   ]
   },
   {
    "id": "golfcart",
    "name": "Club Car Onward 4 Passenger",
    "class": "fun",
-   "blurb": "A 48-volt golf cart with room for four: about 5 horsepower to the rear wheels, 30 km/h flat out and a single speed. It will drift, gently, if you lift off and yank the wheel.",
+   "blurb": "A 48-volt golf cart with room for four: 3.3 horsepower rated (13 at peak) to the rear wheels, 19 mph flat out, rear drum brakes only and a single speed. It will drift, gently, if you lift off and yank the wheel.",
    "source": "User download, source-models/incoming/club-car-onward-4-passenger-ptv/source/onward_4_passenger_ptv_non_lifted.glb",
    "credit": null,
    "resembles": "Club Car Onward 4 Passenger PTV (48 V electric, rear-wheel drive, non-lifted)",
@@ -12230,9 +12278,9 @@
    "spec": {
     "drivetrain": "RWD",
     "electric": true,
-    "powerKW": 3.7,
-    "torqueNm": 110,
-    "massKg": 420,
+    "powerKW": 9.6,
+    "torqueNm": 45,
+    "massKg": 485,
     "redline": 4500,
     "idle": 0,
     "cylinders": 0,
@@ -12290,7 +12338,15 @@
     "powerRpm": null,
     "torqueRpm": 0,
     "fact": "Street-legal as a low-speed vehicle in many US states, capped at 25 mph."
-   }
+   },
+   "plates": null,
+   "split": [
+    [
+     "^textured:ClubCar_2[36]$",
+     "paint:cart_body",
+     {}
+    ]
+   ]
   },
   {
    "id": "gokart",
@@ -12301,7 +12357,7 @@
    "credit": null,
    "resembles": "Senior racing kart (125 cc TaG two-stroke, direct drive, solid rear axle)",
    "tris": 22060,
-   "bytes": 1308588,
+   "bytes": 1295044,
    "dims": {
     "length": 1.75,
     "width": 1.297,
@@ -12355,7 +12411,7 @@
    },
    "spec": {
     "drivetrain": "RWD",
-    "powerKW": 21,
+    "powerKW": 22,
     "torqueNm": 22,
     "massKg": 165,
     "redline": 14000,
@@ -12367,7 +12423,7 @@
     "weightFront": 0.42,
     "gears": 1,
     "topKmh": 115,
-    "zeroTo100": 4.5,
+    "zeroTo100": 6.6,
     "tireF": "10x4.50-5 (slick)",
     "tireR": "11x7.10-5 (slick)",
     "tune": {
@@ -12415,13 +12471,34 @@
     "powerRpm": 11500,
     "torqueRpm": 10000,
     "fact": "No differential: the solid rear axle is why a kart lifts its inside rear wheel to turn."
-   }
+   },
+   "materials": [
+    [
+     "^paint:kart_body$",
+     {
+      "paintKey": {
+       "key": "#00457e",
+       "tol": 0.09,
+       "lumMin": 0.3,
+       "gain": 1.6
+      }
+     }
+    ]
+   ],
+   "plates": null,
+   "split": [
+    [
+     "^textured:phongE1SG$",
+     "paint:kart_body",
+     {}
+    ]
+   ]
   },
   {
    "id": "quad",
    "name": "Sport ATV (450 cc)",
    "class": "fun",
-   "blurb": "A 450 cc single-cylinder sport quad: 185 kg, five speeds, knobbly tires and a solid rear axle. Light enough to slide on any surface; at home on the dirt and the snow.",
+   "blurb": "A 450 cc single-cylinder sport quad: 184 kg, five speeds, knobbly tires and a solid rear axle. The rider sits high over a narrow track: slide it and it is happy, grip it hard into a tight turn and it goes up on two wheels.",
    "source": "User download, source-models/incoming/quad-bikemotion/source/TC.fbx",
    "credit": null,
    "resembles": "450 cc sport ATV (single-cylinder four-stroke, 5-speed, chain-driven solid rear axle)",
@@ -12480,9 +12557,9 @@
    },
    "spec": {
     "drivetrain": "RWD",
-    "powerKW": 31,
-    "torqueNm": 45,
-    "massKg": 185,
+    "powerKW": 33,
+    "torqueNm": 46,
+    "massKg": 184,
     "redline": 11000,
     "idle": 1600,
     "cylinders": 1,
@@ -12492,7 +12569,7 @@
     "weightFront": 0.42,
     "gears": 5,
     "topKmh": 120,
-    "zeroTo100": 5.5,
+    "zeroTo100": 6.0,
     "tireF": "AT21x7-10",
     "tireR": "AT20x10-9"
    },
@@ -12532,7 +12609,42 @@
     "powerRpm": 9000,
     "torqueRpm": 7500,
     "fact": "A solid rear axle again: both rear wheels turn at the same speed, so it slides the moment it turns hard."
-   }
+   },
+   "materials": [
+    [
+     "^paint:quad_body$",
+     {
+      "paintKey": {
+       "key": "#2a1f10",
+       "tol": 0.0,
+       "lumMin": 0.3,
+       "gain": 1.3,
+       "force": [
+        [
+         0.36,
+         0.0,
+         0.775,
+         0.69
+        ],
+        [
+         0.765,
+         0.24,
+         0.985,
+         0.47
+        ]
+       ]
+      }
+     }
+    ]
+   ],
+   "plates": null,
+   "split": [
+    [
+     "^textured:Mat_Quad$",
+     "paint:quad_body",
+     {}
+    ]
+   ]
   },
   {
    "id": "cybertruck",
@@ -12600,7 +12712,7 @@
     "electric": true,
     "powerKW": 630,
     "torqueNm": 1400,
-    "massKg": 3100,
+    "massKg": 3104,
     "redline": 18000,
     "idle": 0,
     "cylinders": 0,
@@ -12613,6 +12725,10 @@
     "zeroTo100": 2.9,
     "tireF": "285/65 R20",
     "tireR": "285/65 R20",
+    "rearSteer": {
+     "max": 10,
+     "fadeKmh": 70
+    },
     "tune": {
      "gears": [
       1.0
@@ -12624,31 +12740,13 @@
     }
    },
    "paints": [
-    "#a9adb0",
-    "#1a1b1d",
-    "#e4e6e6",
-    "#b49a72"
+    "#a9adb0"
    ],
    "paintInfo": [
     {
-     "name": "Brushed Stainless",
+     "name": "Original",
      "hex": "#a9adb0",
-     "finish": "metallic"
-    },
-    {
-     "name": "Satin Black Wrap",
-     "hex": "#1a1b1d",
-     "finish": "matte"
-    },
-    {
-     "name": "Arctic White Wrap",
-     "hex": "#e4e6e6",
-     "finish": "matte"
-    },
-    {
-     "name": "Desert Tan Wrap",
-     "hex": "#b49a72",
-     "finish": "matte"
+     "finish": "stainless"
     }
    ],
    "plate": "CYB3R",
@@ -12659,6 +12757,26 @@
     "powerRpm": null,
     "torqueRpm": 0,
     "fact": "The body is the structure: 3 mm cold-rolled stainless panels too stiff to stamp, so every panel is flat."
+   },
+   "plates": {
+    "size": [
+     0.305,
+     0.152
+    ],
+    "front": [
+     0,
+     0.45,
+     -2.6886,
+     -0.12,
+     0.0
+    ],
+    "rear": [
+     0,
+     0.6,
+     2.7972,
+     -0.007,
+     0.0
+    ]
    }
   },
   {
@@ -12780,7 +12898,7 @@
     "weightFront": 0.45,
     "gears": 3,
     "topKmh": 125,
-    "zeroTo100": 32.0,
+    "zeroTo100": 34.0,
     "tireF": "8R19.5 (LT)",
     "tireR": "8R19.5 (LT, dual)",
     "tune": {
@@ -12795,8 +12913,9 @@
    },
    "paints": [
     "#e2d8bf",
-    "#ecebe6",
-    "#cbb88f"
+    "#f2f1ec",
+    "#b08f5e",
+    "#93ad9c"
    ],
    "paintInfo": [
     {
@@ -12805,13 +12924,18 @@
      "finish": "solid"
     },
     {
-     "name": "White",
-     "hex": "#ecebe6",
+     "name": "Polar White",
+     "hex": "#f2f1ec",
      "finish": "solid"
     },
     {
-     "name": "Sand",
-     "hex": "#cbb88f",
+     "name": "Desert Tan",
+     "hex": "#b08f5e",
+     "finish": "solid"
+    },
+    {
+     "name": "Sea Mist",
+     "hex": "#93ad9c",
      "finish": "solid"
     }
    ],
@@ -12823,7 +12947,47 @@
     "powerRpm": 4000,
     "torqueRpm": 2400,
     "fact": "A class A motorhome is built on a bare truck chassis: the body, cabin and all, is added by the coachbuilder."
-   }
+   },
+   "materials": [
+    [
+     "^paint:rv_body$",
+     {
+      "paintKey": {
+       "key": "#d0c1aa",
+       "tol": 0.04,
+       "lumMin": 0.45,
+       "gain": 1.25
+      }
+     }
+    ]
+   ],
+   "plates": {
+    "size": [
+     0.305,
+     0.152
+    ],
+    "front": [
+     0,
+     0.44,
+     -2.4757,
+     -0.12,
+     0.0
+    ],
+    "rear": [
+     0,
+     0.72,
+     4.6169,
+     0.12,
+     0.0
+    ]
+   },
+   "split": [
+    [
+     "^textured:Material\\.002$",
+     "paint:rv_body",
+     {}
+    ]
+   ]
   },
   {
    "id": "slingshot",
@@ -12940,18 +13104,32 @@
     "powerRpm": 6200,
     "torqueRpm": 4700,
     "fact": "Three wheels make it a motorcycle in law: in many states you drive it with a motorcycle endorsement, in some with a helmet."
+   },
+   "plates": {
+    "size": [
+     0.178,
+     0.102
+    ],
+    "front": null,
+    "rear": [
+     0,
+     0.9,
+     1.5925,
+     -0.35,
+     0.0
+    ]
    }
   },
   {
    "id": "ct680",
    "name": "Caterpillar CT680 (6x4 tractor)",
    "class": "fun",
-   "blurb": "A vocational day-cab tractor with no trailer: a 13 litre inline-six diesel, 2300 Nm, eighteen gears and nine tonnes. Both rear axles drive; it takes a whole lot to get the tail out, and then a whole lot more to get it back.",
+   "blurb": "A vocational day-cab tractor with no trailer: a 13 litre inline-six diesel, 2300 Nm, eighteen gears and over eight tonnes, governed at 75 mph. Both rear axles drive; it takes a whole lot to get the tail out, and then a whole lot more to get it back.",
    "source": "User download, source-models/incoming/caterpillar-ct680/source/Caterpillar_CT680_HQ.glb",
    "credit": null,
    "resembles": "Caterpillar CT680 day cab 6x4 tractor (Cat C13 13 L turbodiesel inline-six, Eaton Fuller 18-speed manual, tandem drive axles)",
-   "tris": 78502,
-   "bytes": 7885648,
+   "tris": 78405,
+   "bytes": 7854860,
    "dims": {
     "length": 8.439,
     "width": 2.959,
@@ -13007,7 +13185,7 @@
     "drivetrain": "RWD",
     "powerKW": 350,
     "torqueNm": 2300,
-    "massKg": 9000,
+    "massKg": 8600,
     "redline": 2100,
     "idle": 600,
     "cylinders": 6,
@@ -13079,7 +13257,47 @@
     "powerRpm": 1800,
     "torqueRpm": 1200,
     "fact": "The eighteen speeds are a five-speed box with a range and a splitter: the driver moves through them with two switches on the gear knob."
-   }
+   },
+   "materials": [
+    [
+     "^paint:ct680_body$",
+     {
+      "paintKey": {
+       "key": "#620e1e",
+       "tol": 0.12,
+       "lumMin": 0.3,
+       "gain": 1.6
+      }
+     }
+    ]
+   ],
+   "plates": {
+    "size": [
+     0.305,
+     0.152
+    ],
+    "front": [
+     0,
+     0.872,
+     -3.4879,
+     0.018,
+     0.0
+    ],
+    "rear": [
+     0,
+     0.65,
+     4.9271,
+     0.0,
+     0.0
+    ]
+   },
+   "split": [
+    [
+     "^textured:cat_ct680_mat$",
+     "paint:ct680_body",
+     {}
+    ]
+   ]
   }
  ]
 }

@@ -30,6 +30,7 @@ import { Scoring } from './scoring.js';
 import { DriveInput, isTouchDevice, setDevicePref, onDeviceChange } from './input.js';
 import { DriftRemote } from './remote.js';
 import { Reflections } from './reflect.js';
+import { paintLocked } from './carpaint.js';   // [cyb] bare-metal cars (the Cybertruck): the factory finish only, whatever an old save holds
 import { START_CAR, runRep, Career, carInfo, modSpec, voiceMod, looks, carPrice, driftPay, lapPay, factoryPaint, swapOf, revCurve, REV_SECONDS } from './career.js';   // [career]
 import { CAR_REAL } from './carspecs.js';
 import { dressCar, loadRim, rimReady } from './carmods.js';
@@ -135,6 +136,21 @@ function curbTires(v, ax, az, ex, ez, l2, nx, nz, deep, game) {
     v.cSkip = true; const dvW = v.contact(px, pz, nx, nz, -d, 0.3, 0.25); v.cSkip = false; game._hitX = px; game._hitZ = pz;   // [tap] tires, not a wall contact
     if (dvW > 0.6) v.lastImpact = Math.max(v.lastImpact || 0, Math.min(dvW, 2.5));   // a curb strike thumps; it is not a wall crash
   }
+}
+// [snd2] what the solid the car just hit is made of, for its crash / grind sound: the nearest of level.solids to the car's
+// outline (a map may set o.mat); a tree trunk or a free-standing post under 1 m that is not set rigid: wood; a box (a
+// building, a wall, a parked vehicle): concrete, a harbor machine: metal; a thin rigid post (under 16 cm: lamp, sign, rail
+// post): a steel bollard, a stouter one (a stone, a pole, a bollard) concrete; anything bigger: rock. Nothing solid within reach: the circuits' plastic water barriers (level.props). Only on a frame with a hit.
+function hitSolidMat(level, v) {
+  const G = level._solG, reach = (v.ol ? v.ol.hl : 2.3) + 0.6; let best = null, bd = 1e9;
+  if (G) for (const o of G.near(v.x, v.z, reach + 2.5)) {
+    if (o.down) continue;
+    const d = Math.hypot(o.x - v.x, o.z - v.z) - (o.r !== undefined ? o.r : Math.min(o.hx, o.hz));
+    if (d < bd) { bd = d; best = o; }
+  }
+  if (!best || bd > reach) return level.props ? 'plastic' : null;
+  const o = best;
+  return o.mat || (o.tree || o.sound === 'bamboo' ? 'wood' : o.hx !== undefined ? (o.harbor ? 'metal' : 'concrete') : o.rigid ? (o.r <= 0.16 ? 'bollard' : o.r <= 0.3 ? 'concrete' : 'rock') : o.r < 1 ? 'wood' : 'rock');
 }
 const WALL_BOUNCE = { circuit: [0.12, 0.45], concrete: [0.1, 0.45], guardrail: [0.16, 0.3], tire: [0.3, 0.5], tirewall: [0.3, 0.5], metal: [0.2, 0.26] };
 // [vapor] how cold and damp each map's air is (0 warm and dry .. 1 freezing): the exhaust's water vapor condenses into a
@@ -406,7 +422,7 @@ export class Game {
     if (!this.model) return;
     if (sweep && this.model.paintSweep) this.model.paintSweep(hex, finish); else if (this.model.setPaint) this.model.setPaint(hex, finish);
   }
-  paintOf(id) { const car = this.carOf(id), p = this.career && this.career.paint(id); return p && p.hex ? { hex: p.hex, finish: p.finish || factoryPaint(car).finish } : factoryPaint(car); }
+  paintOf(id) { const car = this.carOf(id), p = !paintLocked(car) && this.career && this.career.paint(id); return p && p.hex ? { hex: p.hex, finish: p.finish || factoryPaint(car).finish } : factoryPaint(car); }
   // [career] a preview paint on the shown car (paint shop): not saved
   previewPaint(hex, finish) { if (!this.model || !this.model.setPaint) return; if (hex == null) { const p = this.paintOf(this.modelId); this.model.setPaint(p.hex, p.finish); } else this.model.setPaint(hex, finish); }
   // ---------------------------------------------------------------------------------------------- [career]
@@ -471,9 +487,9 @@ export class Game {
     // [modshop] a gain eases into a ceiling: about +2 points on a weak bar, +1 on a strong one (losses count in full: trade-offs)
     // [modshop] upgrades never make a car slower in a straight line (acceleration, top speed): what a part trades away shows in
     // control and drift; a launch lost to wheelspin or a shorter final drive's top end is not shown as a loss
-    for (const k of Object.keys(b)) { let d = r1.stats[k] - r0.stats[k]; if ((k === 'accel' || k === 'speed') && d < 0) d = 0; const M = Math.min(2, Math.max(0.6, 2.2 - 0.15 * b[k])); out[k] = Math.round(Math.min(9.8, Math.max(0.5, b[k] + (d > 0 ? M * Math.tanh(d / M) : d))) * 10) / 10; }
+    for (const k of Object.keys(b)) { let d = r1.stats[k] - r0.stats[k]; if ((k === 'accel' || k === 'speed') && d < 0) d = 0; const M = Math.min(2, Math.max(0.6, 2.2 - 0.15 * b[k])); out[k] = Math.round(Math.min(9.8, Math.max(Math.min(0.5, b[k]), b[k] + (d > 0 ? M * Math.tanh(d / M) : d))) * 10) / 10; }
     const sp = c.spec || {}, real = { hp: Math.round(S.powerKW * 1.341), kg: Math.round(S.mass), nm: Math.round(S.torqueNm) };
-    if (sp.zeroTo100) real.zeroTo100 = Math.round(sp.zeroTo100 * Math.min(1, r1.real.zeroTo100 / r0.real.zeroTo100) * 10) / 10;   // [modshop] (never slower)
+    if (sp.zeroTo100 && r0.real.zeroTo100 && r1.real.zeroTo100) real.zeroTo100 = Math.round(sp.zeroTo100 * Math.min(1, r1.real.zeroTo100 / r0.real.zeroTo100) * 10) / 10;   // [modshop] (never slower)
     if (sp.topKmh) real.topKmh = Math.round(sp.topKmh * Math.max(1, r1.real.topKmh / r0.real.topKmh));
     return (memo[key] = { stats: out, real });
   }
@@ -1301,7 +1317,7 @@ export class Game {
     const v = this.veh, road = this.level.road, sc = this.scoring; if (!road) return;
     const opt = this._opt || (this._opt = {}); opt.auto = this.settings.transmission !== 'manual'; opt.assist = this.settings.steerAssist;
     this.acc = Math.min(this.acc + dt, 0.1);
-    let impactMax = 0, popped = false;
+    let impactMax = 0, popped = false, impactMat = 0;
     const m = v.S.mass, wR = v.S.wheelR, wp = v.wp;
     while (this.acc >= H) {
       this.acc -= H;
@@ -1382,10 +1398,13 @@ export class Game {
       if (pvA) vtx(pvA[2], pvA[3], pvA[4], pvA[5]);   // [karstv3] the last run's end
       if (nT) {   // [hitbox] the barrier touches of this step: one contact per face at the middle of its touches
         const bk = (MAPS[this.mapId].road || {}).barrier, wb = WALL_BOUNCE[bk] || WALL_BOUNCE.guardrail, m = v.resolveTouches(_T, nT, wb[0], wb[1], _TO);
-        for (let j = 0; j < m; j++) { const o = _TO[j]; this._hitX = o.px; this._hitZ = o.pz; if (this.level.impacts || bk) impactsFor(this.level).wall(o.px, o.pz, o.nx, o.nz, o.dv, v, bk, this.model); }   // [coll] dents and scrape marks
+        for (let j = 0; j < m; j++) { const o = _TO[j]; this._hitX = o.px; this._hitZ = o.pz; this._hitNx = o.nx; this._hitNz = o.nz; if (this.level.impacts || bk) impactsFor(this.level).wall(o.px, o.pz, o.nx, o.nz, o.dv, v, bk, this.model); }   // [coll] dents and scrape marks
       }
+      let hl = v.lastImpact, hm = 0;   // [snd2] what the step's hardest hit was against (the crash / scrape sound's material): 0 the barrier, 1 rock, 2 a solid, 3 a car
       if (onRoad < 4 && this.level.terrain && !this.noSlopeWalls && !(AIR && AIR.on)) terrainContact(road, v, _c8);   // [hs] banks and rock cuts are walls (noSlopeWalls: A/B testing from the console)
+      if (v.lastImpact > hl) { hl = v.lastImpact; hm = 1; }
       collideSolids(this.level, v, _c8);                                                 // [coll] posts break away, barriers shove (impacts.js)
+      if (v.lastImpact > hl) { hl = v.lastImpact; hm = 2; }
       { // [coll] swept guard: off the tarmac the ground under the car's middle cannot rise more than 0.9 m in one 4 ms step (a rock
         // face or cut the outline checks missed at speed, a gap in the height lookup): the step is undone and the car stopped there
         const W = this._sw || (this._sw = { x: v.x, z: v.z, y: 0, ok: false }); road.surface(v.x, v.z, v.hintS, _S);
@@ -1393,10 +1412,13 @@ export class Game {
         else { W.x = v.x; W.z = v.z; W.y = _S.y; W.ok = true; }
       }
       if (AIR) this.airPost(v, road, AIR, x0, z0);   // [isl4] faces of the crack are walls to a car below them; the edge lip
+      if (v.lastImpact > hl) { hl = v.lastImpact; hm = 1; }   // [snd2] the swept guard and the crack's faces: rock
       if (road.opts.stepHook) road.opts.stepHook(this, v, road, AIR);   // [gapB] a map's own per-step rules (Sakura: the gutter rail, its bonuses)
+      if (v.lastImpact > hl) { hl = v.lastImpact; hm = 0; }
       if (this.mp && this.mp.mode === 'real') this.mp.collide(v, _c8, H);   // [mp] realistic mode: solid opponents ([mpfix] rigid-body impulse against their predicted pose)
+      if (v.lastImpact > hl) { hl = v.lastImpact; hm = 3; }
       if (v.x !== cx0 || v.z !== cz0) this._wallT = 0;
-      if (v.lastImpact > impactMax) impactMax = v.lastImpact;
+      if (v.lastImpact > impactMax) { impactMax = v.lastImpact; impactMat = hm; }
       // smoke + skid marks
       for (let i = 0; i < 4; i++) {
         const sv = v.slipV[i], load = clamp(v.Fz[i] / (m * 9.81 * 0.25), 0, 1.6), tar = v.surf[i] === 'road' || v.surf[i] === 'kerb';
@@ -1422,7 +1444,11 @@ export class Game {
     if (this._air && this._air.live) this.airFrame(dt, v);
     // feedback
     if (v.propJolt) { this.shake = Math.max(this.shake, v.propJolt); if (v.propJolt > 0.2 && this.remote && this.remote.haptic) this.remote.haptic(Math.round(30 + v.propJolt * 160)); v.propJolt = 0; }   // [pg2] a heavy tire stack hit (propphys.js _carHit): a short jolt
-    if (impactMax > 0.5) { this.shake = Math.max(this.shake, clamp(impactMax / 6, 0.15, 1)); this.audio.play(impactMax > 3 ? 'crash' : 'scrape', { intensity: clamp(impactMax / 8, 0.1, 1), wall: (MAPS[this.mapId].road || {}).barrier, pos: { x: this._hitX ?? v.x, y: (v.y || 0) + 0.4, z: this._hitZ ?? v.z } }); this._hitX = this._hitZ = undefined; this._woke && navigator.vibrate && navigator.vibrate(impactMax > 3 ? 80 : 20); }
+    if (impactMax > 0.5) { this.shake = Math.max(this.shake, clamp(impactMax / 6, 0.15, 1));
+      // [snd2] the material it hit (the map's barrier, rock, the nearest solid, another car) and the speed along the wall (the grind's pitch)
+      const wall = impactMat === 1 ? 'rock' : impactMat === 2 ? hitSolidMat(this.level, v) || (MAPS[this.mapId].road || {}).barrier : impactMat === 3 ? 'car' : (MAPS[this.mapId].road || {}).barrier || 'guardrail';
+      const slide = impactMat === 0 && this._hitNx !== undefined ? Math.abs(v.vx * -this._hitNz + v.vz * this._hitNx) : v.speed;
+      this.audio.play(impactMax > 3 ? 'crash' : 'scrape', { intensity: clamp(impactMax / 8, 0.1, 1), wall, slide, pos: { x: this._hitX ?? v.x, y: (v.y || 0) + 0.4, z: this._hitZ ?? v.z } }); this._hitX = this._hitZ = this._hitNx = this._hitNz = undefined; this._woke && navigator.vibrate && navigator.vibrate(impactMax > 3 ? 80 : 20); }
     { // [hx] the phone controller: a hit is one jolt sized by the impact (at most 4 a second unless a harder one comes); a wall
       // scrape is a grind (wl) and wheels on a kerb a patter (kb), both streamed with the dash below
       const now = performance.now();
@@ -1458,7 +1484,8 @@ export class Game {
     if (this.run && this.run.fall) syncFall(this);   // [coll] tumbling / sinking attitude
     if (this.run && this.run.tip) syncTip(this);   // [lava2] tipping over the chasm's lip
     for (let i = 0; i < 4; i++) { this.wheelAng[i] -= v.spin[i] * dt; if (M.wheels[i]) M.wheels[i].rotation.x = this.wheelAng[i]; }
-    if (M.steer) for (const s of M.steer) s.rotation.y = this.garageOn && this._gSteer != null ? this._gSteer : v.steer;   // [modshop] on the turntable the garage's steer (and an angle kit's preview lock) wins
+    if (M.steer) for (const s of M.steer) s.rotation.y = this.garageOn && this._gSteer != null ? this._gSteer : v.steer;
+    if (M.steerR) for (const s of M.steerR) s.rotation.y = this.garageOn ? 0 : v.rearSteerA || 0;   // [cyb] active rear steer (the Cybertruck)   // [modshop] on the turntable the garage's steer (and an angle kit's preview lock) wins
     const night = MAPS[this.mapId] && MAPS[this.mapId].night;
     M.setLights && M.setLights({ head: !!night, brake: clamp(v.brake * 2 + (v.handbrake > 0.5 ? 0.4 : 0), 0, 1), reverse: v.gear === -1 });
     for (const l of this.headL) l.intensity = night ? 900 : 0;

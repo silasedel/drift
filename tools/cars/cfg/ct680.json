@@ -31,5 +31,22 @@
    "truck_|hp_cab|cat_ct680_(exhaust|horn|snorkel|fender)|saddle",
    0.5
   ]
+ ],
+ "killBoxes": [
+  {
+   "mat": "^textured:cat_ct680_mat",
+   "min": [
+    -0.3,
+    1.35,
+    -3.7
+   ],
+   "max": [
+    0.3,
+    1.75,
+    -3.3
+   ],
+   "maxSize": 0.2,
+   "mirror": false
+  }
  ]
 }

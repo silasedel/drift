@@ -50,8 +50,16 @@ export function postStep(R, v, groundAt, dt, airborne = false) {
   trip(R, v, groundAt, Ip, h);
   // the sideways load toward the right wheels: the tires' part held to a real tire's friction on that ground, plus the soil
   let mu = 0; for (let i = 0; i < 4; i++) mu += SOFT_MU[v.surf[i]] ?? TARMAC_MU; mu /= 4;
-  const plow = v.plowAy || 0, tire = Math.max(-mu * gn, Math.min(mu * gn, (v.ayRaw ?? v.ayF ?? 0) - plow)), AR = -(tire + plow);
-  const mom = (A, ph) => (A * (h * Math.cos(ph) + t2 * Math.sin(ph)) - gn * (t2 * Math.cos(ph) - h * Math.sin(ph))) * m / Ip;   // tipping toward the pivot side
+  // [fun] a car with its real tire friction (S.tireMu, cars.js rollK) tips on what its tires really carry: the tarmac part of the
+  // sideways load scaled back from the game's steering grip to real, and that friction as the cap (a quad's knobblies ~0.85, a
+  // truck's ~0.75, a kart's slicks ~1.5). A gripping corner at the limit loads it to tireMu; a slide, past the tires' peak, less.
+  if (S.rollK) { let n = 0; for (let i = 0; i < 4; i++) if (!SOFT_MU[v.surf[i]]) n++; mu += n / 4 * (S.tireMu - TARMAC_MU); }
+  const ay0 = (v.ayRaw ?? v.ayF ?? 0) - (v.plowAy || 0), ayT = S.rollK ? ay0 * (1 - (1 - S.rollK) * tarmacShare(v)) : ay0;
+  const plow = v.plowAy || 0, tire = Math.max(-mu * gn, Math.min(mu * gn, ayT)), AR = -(tire + plow);
+  // [fun2] a tall, softly sprung body leans out on its springs before a wheel lifts, carrying its center of mass toward the
+  // outside wheels (S.rollShift, m per g of sideways load: an RV's ~0.14): what lets a motorhome roll in a hard turn on flat road
+  const sh = S.rollShift ? S.rollShift * Math.min(1.2, Math.abs(AR) / G) : 0;
+  const mom = (A, ph) => (A * (h * Math.cos(ph) + t2 * Math.sin(ph)) - gn * ((t2 - sh) * Math.cos(ph) - h * Math.sin(ph))) * m / Ip;   // tipping toward the pivot side
   // [flip3] the ground rolls the body through the tires and springs (a ~2 Hz roll mode), so bumps are
   // and capped; on four wheels only a real ground roll (a ridge or ditch edge crossed, > 0.35 rad/s) can start a wheel lift:
   // tarmac ripples under a car cornering hard lifted a wheel step by step and rolled it over on flat road
@@ -65,6 +73,7 @@ export function postStep(R, v, groundAt, dt, airborne = false) {
   if (R.phi * sg <= 0) { R.land = Math.max(R.land, Math.abs(R.w)); R.phi = 0; R.w = 0; return; }   // back on four wheels
   if (Math.abs(R.phi) > tipAngle(S)) startTumble(R, v);
 }
+const tarmacShare = (v) => { let n = 0; for (let i = 0; i < 4; i++) if (!SOFT_MU[v.surf[i]]) n++; return n / 4; };
 export const tipAngle = (S) => Math.atan((S.track / 2) / (S.cgH ?? 0.47));
 
 // a curb trip: the leading side's wheels, sliding sideways, meet a step in the ground (a curb, a rut's wall, a ditch's far

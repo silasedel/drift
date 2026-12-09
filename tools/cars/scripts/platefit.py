@@ -1,5 +1,5 @@
 # platefit.py <project_root> [--write] [ids...]: fit every car's license plates flush on its bumper.
-#   Per car (PLATES below, from the real car): the plate region (us 12 x 6 in, jp 330 x 165 mm, eu 520 x 110 mm) and where the
+#   Per car (PLATES below, from the real car): the plate region (us 12 x 6 in, jp 330 x 165 mm, eu 520 x 110 mm, moto 7 x 4 in) and where the
 #   real car mounts the front / rear plate (center x, center y in game metres; x < 0 = the car's left), or None where it has
 #   no mount. Race cars carry no plates at all.
 #   The plate rectangle is ray-cast along Z onto the body (a 9 x 5 grid of rays, outermost body hit; glass, lamps, lenses,
@@ -14,7 +14,7 @@ import numpy as np
 
 ROOT = sys.argv[1]; WRITE = '--write' in sys.argv; ONLY = [a for a in sys.argv[2:] if not a.startswith('--')]
 CARS = os.path.join(ROOT, 'public', 'drift', 'cars')
-SIZE = {'us': (0.305, 0.152), 'jp': (0.330, 0.165), 'eu': (0.520, 0.110)}
+SIZE = {'us': (0.305, 0.152), 'jp': (0.330, 0.165), 'eu': (0.520, 0.110), 'moto': (0.178, 0.102)}   # [fun] moto: a US motorcycle plate (7 x 4 in: the Slingshot)
 SKIP = ('glass', 'lens', 'lamp_head', 'lamp_tail', 'lamp', 'glass_red', 'glass_amber', 'under', 'interior', 'tire', 'rim', 'wheel', 'disc', 'caliper', 'engine')
 
 # id: (region, front (x, y) | None, rear (x, y) | None)

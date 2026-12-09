@@ -143,6 +143,27 @@ export const TUNE = {
   z32: { cgH: 0.46 },     // low, wide 2-seater; viscous LSD; Super HICAS from carspecs (rs)
   chaser: { cgH: 0.5, driftGeo: true },   // tall four-door sedan, long wheelbase, Torsen
   // ---- [c3] end
+  // ---- [fun] the FUN class (roster_fun.py has the real specs; here the hardware as it really is, all of it physical: where the
+  // mass sits (cgH; the kart and quad with their driver aboard), what spins (wheelInertia per wheel, engineInertia: a 125 cc
+  // crank is ~0.004 kg m2, a 13 L diesel's flywheel 0.6; the default 1.3 / 0.16 of a road car made the kart's driveline weigh
+  // three times the kart), what the tires really grip on tarmac (gripK against a road radial's 1.5; tireMu: their real peak
+  // friction, which is what can tip the car, rollover.js), the brakes (brakeForceK x ~1 g; brakeBias 0 = rear brakes only),
+  // and drag where the top speed is a governor, not the air (realDrag, vGov). The kart's and quad's slide damper (the tires'
+  // aligning torque, cars.js [hold]) is set for their small tires: the derived one grows as 1 / wheelbase^2 and would hold a
+  // 1.06 m kart's slide 5x harder than an S13's, where a small tire's shorter trail makes it about the same. The Cybertruck's
+  // all-terrain tires peak late (slipPeakA ~11 deg) and slide on less (rearSlide): it pushes in, then the tail goes, and its
+  // 41 deg front lock (the default) with 10 deg of counter-phase rear steer is the real 11.3 m curb to curb on its 3.81 m
+  // wheelbase (kinematic); at walking pace the grip limiter, not the rack, sets the sim's circle. Measured with dev/funrig.mjs.
+  keitruck: { rollShift: 0.06, cgH: 0.6, wheelInertia: 0.45, engineInertia: 0.05, gripK: 1.2, tireMu: 0.85, brakeForceK: 0.84, loadSens: 0.1 },   // 145R12 LT on 700 kg, tall cab, empty bed
+  golfcart: { cgH: 0.55, wheelInertia: 0.2, engineInertia: 0.01, vGov: 31 / 3.6, gripK: 1.15, tireMu: 0.75, brakeBias: 0, brakeForceK: 0.32, loadSens: 0.1 },   // turf tires, rear mechanical drums only
+  gokart: { slideDamp: 6, cgH: 0.22, wheelInertia: 0.03, engineInertia: 0.004, final: 6.4, realDrag: true, cdA: 0.5, gripK: 1.9, tireMu: 1.5, brakeBias: 0, brakeForceK: 0.82, launchRpm: 9000 },   // slicks, rear disc only, the driver is 45% of it
+  quad: { slideDamp: 6, mass: 264, cgH: 0.55, wheelInertia: 0.25, engineInertia: 0.012, realDrag: true, cdA: 0.75, gripK: 1.25, tireMu: 0.85, brakeForceK: 0.82, loadSens: 0.1 },   // 184 kg + an 80 kg rider sitting high over a 0.8 m track
+  slingshot: { cgH: 0.45, track: 1.0, tireMu: 1.0, brakeForceK: 1.0 },   // tadpole trike: roll track = the front-wheel-to-rear-wheel line at the CG (0.87 x 0.58 x 2)
+  cybertruck: { rollShift: 0.04, cgH: 0.68, gripK: 1.32, slipPeakA: 0.19, rearSlide: 0.68, tireFall: 0.6, loadSens: 0.12, frontGripK: 1.0, awdMotors: true, diffMotors: true, tireMu: 0.8, brakeForceK: 0.88, wheelInertia: 3.5, engineInertia: 0.05, realDrag: true, cdA: 1.1, vGov: 209 / 3.6 },   // 35-inch all-terrain tires on 3.1 t: skidpad 0.75 g, 70-0 mph in 176 ft
+  // (rv final 3.3: the P30's 4.56 axle on its real 8R19.5 tires, r 0.42 m, carried over to the model's 0.30 m wheels)
+  rv: { rollShift: 0.14, final: 3.3, cgH: 1.1, track: 1.65, gripK: 1.1, tireMu: 0.75, brakeForceK: 0.58, noAbs: true, wheelInertia: 5, engineInertia: 0.35, loadSens: 0.12, realDrag: true, cdA: 4.0 },   // a house on a P30 chassis: front discs, rear drums, no ABS (1986)
+  ct680: { rollShift: 0.1, cgH: 1.05, gripK: 1.12, tireMu: 0.75, brakeForceK: 0.52, wheelInertia: 15, loadSens: 0.1, realDrag: true, cdA: 5.5, vGov: 120 / 3.6 },   // bobtail on 11R22.5 truck tires, air drums, governed at 75 mph
+  // ---- [fun] end
   skoll: { gearGrip: 0.8, assistDamp: 0.24, muF: 1.25, muR: 1.35, slipPeakA: 0.125, slideR: 0.84, steerLock: 0.599, spool: 2.4, boostLow: 0.48, boostAt: 0.3, boostBand: 0.22, boostExp: 1.3, cdA: 0.72, clA: 3.0, aeroBal: 0.34, cgH: 0.41, driftLimit: 0.6 },
 };
 
@@ -177,11 +198,17 @@ export function buildSpec(car, mods = null) {
   // spread and ~40 km/h; the EVs can no longer keep the angle (their fronts pull them straight: 23-25 deg asked 35)
   const gk = S.gripK ?? 1.5; S.muF *= gk; S.muR *= gk; S.tireSlide = S.tireSlide ?? 0.87;   // [lead] sliding keeps ~87% of peak grip, as real tires do: steerable slides, no runaway rotation after a handbrake pull
   S.steerLock = Math.min(0.72, S.steerLock * 1.14);   // [lead] about 41 deg at the wheels, like a real car: more is past what the fronts can use and only plows
+  // [cyb] active rear steer from the spec (roster: rearSteer { max deg, fadeKmh }): counter-phase only, fading out with speed (vehicle.js)
+  if (sp.rearSteer && S.rearSteer == null) { S.rearSteer = (sp.rearSteer.max || 0) * Math.PI / 180; S.rearSteerFade = (sp.rearSteer.fadeKmh || 70) / 3.6; }
   // [specs] the real car where it is known (docs/car_specs.json -> carspecs.js): road-wheel lock, steering ratio (how quick
   // the wheels follow the input), weight split, and the tires: width per kilo on each axle and the compound move grip
   // (mildly: x^0.15 and at most +-6%, both axles, the front/rear width split moving the balance by at most 2%; the per-car
   // TUNE above keeps the character)
-  const RL = mods && mods.real ? { ...(CAR_REAL[car.id] || {}), ...mods.real } : CAR_REAL[car.id];   // [career] tires / diff / angle kit
+  // [fun2] the FUN class has no carspecs entry: its differentials (kart and quad: a solid axle, the default locked spool;
+  // the Slingshot's one rear wheel needs none; the Cybertruck's are motors, TUNE)
+  const FUN_DIFF = { keitruck: 'open', golfcart: 'open', rv: 'open', ct680: 'open' }[car.id];
+  const RL0 = FUN_DIFF ? { diff: FUN_DIFF, ...(CAR_REAL[car.id] || {}) } : CAR_REAL[car.id];
+  const RL = mods && mods.real ? { ...(RL0 || {}), ...mods.real } : RL0;   // [career] tires / diff / angle kit
   if (RL && !S.noReal) {
     if (RL.lock && !S.noRealLock) {
       // [tc] the lock that gives the car's real turning circle (the published circle, tc; or, for a mod's angle kit or a car
@@ -335,7 +362,7 @@ export function buildSpec(car, mods = null) {
     S.muR * (S.muLong || 1.08) * S.mass * G * (1 - S.frontBias) * S.wheelR;
   // gearbox: six ratios spread geometrically from a first gear good for ~0.2 of top speed up to top speed at the redline
   S.topSpeed = sp.topKmh ? sp.topKmh / 3.6 : topSpeed(S);
-  if (sp.topKmh) S.cdA = dragFor(S, S.topSpeed);                      // drag sized so the car really tops out where its spec says
+  if (sp.topKmh && !S.realDrag) S.cdA = dragFor(S, S.topSpeed);       // drag sized so the car really tops out where its spec says ([fun] realDrag: its real drag, the top speed a governor's)
   if (!S.gears) {
     const wRed = S.redline * TAU / 60, n = clamp(Math.round(+sp.gears || 6), 4, 7), v1 = clamp(S.topSpeed * (n <= 4 ? 0.3 : 0.2), 14, 27), k = Math.pow(S.topSpeed * 1.07 / v1, 1 / (n - 1));   // top gear reaches top speed just past the power peak
     S.gears = []; for (let i = 0; i < n; i++) S.gears.push(wRed * S.wheelR / (v1 * Math.pow(k, i)) / S.final);
@@ -346,6 +373,9 @@ export function buildSpec(car, mods = null) {
   { const put = (S.gearGrip ?? 1.12) * S.muR * (S.muLong || 1.08) * S.mass * G * (1 - S.frontBias + 0.08) * S.wheelR;
     S.gearCap = S.gears.map((g) => Math.min(1, put / (S.torqueNm * (S.driveK || 1) * g * S.final * 0.9))); }
   S.zeroTo100 = sp.zeroTo100 || zeroTo100(S);
+  // [fun] rollover.js: the game's tarmac grip is ~1.7x a real tire's (for steering); a car with its real tire friction given
+  // (tireMu) has its tires' sideways load scaled back to real (rollK), so a slide (past the peak) loads it less than a gripping corner
+  if (S.tireMu) S.rollK = S.tireMu / Math.min(S.muF, S.muR);
   return S;
 }
 
@@ -369,8 +399,9 @@ export function measure(S) {
   let v = new Vehicle(S); v.reset(0, 0, 0, 0); let t = 0, vPrev = 0, tPrev = 0;
   run(v, 70, auto, (tt, i) => { i.throttle = 1; t = tt; const k = v.speed * 3.6; if (!M.t100 && k >= 100) M.t100 = tt; if (!M.t200 && k >= 200) M.t200 = tt; if (!M.qm && Math.hypot(v.x, v.z) >= 402.3) M.qm = tt; if (tt - tPrev >= 2) { if (v.speed - vPrev < 0.12 && tt > 8) return false; vPrev = v.speed; tPrev = tt; } });
   M.top = v.speed * 3.6; M.t100 = M.t100 || 99; M.t200 = M.t200 || 99; M.qm = M.qm || 99;
-  // braking 100 → 0
-  v = new Vehicle(S); v.reset(0, 0, 0, 100 / 3.6); run(v, 8, auto, (tt, i) => { i.brake = 1; if (Math.hypot(v.vx, v.vz) < 0.3) return false; }); M.brake = Math.hypot(v.x, v.z);
+  // braking 100 → 0 ([fun] a car that cannot reach 100 brakes from 85% of its top speed; brakeG: the mean deceleration, g)
+  const vb = Math.min(100, 0.85 * M.top) / 3.6;
+  v = new Vehicle(S); v.reset(0, 0, 0, vb); run(v, 8, auto, (tt, i) => { i.brake = 1; if (Math.hypot(v.vx, v.vz) < 0.3) return false; }); M.brake = Math.hypot(v.x, v.z); M.brakeG = vb * vb / (2 * Math.max(M.brake, 0.1)) / G;
   // skidpad: hold a 40 m circle while the speed creeps up; best lateral g kept on line without sliding
   { const R = 40; v = new Vehicle(S); let target = Math.sqrt(0.7 * Math.min(S.muF, S.muR) * G * R), best = 0, lost = 0; v.reset(R, 0, Math.PI, target);
     run(v, 22, raw, (tt, i) => { target += H * 0.5; const rad = Math.hypot(v.x, v.z), he = Math.atan2(Math.sin(Math.atan2(v.z, -v.x) - v.h), Math.cos(Math.atan2(v.z, -v.x) - v.h)), lock = S.steerLock * (1 + (S.steerHigh - 1) * clamp((v.speed - 12) / 45, 0, 1));
@@ -379,7 +410,8 @@ export function measure(S) {
     M.g = best; }
   // on the keys with the default assist, from 85 km/h: (a) Space for a third of a second, then the key held with the gas down
   // until 3.5 s, then let go; (b) no handbrake, just turn in and floor it
-  const slide = (hb) => { v = new Vehicle(S); v.reset(0, 0, 0, 85 / 3.6); let ks = 0, peak = 0, at = 0, kmh = 0, rec = null, snap = 0, sg = 1;
+  const vs = Math.min(85, 0.8 * M.top) / 3.6;   // ([fun] a golf cart tops out at 31 km/h: its slides start from 80% of that)
+  const slide = (hb) => { v = new Vehicle(S); v.reset(0, 0, 0, vs); let ks = 0, peak = 0, at = 0, kmh = 0, rec = null, snap = 0, sg = 1;
     run(v, 7.5, auto, (tt, i) => { const key = tt < 3.5 ? -1 : 0; ks += clamp(key - ks, -(key ? 9 : 12) * H, (key ? 9 : 12) * H); i.steer = ks; i.digital = true; i.throttle = 1; i.handbrake = hb && tt > 0.15 && tt < 0.5 ? 1 : 0;
       const b = v.beta / DEG; if (tt < 1.6 && Math.abs(b) > peak) peak = Math.abs(b); if (tt > 3.4 && tt < 3.5) { at = Math.abs(b); kmh = v.speed * 3.6; sg = Math.sign(b); } if (tt > 3.5) { if (rec === null && Math.abs(b) < 8) rec = tt - 3.5; if (-b * sg > snap) snap = -b * sg; } });
     return { peak, at, kmh, rec: rec === null ? 4 : rec, snap }; };
@@ -388,7 +420,7 @@ export function measure(S) {
   // raw steering (assist 0): the same handbrake entry, then a driver who only keeps the front wheels a little inside the
   // direction of travel (0.12 s late) on a steady 60% throttle. How far does the tail swing in the next two seconds?
   // A forgiving car settles around 45 degrees; a snappy one is past 70 and still going.
-  { v = new Vehicle(S); v.reset(0, 0, 0, 85 / 3.6); const q = []; let pk = 0;
+  { v = new Vehicle(S); v.reset(0, 0, 0, vs); const q = []; let pk = 0;
     run(v, 2.4, raw, (tt, i) => { const lock = S.steerLock * (1 + (S.steerHigh - 1) * clamp((v.speed - 12) / 45, 0, 1)), al = Math.atan2(v.vlat - v.r * v.lf, Math.abs(v.u) + 1.5);
       q.push(clamp((al + v.betaDot * 0.12 - (tt < 0.6 ? 1.3 : 0.6) * S.slipPeakA) / lock, -1, 1)); i.steer = q.length > 29 ? q.shift() : q[0]; i.handbrake = tt > 0.15 && tt < 0.55 ? 1 : 0; i.throttle = 0.6;
       const b = Math.abs(v.beta) / DEG; if (b > pk) pk = b; });
@@ -432,6 +464,24 @@ export const STATS = {
   // [c3] batch 3 (same scales): m4 traction-limited, hard to hold once loose; z32 a heavy GT, a moderate drifter; chaser an easy, stable drift sedan
   m4: [3.4, 7.6, 6.0, 7.3, 3.2], z32: [3.4, 5.4, 7.2, 8.4, 2.6], chaser: [3.3, 4.7, 7.6, 8.4, 2.8],
 };
+// [fun] cars without hand-set bars (the FUN class) are rated on absolute real-world scales that run on below the fleet's
+// (STATS above: the same scales, read off the 50 hand-rated cars), so a 30 km/h golf cart and a 30 s motorhome are near the
+// bottom and every bar rises with the real number: SPEED 1.5 at 180 km/h, + 8.3 per 300 km/h (Jesko 9.8), linear to 0 at
+// 20 km/h below it. ACCEL from the measured 0-100: the fleet's log scale (1.8 s 9.8, 3 s ~8.2, 5 s ~6.2, 9 s 2.6), then
+// 14 s 1.3, 20 s 0.9, 30 s 0.55, 60 s 0.2 (none at all if it never gets there). BRAKING from the measured deceleration
+// (from 100 km/h, or 85% of the top speed): 0.98 g (an S13 on its 205s) 2.1, + 5.2 per g above (F1 ~9.8), falling as g^2.5
+// below. CONTROL / DRIFT: the measured scores (below) blended with each vehicle's real reputation (FUN_REP, 1-10 -> 0.6-9.6),
+// 60/40 and 70/30 as the fleet's were.
+const FUN_REP = { keitruck: [6, 6], golfcart: [6, 3], gokart: [8, 7.5], quad: [2.5, 6], slingshot: [4, 6], cybertruck: [3.5, 3], rv: [2.5, 2], ct680: [3, 2] };
+export const speedBar = (kmh) => kmh >= 180 ? 1.5 + 8.3 * (kmh - 180) / 300 : 1.5 * clamp((kmh - 20) / 160, 0, 1);
+export function accelBar(t) {
+  if (!(t > 0) || t >= 98) return 0.1;
+  if (t <= 9) return 0.8 + 9 * Math.pow(clamp((Math.log(10) - Math.log(t)) / (Math.log(10) - Math.log(1.8)), 0, 1), 1 / 1.75);
+  const A = [[9, 2.63], [14, 1.3], [20, 0.9], [30, 0.55], [60, 0.2]];
+  for (let i = 1; i < A.length; i++) if (t <= A[i][0]) { const k = Math.log(t / A[i - 1][0]) / Math.log(A[i][0] / A[i - 1][0]); return A[i - 1][1] + (A[i][1] - A[i - 1][1]) * k; }
+  return 0.2;
+}
+export const brakeBar = (g) => g >= 0.98 ? 2.1 + 5.2 * (g - 0.98) : 2.1 * Math.pow(Math.max(g, 0) / 0.98, 2.5);
 export function ratings(S) {
   const M = measured(S), r1 = (x) => Math.round(x * 10) / 10;
   const speed = map(M.top, 180, 470, 3, 10);
@@ -443,11 +493,19 @@ export function ratings(S) {
   const control = clamp(2.2 + map(M.rawSwing, 92, 55, 0, 3.4) + map(M.rec, 3.2, 1.0, 0, 1.6) + map(M.g, 0.9, 1.6, 0, 1.8) - map(M.snap, 3, 25, 0, 1.2) - map(M.powerPeak, 12, 45, 0, 1.4) + map(M.brake, 40, 27, 0, 0.8), 2, 10);
   // drift: how readily it goes sideways and how well it stays there. Angle from a handbrake tap, angle and speed still
   // carried three seconds later on the throttle, and whether power alone will break it loose
-  const drift = clamp(1.2 + map(M.hbPeak, 25, 55, 0, 2.2) + map(M.hold, 15, 48, 0, 2.6) + map(M.holdKmh, 40, 75, 0, 1.6) + map(M.powerPeak, 8, 40, 0, 1.6) + map(M.powerHold, 10, 45, 0, 0.8), 2, 10);
+  const drift0 = clamp(1.2 + map(M.hbPeak, 25, 55, 0, 2.2) + map(M.hold, 15, 48, 0, 2.6) + map(M.holdKmh, 40, 75, 0, 1.6) + map(M.powerPeak, 8, 40, 0, 1.6) + map(M.powerHold, 10, 45, 0, 0.8), 2, 10);
+  // [fun2] what the timed runs cannot see but a driver uses to start and hold a drift: how hard the clutch can be kicked
+  // (clutchCap, a clutch pedal only) and how much the differential locks (diffTBR; none = a spool, kart and quad). Without
+  // these a drivetrain part (LSD, clutch) left every bar where it was on hover
+  const drift = drift0 + (S.noClutch ? 0 : map(S.clutchCap ?? 1.6, 1.6, 2.32, 0, 0.45)) + (S.diffMotors ? 0 : map(S.diffTBR ?? 6, 1, 6, 0, 0.5));
   const braking = map(M.brake, 41, 26, 3.5, 10);
-  const F = STATS[S.id];
-  return { stats: F ? { speed: F[0], accel: F[1], control: F[2], drift: F[3], braking: F[4] } : { speed: r1(speed), accel: r1(accel), control: r1(control), drift: r1(drift), braking: r1(braking) },
-    real: { hp: Math.round(S.powerKW * 1.341), kg: Math.round(S.mass), topKmh: Math.round(M.top), zeroTo100: Math.round(M.t100 * 10) / 10, zeroTo200: Math.round(M.t200 * 10) / 10, quarterMile: Math.round(M.qm * 10) / 10, brake100m: Math.round(M.brake * 10) / 10, skidpadG: Math.round(M.g * 100) / 100 },
+  const F = STATS[S.id], base = String(S.id || '').split('#')[0], rep = !STATS[base] && FUN_REP[base];
+  const lim = (x) => r1(clamp(x, 0.1, 9.8));
+  const stats = F ? { speed: F[0], accel: F[1], control: F[2], drift: F[3], braking: F[4] }
+    : rep ? { speed: lim(speedBar(M.top)), accel: lim(accelBar(M.t100)), control: lim(0.6 * control + 0.4 * (rep[0] - 0.4)), drift: lim(0.7 * drift + 0.3 * (rep[1] - 0.4)), braking: lim(brakeBar(M.brakeG)) }
+    : { speed: r1(speed), accel: r1(accel), control: r1(control), drift: r1(drift), braking: r1(braking) };
+  return { stats,
+    real: { hp: Math.round(S.powerKW * 1.341), kg: Math.round(S.mass), topKmh: Math.round(M.top), zeroTo100: M.t100 >= 98 ? null : Math.round(M.t100 * 10) / 10, zeroTo200: Math.round(M.t200 * 10) / 10, quarterMile: Math.round(M.qm * 10) / 10, brake100m: Math.round(M.brake * 10) / 10, skidpadG: Math.round(M.g * 100) / 100 },
     measured: M };
 }
 

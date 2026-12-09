@@ -243,15 +243,15 @@ const SWEEP_BODY = `
   }`;
 function patchPaint(mat, fx) {
   fx = fx || FX0;
-  mat.userData.uFlake = { value: new THREE.Vector2(0.2, 2200) }; mat.userData.uPeel = { value: 0.012 }; mat.userData.uFlop = { value: new THREE.Vector4(0, 0, 0, 0.4) };
+  mat.userData.uFlake = { value: new THREE.Vector2(0.2, 2200) }; mat.userData.uPeel = { value: 0.012 }; mat.userData.uFlop = { value: new THREE.Vector4(0, 0, 0, 0.4) }; mat.userData.uBrush = { value: 0 };
   const D = mat.userData.dmg = newDmg();
   const BD = mat.userData.bands = newBands(), SW = mat.userData.sweep = newSweep();
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uGrime: fx.uGrime, uDust: fx.uDust, uFlake: mat.userData.uFlake, uPeel: mat.userData.uPeel, uFlop: mat.userData.uFlop, uCoatGain: COAT.gain }, D, BD, SW);
+    Object.assign(sh.uniforms, { uGrime: fx.uGrime, uDust: fx.uDust, uFlake: mat.userData.uFlake, uPeel: mat.userData.uPeel, uFlop: mat.userData.uFlop, uBrush: mat.userData.uBrush, uCoatGain: COAT.gain }, D, BD, SW);
     sh.vertexShader = sh.vertexShader.replace(...GRIME_VERT).replace(...GRIME_VERT2)
       .replace('#include <common>', '#include <common>\nuniform mat4 uDmgInv; varying vec3 vDmgPos;').replace(...DMG_VERT);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', GRIME_HEAD + '\nuniform vec2 uFlake; uniform float uPeel; uniform vec4 uFlop; uniform float uCoatGain;\n' + DMG_HEAD + BAND_HEAD + SWEEP_HEAD)
+      .replace('#include <common>', GRIME_HEAD + '\nuniform vec2 uFlake; uniform float uPeel; uniform vec4 uFlop; uniform float uCoatGain; uniform float uBrush;\n' + DMG_HEAD + BAND_HEAD + SWEEP_HEAD)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         {
           vec3 fp = vFlPos * uFlake.y; float fw = length(fwidth(fp));
@@ -269,6 +269,15 @@ function patchPaint(mat, fx) {
             normal = normalize(normal + rnd * (uFlake.x * 1.6) * fade);       // interpolation halves the spread: scaled back up
           }
           roughnessFactor = min(1.0, roughnessFactor + uFlake.x * (1.0 - fade) * 0.22);
+          // [cyb] brushed metal (carpaint.js 'stainless', uBrush): fine grain lines running along the car (+z), each line its own
+          // roughness; lines finer than a pixel fade into an even satin (no shimmer at distance)
+          if (uBrush > 0.0) {
+            vec2 bq = vec2(vFlPos.x, vFlPos.y) * 1400.0; float bw = length(fwidth(bq)), bf = 1.0 - smoothstep(0.6, 2.2, bw);
+            float zc = floor(vFlPos.z * 3.0);
+            float b1 = flHash(vec3(floor(bq.x), floor(bq.y), zc)), b2 = flHash(vec3(floor(bq.x * 0.11), floor(bq.y * 0.11), zc + 7.0));
+            float bn = mix(b2, b1, 0.55) - 0.5;
+            roughnessFactor = clamp(roughnessFactor + uBrush * bn * 0.16 * bf, 0.04, 1.0);
+          }
           float fl = pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), 2.5);
           diffuseColor.rgb = mix(diffuseColor.rgb, uFlop.rgb, fl * uFlop.a);
         }` + BAND_BODY + SWEEP_BODY + GRIME_BODY + DMG_FRAG)
@@ -307,8 +316,57 @@ function patchPaint(mat, fx) {
           material.clearcoat *= (1.0 - flG) * (1.0 - max(max(dmPrimer, dmMetal), dmLine * 0.6)) * (1.0 - dmScuff * 0.35); material.clearcoatRoughness = mix(material.clearcoatRoughness, 0.7, max(flG, dmScuff * 0.75));   // [gapE]
         #endif`);
   };
-  mat.customProgramCacheKey = () => 'fl-paint7';
+  // [funpaint] an atlas-textured paint (manifest materials paintKey, see setPaintKey): only the texels of the body color take the paint
+  const ob = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => { ob(sh, r); if (mat.userData.pk) pkPatch(sh, mat.userData.pk); };
+  mat.customProgramCacheKey = () => 'fl-paint7' + (mat.userData.pk ? '-pk' : '');
   return mat;
+}
+// [funpaint] Paint on a texture atlas. Some models (the FUN class: the kei truck, kart, quad, RV, CT680) carry the body, trim,
+// tires, lamps and decals in ONE textured material, so there is no body material to recolor. Their body faces become 'paint:'
+// (manifest split) and this override (manifest materials: [re, { paintKey: {...} }]) decides per texel what is paint: texels
+// near the atlas's own body color (key: sRGB hex, matched on chromaticity within tol, and at least lumMin of its brightness)
+// take the chosen paint, shaded by the texel's brightness relative to the key's (dirt, panel lines and rust stay); everything
+// else (decals, rubber, chrome, lamps) keeps its own texel color with a plain, unlacquered finish. skip / force: UV rects
+// [u0, v0, u1, v1] (image fractions from the top left) never / always painted (force: any color, the brightness kept).
+const PK_N = 4;
+function setPaintKey(mat, v) {
+  if (!v || !mat.map) return;
+  const k = new THREE.Color(v.key || '#ffffff'), kl = Math.max(1e-4, lum(k)), s = k.r + k.g + k.b || 1;
+  const rects = (a) => { const out = []; for (let i = 0; i < PK_N; i++) { const r = (a || [])[i]; out.push(r ? new THREE.Vector4(r[0], r[1], r[2], r[3]) : new THREE.Vector4(0, 0, 0, 0)); } return out; };
+  mat.userData.pk = { uPK: { value: new THREE.Vector4(k.r / s, k.g / s, k.b / s, v.tol ?? 0.06) }, uPK2: { value: new THREE.Vector4(kl, v.lumMin ?? 0.35, v.gain ?? 1.2, v.rough ?? 0.55) },
+    uPKSkip: { value: rects(v.skip) }, uPKForce: { value: rects(v.force) } };
+  mat.needsUpdate = true;
+}
+function pkPatch(sh, pk) {
+  Object.assign(sh.uniforms, pk);
+  const inR = () => '(r.z > r.x && pu.x >= r.x && pu.x <= r.z && pu.y >= r.y && pu.y <= r.w)';   // (fract: some atlases repeat)
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', `#include <common>
+uniform vec4 uPK; uniform vec4 uPK2; uniform vec4 uPKSkip[${PK_N}]; uniform vec4 uPKForce[${PK_N}];
+float pkMask = 1.0; float pkL = 1.0;`)
+    .replace('#include <map_fragment>', `
+#ifdef USE_MAP
+  {
+    vec4 tx = texture2D(map, vMapUv);
+    vec2 pu = fract(vMapUv);
+    float l = dot(tx.rgb, vec3(0.2126, 0.7152, 0.0722));
+    vec3 ch = tx.rgb / max(tx.r + tx.g + tx.b, 1.0e-4);
+    float d = length(ch - uPK.rgb);
+    pkMask = (1.0 - smoothstep(uPK.a, uPK.a * 1.7, d)) * smoothstep(uPK2.x * uPK2.y * 0.6, uPK2.x * uPK2.y, l);
+    for (int i = 0; i < ${PK_N}; i++) { vec4 r = uPKForce[i]; if ${inR()} pkMask = 1.0; }
+    for (int i = 0; i < ${PK_N}; i++) { vec4 r = uPKSkip[i]; if ${inR()} pkMask = 0.0; }
+    pkL = clamp(l / uPK2.x, 0.0, uPK2.z);
+    diffuseColor.rgb = mix(tx.rgb, diffuseColor.rgb * pkL, pkMask);
+    diffuseColor.a *= tx.a;
+  }
+#endif`)
+    .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  metalnessFactor = mix(0.1, metalnessFactor, pkMask);')
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(uPK2.w, roughnessFactor, pkMask);')
+    .replace('rnd * (uFlake.x * 1.6) * fade', 'rnd * (uFlake.x * 1.6) * fade * pkMask')
+    .replace('fl * uFlop.a', 'fl * uFlop.a * pkMask')
+    .replace('diffuseColor.rgb = mix(uSweepOld.rgb, diffuseColor.rgb, k);', 'diffuseColor.rgb = mix(mix(diffuseColor.rgb, uSweepOld.rgb * pkL, pkMask), diffuseColor.rgb, k);')
+    .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n  #ifdef USE_CLEARCOAT\n  material.clearcoat *= pkMask;\n  #endif');
 }
 // [wheels] an untextured tire (a model that came with bare rubber): black sidewall rubber with a molded bead ring and fine
 // radial ribbing, and a tread with circumferential grooves and cross sipes, all procedural in the wheel's own frame (axle
@@ -702,6 +760,7 @@ function applyOverrides(mat, role, entry) {
       else if (k === 'noNormal') { if (v) mat.normalMap = null; }
       else if (k === 'redLens') mat.userData.redLens = !!v;      // [lamps] see patchLamp
       else if (k === 'noGlow') { if (v) { mat.emissiveMap = null; mat.emissiveIntensity = 0; } }
+      else if (k === 'paintKey') { if (role === 'paint') setPaintKey(mat, v); }   // [funpaint] see setPaintKey
       else mat[k] = v;
     }
     mat.needsUpdate = true;
@@ -733,6 +792,7 @@ function splitParts(src, entry) {
     && (b.xAbsMin === undefined || Math.abs(p.x) >= b.xAbsMin) && (b.xAbsMax === undefined || Math.abs(p.x) <= b.xAbsMax) && (!b.xSign || Math.sign(p.x) === b.xSign);
   src.scene.traverse((o) => {
     if (!o.isMesh || !o.geometry.index) return;
+    for (let p = o.parent; p; p = p.parent) if (/^(hub|steer|wheel|twin)_/.test(p.name || '')) return;   // [funpaint] body only: a wheel that shares the body's atlas keeps one material (carfx reads it)
     const mats = Array.isArray(o.material) ? o.material.slice() : [o.material];
     if (!rules.some(([re]) => mats.some((m) => new RegExp(re, 'i').test(m.name || '')))) return;
     const g = o.geometry, pos = g.attributes.position, idx = g.index.array, nf = idx.length / 3, slot = new Int32Array(nf);
@@ -771,8 +831,92 @@ function splitParts(src, entry) {
   });
 }
 
+// [brkfit] brake parts the source modelled into the BODY (a disc, a caliper, a knuckle sitting inside a wheel: the Slingshot's
+// front brakes, the Cybertruck's, the LC70's and GR Supra GT4's discs, rim pieces of the GT500 / 930 / Laurel) stayed put when
+// the wheel steered, so the disc swung out through the spokes and the rim face at lock. Every connected piece of body mesh
+// that lies wholly inside a wheel's rim barrel (inside the tire's bead radius, between the tire's inner and outer edges)
+// moves onto that wheel's nodes: discs and rim pieces onto the spinning wheel, everything else (caliper, knuckle, hub) onto
+// the steering carrier of a front wheel (a rear's stays in the body: it neither steers nor spins). Once per loaded GLB.
+const BRK_DISC = /disc|disk|rotor/i;
+function brakesToWheels(src) {
+  if (src.brakeDone) return; src.brakeDone = true;
+  const S = src.scene; S.updateMatrixWorld(true);
+  const v = new THREE.Vector3(), W = [];
+  for (const id of WHEEL_IDS) {
+    const w = S.getObjectByName('wheel_' + id); if (!w) continue;
+    const inv = new THREE.Matrix4().copy(w.matrixWorld).invert(), M = new THREE.Matrix4();
+    let R = 0, r0 = 9, xa = 9, xb = -9, tire = false;
+    const scanW = (want) => w.traverse((o) => {
+      if (!o.isMesh) return;
+      const isT = [].concat(o.material).some((m) => roleOf(m && m.name) === 'tire'); if (want && !isT) return; if (isT) tire = true;
+      M.copy(inv).multiply(o.matrixWorld); const P = o.geometry.attributes.position, st = Math.max(1, Math.floor(P.count / 8000));
+      for (let i = 0; i < P.count; i += st) { v.fromBufferAttribute(P, i).applyMatrix4(M); const r = Math.hypot(v.y, v.z); if (r > R) R = r; if (r < r0 && r > 0.02) r0 = r; xa = Math.min(xa, v.x); xb = Math.max(xb, v.x); }
+    });
+    scanW(true); if (!tire) { scanW(false); r0 = R * 0.7; }
+    if (!(R > 0.05)) continue;
+    w.getWorldPosition(v); const s = Math.sign(v.x) || 1;   // the outboard side in the wheel's own x
+    W.push({ w, st: S.getObjectByName('steer_' + id), inv, r0, s, xin: Math.min(s * xa, s * xb), xout: Math.max(s * xa, s * xb), ball: new THREE.Sphere(v.clone(), r0 * 1.4 + 0.3) });
+  }
+  if (!W.length) return;
+  const bodyMeshes = []; S.traverse((o) => { if (!o.isMesh || !o.geometry.index) return; for (let p = o.parent; p; p = p.parent) if (/^(hub|steer|wheel|twin)_/.test(p.name || '')) return; bodyMeshes.push(o); });
+  for (const o of bodyMeshes) {
+    const g = o.geometry, P = g.attributes.position, idx = g.index.array, nf = idx.length / 3, mats = [].concat(o.material);
+    const slot = new Int32Array(nf); if (g.groups.length) for (const gr of g.groups) for (let f = gr.start / 3; f < (gr.start + gr.count) / 3; f++) slot[f] = gr.materialIndex || 0;
+    const moveTo = new Int8Array(nf).fill(-1), dest = [];   // per face: index into dest (target node)
+    if (!g.boundingBox) g.computeBoundingBox();
+    const bb = g.boundingBox.clone().applyMatrix4(o.matrixWorld);
+    for (const E of W) {
+      if (!bb.intersectsSphere(E.ball)) continue;   // (most body meshes are nowhere near a wheel)
+      const M = new THREE.Matrix4().copy(E.inv).multiply(o.matrixWorld), n = P.count, ins = new Uint8Array(n), near = new Uint8Array(n), face = new Uint8Array(n), outer = new Uint8Array(n);
+      let any = false;
+      for (let i = 0; i < n; i++) {
+        v.fromBufferAttribute(P, i).applyMatrix4(M); const r = Math.hypot(v.y, v.z), x = E.s * v.x;
+        if (r < E.r0 * 1.4 && x > E.xin - 0.25 && x < E.xout + 0.1) { near[i] = 1; any = true; if (r < E.r0 * 0.99 && x > E.xin - 0.02 && x < E.xout + 0.005) { ins[i] = 1; if (x > E.xout - 0.03) face[i] = 1; if (r > E.r0 * 0.8) outer[i] = 1; } }
+      }
+      if (!any) continue;
+      // islands among the faces that touch the neighborhood (a piece reaching outside it has a face with a vertex outside the barrel)
+      const par = new Int32Array(n); for (let i = 0; i < n; i++) par[i] = i;
+      const fnd = (a) => { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; };
+      const cand = [];
+      for (let f = 0; f < nf; f++) { const a = idx[f * 3], b = idx[f * 3 + 1], c = idx[f * 3 + 2]; if (!(near[a] || near[b] || near[c]) || moveTo[f] >= 0) continue; cand.push(f); par[fnd(b)] = fnd(a); par[fnd(c)] = fnd(a); }
+      const bad = new Uint8Array(n), disc = new Uint8Array(n), rim = new Uint8Array(n), atFace = new Uint8Array(n), big = new Uint8Array(n);
+      for (const f of cand) { const m = mats[slot[f]], nm = (m && m.name) || '', rl = roleOf(nm), isD = rl === 'disc' || BRK_DISC.test(nm), isR = rl === 'rim' || rl === 'wheel';
+        for (let k = 0; k < 3; k++) { const i = idx[f * 3 + k], r = fnd(i); if (!ins[i]) bad[r] = 1; if (isD) disc[r] = 1; if (isR) rim[r] = 1; if (face[i]) atFace[r] = 1; if (outer[i]) big[r] = 1; } }
+      for (const f of cand) {
+        const r = fnd(idx[f * 3]); if (bad[r]) continue;
+        const spin = disc[r] || rim[r] || (atFace[r] && big[r]), node = spin ? E.w : E.st; if (!node) continue;   // a rear's caliper and knuckle stay in the body; a piece out at the rim's face and lip is the wheel (the GT500's carbon rims)
+        let di = dest.indexOf(node); if (di < 0) di = dest.push(node) - 1; moveTo[f] = di;
+      }
+    }
+    if (!dest.length) continue;
+    // the moved faces become a mesh on their node (vertices in its frame), the body keeps the rest
+    dest.forEach((node, di) => {
+      const M = new THREE.Matrix4().copy(node.matrixWorld).invert().multiply(o.matrixWorld);
+      for (let s = 0; s < mats.length; s++) {
+        const map = new Map(), out = [];
+        for (let f = 0; f < nf; f++) if (moveTo[f] === di && slot[f] === s) for (let k = 0; k < 3; k++) { const i = idx[f * 3 + k]; let j = map.get(i); if (j === undefined) { j = map.size; map.set(i, j); } out.push(j); }
+        if (!out.length) continue;
+        const ng = new THREE.BufferGeometry(), src2 = [...map.keys()];
+        for (const [name, A] of Object.entries(g.attributes)) {
+          const arr = new A.array.constructor(src2.length * A.itemSize);
+          src2.forEach((i, j) => { for (let c = 0; c < A.itemSize; c++) arr[j * A.itemSize + c] = A.getComponent ? A.getComponent(i, c) : A.array[i * A.itemSize + c]; });
+          ng.setAttribute(name, new THREE.BufferAttribute(arr, A.itemSize, A.normalized));
+        }
+        ng.setIndex(out); ng.applyMatrix4(M);   // (positions, normals and tangents into the node's frame)
+        const mesh = new THREE.Mesh(ng, mats[s]); mesh.name = 'brk_' + (o.name || 'part'); node.add(mesh);
+      }
+    });
+    const keep = new idx.constructor(idx.length); let k = 0; const groups = [];
+    for (let s = 0; s < mats.length; s++) { const st = k; for (let f = 0; f < nf; f++) if (moveTo[f] < 0 && slot[f] === s) { keep[k++] = idx[f * 3]; keep[k++] = idx[f * 3 + 1]; keep[k++] = idx[f * 3 + 2]; } if (k > st) groups.push([st, k - st, s]); }
+    g.setIndex(new THREE.BufferAttribute(keep.slice(0, k), 1)); g.clearGroups();
+    if (Array.isArray(o.material)) for (const [st, c, s] of groups) g.addGroup(st, c, s);
+    g.boundingBox = null; g.boundingSphere = null;
+  }
+}
+
 function instantiate(src, entry, paint) {
   splitParts(src, entry);
+  brakesToWheels(src);
   const root = new THREE.Group(); root.name = 'car_' + (entry.id || 'x');
   src.live = (src.live || 0) + 1; src.used = performance.now();
   const model = src.scene.clone(true);
@@ -847,12 +991,16 @@ function instantiate(src, entry, paint) {
   const find = (n) => root.getObjectByName(n);
   let body = find('body');
   if (!body) { body = new THREE.Group(); body.name = 'body'; while (root.children.length) body.add(root.children[0]); root.add(body); }
-  const hubs = [], wheels = [], steer = [];
+  const hubs = [], wheels = [], steer = [], steerR = [];
   WHEEL_IDS.forEach((id, i) => {
     const pos = entry.wheels?.[i] || [((i % 2) ? 1 : -1) * 0.8, 0.33, i < 2 ? -1.35 : 1.35];
     let hub = find('hub_' + id), wheel = find('wheel_' + id), st = find('steer_' + id);
     if (!hub) { hub = new THREE.Group(); hub.name = 'hub_' + id; hub.position.fromArray(pos); root.add(hub); }
     if (i < 2 && !st) { st = new THREE.Group(); st.name = 'steer_' + id; hub.add(st); }
+    // [cyb] a car with active rear steer (manifest spec.rearSteer) gets a steering pivot at the rears too: the wheel (and whatever
+    // rides with it) moves under it, keeping where it sits; game.js turns it by the physics' rear-steer angle
+    if (i >= 2 && !st && entry.spec && entry.spec.rearSteer && wheel) { st = new THREE.Group(); st.name = 'steer_' + id; hub.add(st); hub.updateMatrixWorld(true); for (const ch of hub.children.slice()) if (ch !== st && !/^twin_/.test(ch.name || '')) st.attach(ch); }
+    if (i >= 2 && st) steerR.push(st);
     if (!wheel) { wheel = new THREE.Group(); wheel.name = 'wheel_' + id; (st || hub).add(wheel); }
     hub.userData.rest = hub.position.clone();
     hubs.push(hub); wheels.push(wheel); if (i < 2) steer.push(st);
@@ -990,7 +1138,7 @@ function instantiate(src, entry, paint) {
 
   const v3 = (a) => (a || []).filter(Boolean).map((p) => new THREE.Vector3(p[0], p[1], p[2]));
   return {
-    id: entry.id, entry, root, body, wheels, steer, hubs,
+    id: entry.id, entry, root, body, wheels, steer, steerR, hubs,
     dims: entry.dims || null,
     exhausts: v3(entry.exhausts), headlights: v3(entry.headlights), taillights: v3(entry.taillights),
     paintMaterials: paintMats, lightMaterials: { head: lampHead, tail: lampTail, redGlass, amberGlass }, glowSprites: glow,

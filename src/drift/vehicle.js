@@ -318,7 +318,9 @@ export class Vehicle {
     const cd = Math.cos(this.steer), sd = Math.sin(this.steer);
     // [specs] active rear-wheel steer (S.rearSteer, max rad; the Jesko, the SVJ, the GT3 RS): the rears turn against the fronts
     // below ~50 km/h (a tighter turning circle) and with them above ~80 km/h (a calmer, quicker change of direction)
-    const rsPh = speed < 13.9 ? -clamp((13.9 - speed) / 6, 0, 1) * clamp(1.3 - Math.abs(this.ayF) / G, 0, 1) : clamp((speed - 16.7) / 5.5, 0, 1);   // (counter-phase eased out as the corner loads up: at 1.5 g it would only step the tail out)
+    // [cyb] S.rearSteerFade (the Cybertruck: roster rearSteer { max, fadeKmh }): counter-phase only, full at a crawl, fading
+    // linearly to nothing by fadeKmh (its steer-by-wire turns the rears ~10 deg against the fronts in a car park, ~0 on the highway)
+    const rsPh = S.rearSteerFade ? -clamp(1 - speed / S.rearSteerFade, 0, 1) : speed < 13.9 ? -clamp((13.9 - speed) / 6, 0, 1) * clamp(1.3 - Math.abs(this.ayF) / G, 0, 1) : clamp((speed - 16.7) / 5.5, 0, 1);   // (counter-phase eased out as the corner loads up: at 1.5 g it would only step the tail out)
     const rsA = S.rearSteer ? S.rearSteer * clamp(this.steer / lkC, -1, 1) * rsPh * (u > 0 ? 1 : 0) : 0;
     const cdR = Math.cos(rsA), sdR = Math.sin(rsA); this.rearSteerA = rsA;
 
@@ -415,7 +417,9 @@ export class Vehicle {
     // (only the fixed per-gear engine map, S.gearCap, and the steering-assist drift limiter, which is off at assist 0).
     // What keeps a normal corner a grip corner is the tires and the chassis (see cars.js).
     const tc = 1;
-    const engT = this.torqueAt(engRpm) * (S.driveK ?? 1) * (S.gearCap && this.gear >= 1 ? S.gearCap[this.gear - 1] : 1) * this.throttle * boostMul * this.powerCut * limK * tc;
+    // [fun] a road-speed governor (S.vGov, m/s: the CT680's 75 mph, the Cybertruck's 130 mph): the fuel / current is cut over the last 1.5 m/s
+    const gov = S.vGov ? clamp((S.vGov - u) / 1.5, 0, 1) : 1;
+    const engT = gov * this.torqueAt(engRpm) * (S.driveK ?? 1) * (S.gearCap && this.gear >= 1 ? S.gearCap[this.gear - 1] : 1) * this.throttle * boostMul * this.powerCut * limK * tc;
     const engBrake = engRpm > S.idle + 250 ? (0.04 + 0.06 * engRpm / S.redline) * S.torqueNm * (S.engBrakeK ?? 1) * (1 - this.throttle) : 0;
     // [drift] a deliberate clutch kick (the clutch key, not a gear change) dumps harder: kickGain, and kickGripK below
     if (clutchIn) this.userKick = 1; else if (this.clutch >= 1 && this.kick < 0.01) this.userKick = 0;

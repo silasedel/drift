@@ -755,7 +755,7 @@ function rimNeutral(tex, o, opaque = true) {
 }
 // [modshop] under a wheel node, the wheel's own metal counts as rim too: a model may draw its spokes and lip in a chrome or
 // 'wheel' material (the Altezza's chrome spokes kept their color under any finish); tire, disc and caliper never
-const isRim = (o, m) => { const r = (m && m.userData && m.userData.role) || ''; if (/^(tire|disc|caliper|lamp|glass)/.test(r)) return false; return /^rim/i.test(r) || /^(chrome|wheel)$/.test(r) || /rim/i.test(o.name || ''); };
+const isRim = (o, m) => { const r = (m && m.userData && m.userData.role) || ''; if (/^(tire|disc|caliper|lamp|glass)/.test(r)) return false; return /^rim/i.test(r) || /^(chrome|wheel)$/.test(r) || /rim/i.test(o.name || '') || (r === 'textured' && /(^|:)rim(?!_air)/i.test((m && m.name) || '')); };   // [fun2] (a textured wheel part whose own material is the rim: the Slingshot's)
 const _bb = new THREE.Box3(), _wm = new THREE.Matrix4();
 function setRims(model, rim, kind) {
   const geo = kind ? RIM_GEO[kind] : null;
@@ -843,46 +843,154 @@ export function rimThumbs(gl, model, opts, env, size = 128) {
 }
 
 // [modshop] big brakes show: painted calipers in the wheels. A model with its own caliper meshes has them repainted (a
-// per-instance copy of the material); one without gets a caliper modelled for it, an arc of a four- or six-piston body
-// around the rear-top of each brake disc, on the node that steers but does not spin (the disc's parent's parent)
-const _cb = new THREE.Box3(), _cm = new THREE.Matrix4();
-function setCalipers(model, color) {
+// per-instance copy of the material); one without gets a caliper modelled for it on the node that steers but does not spin.
+// [brkfit] fitted to the wheel as drawn (it used to be a flat curved block sized from the wheel's bounding box and pushed
+// 18% "inboard" by the sign of the wheel node's own x, which is 0: on every right-hand wheel it went OUTBOARD and stood
+// in front of the spokes). Measured in the wheel's own frame (spin-independent): the tire's bead radius is the rim's barrel,
+// the rim's spokes in the caliper's radial band set how far out it may come. The caliper hugs the disc's edge (the car's
+// own disc, else a rotor added with it, filling the barrel), sits behind the spokes and inside the barrel, rear-top of the
+// axle; a rounded four-piston body (round ends, a raised bridge over the disc). No caliper where it cannot sit in a real
+// wheel: small wheels (kart, quad, golf cart: < 15 cm bead radius), drum brakes (the CT680), closed aero covers (the
+// Cybertruck), a barrel with no room left.
+const NO_CALIPER = new Set(['gokart', 'golfcart', 'quad', 'ct680', 'cybertruck']);   // tiny wheels / drum brakes / the Cybertruck's closed aero covers (its own caliper sits behind them)
+const _cv = new THREE.Vector3(), _cm = new THREE.Matrix4();
+const calGeo = new Map();
+function caliperGeometry(r0, r1, t) {
+  const key = [r0, r1, t].map((x) => Math.round(x * 1000)).join('/'); if (calGeo.has(key)) return calGeo.get(key);
+  const half = Math.min(0.62, Math.asin(Math.min(0.95, 0.105 / r1))), e = (r1 - r0) / 2, rm = (r0 + r1) / 2;   // ~21 cm long
+  const body = new THREE.Shape();
+  body.absarc(0, 0, r1, -half, half, false);
+  body.absarc(rm * Math.cos(half), rm * Math.sin(half), e, half, half + Math.PI, false);       // round end
+  body.absarc(0, 0, r0, half, -half, true);
+  body.absarc(rm * Math.cos(-half), rm * Math.sin(-half), e, -half + Math.PI, -half + 2 * Math.PI, false);
+  const bev = Math.min(0.012, t * 0.18, e * 0.35);
+  const g1 = new THREE.ExtrudeGeometry(body, { depth: Math.max(0.005, t - 2 * bev), bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 3, curveSegments: 14 });
+  g1.translate(0, 0, -(t - 2 * bev) / 2);
+  // the bridge over the disc's edge: a raised strip along the outer edge, a little longer than half the body
+  const bh = half * 0.6, br = new THREE.Shape(); br.absarc(0, 0, r1 + e * 0.28, -bh, bh, false); br.absarc(0, 0, r1 - e * 0.5, bh, -bh, true);
+  const g2 = new THREE.ExtrudeGeometry(br, { depth: t * 0.5, bevelEnabled: true, bevelThickness: bev * 0.6, bevelSize: bev * 0.6, bevelSegments: 2, curveSegments: 10 });
+  g2.translate(0, 0, -t * 0.25);
+  const g = mergeGeos([g1, g2]); g1.dispose(); g2.dispose();
+  g.rotateY(Math.PI / 2);   // shape x -> car forward (-z), y -> up, the thickness along the axle (x)
+  calGeo.set(key, g); return g;
+}
+function mergeGeos(list) {
+  let n = 0, m = 0; for (const g of list) { n += g.attributes.position.count; m += g.index ? g.index.count : g.attributes.position.count; }
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), ind = []; let o = 0;
+  for (const g of list) { const gn = g; const P = gn.attributes.position, N = gn.attributes.normal; pos.set(P.array, o * 3); nor.set(N.array, o * 3);
+    if (gn.index) for (let i = 0; i < gn.index.count; i++) ind.push(gn.index.array[i] + o); else for (let i = 0; i < P.count; i++) ind.push(i + o); o += P.count; }
+  void m; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setIndex(ind); return g;
+}
+const discMat = new THREE.MeshStandardMaterial({ name: 'disc:mod', color: 0x8b8f93, metalness: 1, roughness: 0.42 }), hatMat = new THREE.MeshStandardMaterial({ name: 'disc:modhat', color: 0x3a3c3f, metalness: 0.6, roughness: 0.5 });
+/** where a caliper can sit in this wheel (host = the node it hangs on, frame of the wheel): null = it cannot */
+export function caliperFit(model, w) {
+  const host = w.parent; if (!host) return null;
+  w.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(w.matrixWorld).invert(), tir = [], rim = [], disc = [];
+  w.traverse((o) => {
+    if (!o.isMesh || /^mod_(caliper|disc)/.test(o.name || '')) return;
+    const roles = [].concat(o.material || []).map((m) => (m && m.userData && m.userData.role) || String((m && m.name) || '').split(':')[0]);
+    const nm = [].concat(o.material || []).map((m) => (m && m.name) || '').join(' ');
+    const list = roles.includes('tire') ? tir : roles.includes('caliper') ? null : roles.includes('disc') || /disc|disk|rotor/i.test(nm) ? disc : rim;
+    if (!list) return;
+    _cm.copy(inv).multiply(o.matrixWorld); const P = o.geometry.attributes.position, A = new Float32Array(P.count * 3);
+    for (let i = 0; i < P.count; i++) { _cv.fromBufferAttribute(P, i).applyMatrix4(_cm); A[i * 3] = _cv.x; A[i * 3 + 1] = _cv.y; A[i * 3 + 2] = _cv.z; }
+    A.ix = o.geometry.index ? o.geometry.index.array : null;
+    list.push(A);
+  });
+  if (!tir.length) return null;
+  // the wheel's center in its own frame, its outboard side, the tire's bead radius and edges
+  let y0 = 9, y1 = -9, z0 = 9, z1 = -9; for (const A of tir) for (let i = 0; i < A.length; i += 3) { y0 = Math.min(y0, A[i + 1]); y1 = Math.max(y1, A[i + 1]); z0 = Math.min(z0, A[i + 2]); z1 = Math.max(z1, A[i + 2]); }
+  const cy = (y0 + y1) / 2, cz = (z0 + z1) / 2, rad = (A, i) => Math.hypot(A[i + 1] - cy, A[i + 2] - cz);
+  const root = model.root; root.updateMatrixWorld(true); w.getWorldPosition(_cv); root.worldToLocal(_cv);
+  const s = Math.sign(_cv.x) || 1;
+  let R = 0; for (const A of tir) for (let i = 0; i < A.length; i += 3) R = Math.max(R, rad(A, i));
+  let r0 = 9, xin = 9, xout = -9; for (const A of tir) for (let i = 0; i < A.length; i += 3) { const r = rad(A, i); if (r > 0.3 * R && r < r0) r0 = r; const x = s * A[i]; if (x < xin) xin = x; if (x > xout) xout = x; }
+  // the barrel's inside: going in from the bead, the rings of rim surface that run across most of the wheel's width
+  let rb = r0 - Math.max(0.012, 0.045 * r0);
+  { const NR = Math.ceil(r0 * 0.6 / 0.003), NX = 48, occ2 = new Uint8Array(NR * NX), dx = (xout - xin) / NX;
+    for (const A of rim) {
+      const n = A.ix ? A.ix.length / 3 : A.length / 9, st = Math.max(1, Math.floor(n / 40000));
+      for (let f = 0; f < n; f += st) {
+        let ra = 9, rz = -9, xa = 9, xz = -9;
+        for (let k = 0; k < 3; k++) { const i = (A.ix ? A.ix[f * 3 + k] : f * 3 + k) * 3, r = rad(A, i), x = s * A[i]; ra = Math.min(ra, r); rz = Math.max(rz, r); xa = Math.min(xa, x); xz = Math.max(xz, x); }
+        if (rz < r0 * 0.4 || ra > r0 + 0.01 || rz - ra > 0.03) continue;   // (the barrel is a surface of nearly one radius)
+        const k0 = Math.max(0, Math.floor((r0 - rz) / 0.003)), k1 = Math.min(NR - 1, Math.floor((r0 - ra) / 0.003));
+        const b0 = Math.max(0, Math.floor((xa - xin) / dx)), b1 = Math.min(NX - 1, Math.floor((xz - xin) / dx));
+        for (let k = k0; k <= k1; k++) for (let b = b0; b <= b1; b++) occ2[k * NX + b] = 1;
+      }
+    }
+    let k = 0, found = -1;
+    const frac = (k) => { let c = 0; for (let b = 0; b < NX; b++) c += occ2[k * NX + b]; return c / NX; };
+    while (k < NR && frac(k) < 0.4 && k * 0.003 < 0.03) k++;          // a rim lip drawn a little inside the bead
+    while (k < NR && frac(k) >= 0.4) { found = k; k++; }
+    if (found >= 0) rb = Math.min(rb, r0 - (found + 1) * 0.003 - 0.004);
+  }
+  // the disc: the car's own (its radius and where it sits), else one added to fill the barrel
+  let rd = 0, dx0 = 9, dx1 = -9; for (const A of disc) for (let i = 0; i < A.length; i += 3) { rd = Math.max(rd, rad(A, i)); dx0 = Math.min(dx0, s * A[i]); dx1 = Math.max(dx1, s * A[i]); }
+  const own = rd > 0.08 && rd < rb;
+  if (!own) rd = rb - 0.03;
+  const r1 = Math.min(rd + 0.014, rb - 0.01), r0c = r1 - Math.min(0.085, Math.max(0.05, 0.3 * r1));
+  // what of the rim stands in the caliper's band, axially (5 mm bins, whole triangles: a big flat spoke back has its vertices
+  // outside the band): from the rim's face inward, the first clear gap is behind the spokes
+  const B0 = xin - 0.06, NB = Math.max(1, Math.ceil((xout + 0.02 - B0) / 0.005)), occ = new Uint8Array(NB), lo = r0c - 0.005, hi = rb - 0.002;
+  let face = -9;
+  for (const A of rim) {
+    const n = A.ix ? A.ix.length / 3 : A.length / 9, st = Math.max(1, Math.floor(n / 40000));
+    for (let f = 0; f < n; f += st) {
+      let ra = 9, rz = -9, xa = 9, xz = -9;
+      for (let k = 0; k < 3; k++) { const i = (A.ix ? A.ix[f * 3 + k] : f * 3 + k) * 3, r = rad(A, i), x = s * A[i]; ra = Math.min(ra, r); rz = Math.max(rz, r); xa = Math.min(xa, x); xz = Math.max(xz, x); }
+      if (ra < rb) face = Math.max(face, xz);
+      if (rz < lo || ra > hi) continue;
+      for (let q = Math.max(0, Math.floor((xa - B0) / 0.005)); q <= Math.min(NB - 1, Math.floor((xz - B0) / 0.005)); q++) occ[q] = 1;
+    }
+  }
+  let q = NB - 1; while (q >= 0 && !occ[q]) q--;          // the outermost rim surface in the band (the spokes' face)
+  let back = xout - 0.02, gap = 0;
+  if (q >= 0) { while (q >= 0 && occ[q]) q--; back = B0 + (q + 1) * 0.005; let g = q; while (g >= 0 && !occ[g]) g--; gap = (q - g) * 0.005; }
+  else gap = xout - B0;                                     // nothing in the band: an open wheel
+  const out = back - 0.006;
+  let t = Math.min(0.085, gap - 0.012), xc = out - t / 2;
+  if (own) { const dc = (dx0 + dx1) / 2; t = Math.min(0.085, Math.max(0.035, 2 * (out - dc))); xc = Math.min(dc, out - t / 2); }
+  return { s, cy, cz, r0, rb, rd, own, r0c, r1, out, t, xc, xin, xout, face, back, gap, ok: r0 >= 0.15 && t >= 0.035 && r0c > 0.05 };
+}
+function setCalipers(model, color, carId) {
   const ud = model.userData || (model.userData = {});
-  for (const o of ud._calM || []) { o.removeFromParent(); o.geometry.dispose(); }
+  for (const o of ud._calM || []) { o.removeFromParent(); if (!/^mod_caliper/.test(o.name)) o.geometry.dispose(); }
   ud._calM = [];
   for (const [o, m0] of ud._cal0 || []) { if (o.material !== m0) { o.material.dispose && o.material.dispose(); o.material = m0; } }
-  ud._cal0 = [];
+  ud._cal0 = []; ud._calFit = [];
   if (!color) return;
   const own = []; model.root.traverse((o) => { if (o.isMesh && [].concat(o.material || []).some((m) => m && m.userData && m.userData.role === 'caliper')) own.push(o); });
   if (own.length) {
     for (const o of own) { const m0 = o.material, c = (Array.isArray(m0) ? m0 : [m0]).map((m) => { if (!m || !m.userData || m.userData.role !== 'caliper') return m; const k = m.clone(); k.onBeforeCompile = m.onBeforeCompile; k.customProgramCacheKey = m.customProgramCacheKey; k.color = new THREE.Color(color); k.map = null; return k; }); ud._cal0.push([o, m0]); o.material = Array.isArray(m0) ? c : c[0]; }
     return;
   }
-  const mat = new THREE.MeshPhysicalMaterial({ name: 'caliper:mod', color, metalness: 0.2, roughness: 0.35, clearcoat: 0.8, clearcoatRoughness: 0.12 });
-  for (const w of model.wheels || []) {
-    if (!w || !w.parent) continue;
-    let disc = null; w.traverse((o) => { if (!disc && o.isMesh && [].concat(o.material || []).some((m) => m && m.userData && m.userData.role === 'disc')) disc = o; });
-    const host = w.parent; host.updateMatrixWorld(true);
-    let R, cx, cy, cz, th;
-    if (disc) {
-      disc.updateMatrixWorld(true); _cm.copy(host.matrixWorld).invert().multiply(disc.matrixWorld);
-      disc.geometry.computeBoundingBox(); _cb.copy(disc.geometry.boundingBox).applyMatrix4(_cm);
-      R = (_cb.max.y - _cb.min.y) / 2; cx = (_cb.min.x + _cb.max.x) / 2; cy = (_cb.min.y + _cb.max.y) / 2; cz = (_cb.min.z + _cb.max.z) / 2; th = Math.max(0.035, (_cb.max.x - _cb.min.x) + 0.02);
-    } else {
-      // [modshop] no disc in the model: the caliper sits inside the wheel, sized from the wheel itself (a rotor ~ 0.55 x the tire)
-      _cb.setFromObject(w); const inv = new THREE.Matrix4().copy(host.matrixWorld).invert(); _cb.applyMatrix4(inv);
-      const rt = (_cb.max.y - _cb.min.y) / 2; R = rt * 0.55; cy = (_cb.min.y + _cb.max.y) / 2; cz = (_cb.min.z + _cb.max.z) / 2; th = 0.045;
-      cx = (_cb.min.x + _cb.max.x) / 2 + (w.position.x > 0 ? -1 : 1) * (_cb.max.x - _cb.min.x) * 0.18;   // inboard of the spokes
-    }
-    if (!(R > 0.08 && R < 0.3)) continue;
-    const shape = new THREE.Shape(); const r0 = R * 0.62, r1 = R * 1.02, a0 = -0.55, a1 = 0.55;   // a curved block over the disc's edge
-    shape.absarc(0, 0, r1, a0, a1, false); shape.absarc(0, 0, r0, a1, a0, true);
-    const g = new THREE.ExtrudeGeometry(shape, { depth: th, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 2, curveSegments: 10 });
-    g.translate(0, 0, -th / 2); g.rotateY(Math.PI / 2);   // the arc in the wheel's plane (axle = x)
-    const m = new THREE.Mesh(g, mat); m.name = 'mod_caliper'; m.castShadow = false; m.receiveShadow = true;
-    m.position.set(cx, cy, cz); m.rotation.x = Math.PI * 0.8;   // toward the rear-top of the disc
+  if (NO_CALIPER.has(carId || model.id)) return;
+  const mat = ud._calMat || (ud._calMat = new THREE.MeshPhysicalMaterial({ name: 'caliper:mod', metalness: 0.15, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.08 }));
+  mat.color.set(color);
+  const ws = model.wheels || [];
+  for (const w of ws) { let F = null; if (w && w.parent) { try { F = caliperFit(model, w); } catch (e) { F = null; } } ud._calFit.push(F); }
+  // an axle is fitted on both sides or neither (one side's spokes a few mm thicker must not leave it with one caliper)
+  for (const a of [0, 2]) { const L = ud._calFit[a], R = ud._calFit[a + 1]; if (L && R && (!L.ok || !R.ok)) L.ok = R.ok = false; }
+  ws.forEach((w, j) => {
+    const F = ud._calFit[j];
+    if (!F || !F.ok) return;
+    const host = w.parent, t = F.t, xc = F.xc;
+    // the caliper on the carrier (steers, never spins), rear-top of the axle
+    const m = new THREE.Mesh(caliperGeometry(F.r0c, F.r1, t), mat); m.name = 'mod_caliper'; m.castShadow = false; m.receiveShadow = true;
+    _cv.set(F.s * xc, F.cy, F.cz).applyMatrix4(w.matrix); m.position.copy(_cv);
+    m.rotation.x = Math.PI * 0.72;   // the shape's front (0 deg) turned up and back: centered ~130 deg, behind the top of the wheel
     host.add(m); ud._calM.push(m);
-  }
+    if (!F.own) {
+      // the rotor that comes with the kit, on the spinning wheel, in the caliper's slot: a vented disc and its darker hat
+      const dg = new THREE.CylinderGeometry(F.rd, F.rd, 0.026, 40, 1, false); dg.rotateZ(Math.PI / 2);
+      const d = new THREE.Mesh(dg, discMat); d.name = 'mod_disc'; d.position.set(F.s * xc, F.cy, F.cz); d.receiveShadow = true;
+      const hg = new THREE.CylinderGeometry(F.rd * 0.5, F.rd * 0.5, 0.05, 24, 1, false); hg.rotateZ(Math.PI / 2);
+      const hm = new THREE.Mesh(hg, hatMat); hm.name = 'mod_disc_hat'; hm.position.set(F.s * (xc + 0.02), F.cy, F.cz);
+      w.add(d); w.add(hm); ud._calM.push(d, hm);
+    }
+  });
 }
 
 // [modshop] tires and stance you can see. A tire step changes the sidewall: the tire's inner (bead) radius moves out toward
@@ -1032,7 +1140,7 @@ export function dressCar(model, car, L = {}) {
   }
   if (L.tip && F && typeof document !== 'undefined') { const t = buildTips(model, body, F, car, L.tip, cast); want('tips', t); if (t) setStockTips(model, body, F, true); }
   setRims(model, L.rim || null, L.rimModel && RIM_GEO[L.rimModel] ? L.rimModel : null); ud._rimLook = [L.rim || null, L.rimModel && RIM_GEO[L.rimModel] ? L.rimModel : null];
-  setCalipers(model, L.caliper || null);   // [modshop]
+  setCalipers(model, L.caliper || null, car.id);   // [modshop] [brkfit]
   setStance(model, L.tire || null, L.camber || 0);   // [modshop] tire profile / tread, camber
   ud._modDirty = true;
 }
