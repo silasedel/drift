@@ -1,0 +1,1 @@
+export{nt as GRASS_CARDS,rt as PROPS,it as TEXQ,at as TEX_SETS,ot as listProps,st as loadGrassCards,ct as loadProp,lt as loadPropMeshes,ut as loadSky,dt as loadTexSet,ft as propInfo,pt as propMaterials,mt as propsByTag,ht as setAssetRoot,gt as setTexQuality,_t as texMaterial}from"./game-CVxXzMJt.js";
