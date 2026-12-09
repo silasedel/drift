@@ -60,11 +60,11 @@
 .lb-res .lb-ach.gold { color: #1a1206; text-shadow: 0 1px 0 rgba(255, 240, 190, 0.45); }
 
 /* [lbp] results screen: the LEADERBOARD column, left of the score */
-.rs-main.has-lb { grid-template-columns: minmax(15rem, 19rem) minmax(0, 1fr) 17.5rem; align-items: start; }
+.rs-main.has-lb { grid-template-columns: minmax(18rem, 23rem) minmax(0, 1fr) 17.5rem;   /* [lb3] wider: the time column */ align-items: start; }
 .rs-lbp { display: flex; flex-direction: column; gap: 0.12rem; padding: 0.75rem 0.7rem 0.8rem; background: rgba(12, 12, 16, 0.55); border: 1px solid rgba(255, 255, 255, 0.08); min-height: 6rem; }
 .lbp-h { display: flex; align-items: baseline; gap: 0.6rem; margin: 0 0.3rem 0.45rem; font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 1.05rem; letter-spacing: 0.16em; color: #fff; }
 .lbp-h em { font-family: var(--body); font-style: normal; font-weight: 700; font-size: 0.6rem; letter-spacing: 0.2em; color: var(--mute); }
-.lbp-r { display: grid; grid-template-columns: 1.7rem minmax(0, 1fr) auto; align-items: center; gap: 0.55rem; padding: 0.26rem 0.5rem; border-radius: 0.15rem; transition: background 0.2s; }
+.lbp-r { display: grid; grid-template-columns: 1.7rem minmax(0, 1fr) 2.9rem auto; align-items: center; gap: 0.55rem; padding: 0.26rem 0.5rem; border-radius: 0.15rem; transition: background 0.2s; }
 .lbp-r em { font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 0.9rem; color: var(--mute); text-align: center; }
 .lbp-r span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; font-size: 0.8rem; letter-spacing: 0.08em; color: #e9e9ee; }
 .lbp-r b { font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 0.95rem; color: #fff; font-variant-numeric: tabular-nums; }
@@ -82,8 +82,13 @@
 .rs-lbp .lb-form { margin: 0.2rem 0.3rem; }
 @media (max-aspect-ratio: 3/2) { .rs-main.has-lb { grid-template-columns: minmax(0, 1fr) minmax(15rem, 21rem); } .rs-main.has-lb .rs-lbp { grid-column: 1 / -1; order: 9; } }
 /* [lb2] LEADERBOARDS page: car and date columns (the date drops first, then the car, on narrow screens) */
-.lb-row { grid-template-columns: 2.6rem minmax(0, 1fr) minmax(0, 0.9fr) 4.2rem 7.5rem; }
+.lb-row { grid-template-columns: 2.6rem minmax(0, 1fr) minmax(0, 0.9fr) 4.2rem 4rem 7.5rem; }
+/* [lb3] the run's time: quiet, beside the bold score that ranks */
+.lbp-r .lbp-t { font-style: normal; font-weight: 600; font-size: 0.72rem; letter-spacing: 0.06em; color: var(--mute); text-align: right; font-variant-numeric: tabular-nums; }
+.lb-row .t { font-weight: 600; font-size: 0.78rem; letter-spacing: 0.06em; color: var(--mute); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lb-row.hd .t { font-family: var(--body); font-style: normal; font-weight: 700; font-size: 0.66rem; letter-spacing: 0.24em; color: var(--mute); }
+.lbp-r.new .lbp-t { color: rgba(255, 255, 255, 0.85); }
 .lb-row .d { font-weight: 700; font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--mute); white-space: nowrap; text-align: right; }
 .lb-row.hd .c, .lb-row.hd .d { font-family: var(--body); font-style: normal; font-weight: 700; font-size: 0.66rem; letter-spacing: 0.24em; color: var(--mute); }
-@media (max-width: 640px) { .lb-row { grid-template-columns: 2.2rem minmax(0, 1fr) minmax(0, 0.8fr) 6rem; } .lb-row .d { display: none; } }
-@media (max-width: 420px) { .lb-row { grid-template-columns: 2.2rem minmax(0, 1fr) 6rem; } .lb-row .c { display: none; } }
+@media (max-width: 640px) { .lb-row { grid-template-columns: 2.2rem minmax(0, 1fr) minmax(0, 0.8fr) 3.4rem 6rem; } .lb-row .d { display: none; } }
+@media (max-width: 420px) { .lb-row { grid-template-columns: 2.2rem minmax(0, 1fr) 3.4rem 6rem; } .lb-row .c { display: none; } }

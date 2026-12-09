@@ -1,0 +1,27 @@
+# [lb3] the public leaderboard: every 5 minutes, merge the scores players posted to the ntfy.sh relay into board.json on the
+# 'leaderboard' branch (the game reads it from raw.githubusercontent.com). tools/lb/merge.mjs
+name: leaderboard
+on:
+  schedule: [{ cron: '*/5 * * * *' }]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: leaderboard, cancel-in-progress: false }
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: tools/lb, path: main }
+      - uses: actions/checkout@v4
+        with: { ref: leaderboard, path: lb }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: node main/tools/lb/merge.mjs lb/board.json driftworld-lb-b0856c914a0a17df
+      - run: |
+          cd lb
+          if ! git diff --quiet; then
+            git config user.name "leaderboard-bot"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -qam "scores $(date -u +%FT%TZ)" && git push -q
+          fi

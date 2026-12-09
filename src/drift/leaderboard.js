@@ -24,6 +24,7 @@ const OUTBOX_MAX = 60, OUTBOX_AGE = 30 * 86400e3;
 const url = String((config && config.supabaseUrl) || '').trim().replace(/\/+$/, '');
 const key = String((config && config.supabaseAnonKey) || '').trim();
 const shared = String((config && config.sharedObjectId) || '').trim(), SHARED_API = 'https://api.restful-api.dev/objects/';
+const relayT = String((config && config.relayTopic) || '').trim(), boardUrl = String((config && config.boardUrl) || '').trim(), RELAY = 'https://ntfy.sh/';   // [lb3]
 
 const ls = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -38,11 +39,11 @@ const byScore = (a, b) => Number(b.score) - Number(a.score) || String(a.created_
 
 /** for display: each player once (their best), best first, names re-checked */
 const tidy = (rows, n) => { const seen = new Set(), out = [];
-  for (const r of (Array.isArray(rows) ? rows : []).filter(valid).slice().sort(byScore)) { const k = nkey(r.name); if (seen.has(k)) continue; seen.add(k); out.push({ name: displayName(r.name), score: Math.round(Number(r.score)), car: String(r.car || '').slice(0, 40), created_at: r.created_at || '' }); if (out.length >= n) break; }
+  for (const r of (Array.isArray(rows) ? rows : []).filter(valid).slice().sort(byScore)) { const k = nkey(r.name); if (seen.has(k)) continue; seen.add(k); out.push({ name: displayName(r.name), score: Math.round(Number(r.score)), car: String(r.car || '').slice(0, 40), created_at: r.created_at || '', time: Number(r.time) > 0 ? Number(r.time) : null }); if (out.length >= n) break; }
   return out; };
 /** for storage: valid rows, one per (name, score), at most PER_PLAYER per player, the best KEEP */
 const trim = (rows) => { const seen = new Set(), per = new Map(), out = [];
-  for (const r of (Array.isArray(rows) ? rows : []).filter(valid).slice().sort(byScore)) { const k = rowKey(r), p = nkey(r.name); if (seen.has(k) || (per.get(p) || 0) >= PER_PLAYER) continue; seen.add(k); per.set(p, (per.get(p) || 0) + 1); out.push({ name: String(r.name).slice(0, 12), score: Math.round(Number(r.score)), car: String(r.car || '').slice(0, 40), created_at: r.created_at || '' }); if (out.length >= KEEP) break; }
+  for (const r of (Array.isArray(rows) ? rows : []).filter(valid).slice().sort(byScore)) { const k = rowKey(r), p = nkey(r.name); if (seen.has(k) || (per.get(p) || 0) >= PER_PLAYER) continue; seen.add(k); per.set(p, (per.get(p) || 0) + 1); out.push({ name: String(r.name).slice(0, 12), score: Math.round(Number(r.score)), car: String(r.car || '').slice(0, 40), created_at: r.created_at || '', ...(Number(r.time) > 0 ? { time: +Number(r.time).toFixed(2) } : {}) }); if (out.length >= KEEP) break; }
   return out; };
 const bestOf = (rows, name) => { let b = 0; for (const r of rows || []) if (r && nkey(r.name) === nkey(name)) b = Math.max(b, Number(r.score) || 0); return b; };
 
@@ -54,7 +55,7 @@ const local = {
   async submit(row) {
     const all = this.read(), list = Array.isArray(all[row.map]) ? all[row.map] : [];
     if (list.some((r) => r && rowKey(r) === rowKey(row))) return true;
-    list.push({ name: row.name, score: row.score, car: row.car, created_at: row.created_at || new Date().toISOString() });
+    list.push({ name: row.name, score: row.score, car: row.car, time: row.time, created_at: row.created_at || new Date().toISOString() });
     all[row.map] = trim(list);
     if (!ls.set(LOCAL_KEY, all)) throw new Error('storage unavailable');
     return true;
@@ -66,7 +67,7 @@ const local = {
 const outbox = {
   read() { const a = ls.get(OUTBOX_KEY, []); return Array.isArray(a) ? a.filter((e) => valid(e) && e.map && Date.now() - (Date.parse(e.created_at) || Date.now()) < OUTBOX_AGE) : []; },
   write(a) { a.sort(byScore); ls.set(OUTBOX_KEY, a.slice(0, OUTBOX_MAX)); },
-  add(row) { const a = this.read(); if (a.some((e) => e.map === row.map && rowKey(e) === rowKey(row))) return; a.push({ map: row.map, name: row.name, score: Math.round(row.score), car: row.car || '', created_at: row.created_at || new Date().toISOString(), sent: 0 }); this.write(a); },
+  add(row) { const a = this.read(); if (a.some((e) => e.map === row.map && rowKey(e) === rowKey(row))) return; a.push({ map: row.map, name: row.name, score: Math.round(row.score), car: row.car || '', ...(row.time > 0 ? { time: +Number(row.time).toFixed(2) } : {}), created_at: row.created_at || new Date().toISOString(), sent: 0 }); this.write(a); },
   pending() { return this.read().filter((e) => !e.sent); },
   /** drop what a board already shows (or what the same player beat there, or what cannot make a full board); re-queue what was
    *  sent before `seenAt - RESEND` and is still missing (another player's write replaced it). maps: { map: rows } read at seenAt */
@@ -142,6 +143,42 @@ const sharedStore = {
   },
 };
 
+// ---------------------------------------------------------------- [lb3] relay: ntfy.sh topic + the merged board on GitHub
+// Posting is one small POST per run to the relay (durable for 12 h, no read-modify-write, no 50-a-day cap); reading is the
+// merged board.json (raw.githubusercontent.com, refreshed by the Action every ~5 min) plus the relay's last 12 h, merged here.
+let rmem = null, rmemT = 0;
+const RFRESH = 60e3;
+const relay = {
+  kind: 'relay',
+  cached() { if (rmem) return { data: rmem, t: rmemT }; const c = ls.get(CACHE_KEY + '3', null); if (c && c.data && typeof c.data.maps === 'object') { rmem = c.data; rmemT = Number(c.t) || 0; return { data: rmem, t: rmemT }; } return null; },
+  keep(d) { rmem = d; rmemT = Date.now(); ls.set(CACHE_KEY + '3', { t: rmemT, data: d }); outbox.reconcile(d.maps, rmemT); },
+  async load(fresh) {
+    const c = this.cached();
+    if (!fresh && c && Date.now() - c.t < RFRESH) return c.data;
+    try {
+      const [b, q] = await Promise.all([
+        fetchT(boardUrl + '?t=' + Math.floor(Date.now() / 60e3)).then((x) => x.json()).catch(() => null),
+        fetchT(RELAY + encodeURIComponent(relayT) + '/json?poll=1&since=12h').then((x) => x.text()),
+      ]);
+      const maps = {};
+      for (const [m, l] of Object.entries((b && b.maps) || {})) if (Array.isArray(l)) maps[m] = l.slice();
+      for (const line of q.split('\n')) { if (!line.trim()) continue; let ev, x; try { ev = JSON.parse(line); x = JSON.parse(ev.message || ''); } catch (e) { continue; }
+        for (const r of Array.isArray(x) ? x : [x]) if (r && typeof r.map === 'string' && valid(r)) (maps[r.map] = maps[r.map] || []).push({ ...r, created_at: r.created_at || new Date((ev.time || 0) * 1000).toISOString() }); }
+      for (const m of Object.keys(maps)) maps[m] = trim(maps[m]);
+      const d = { v: 1, maps }; this.keep(d); return d;
+    } catch (e) { if (c) return c.data; throw e; }
+  },
+  async top(map) { return (await this.load()).maps[map] || []; },
+  async post(rows) {
+    for (const r of rows) {
+      const row = { map: r.map, name: r.name, score: Math.round(r.score), car: r.car || '', id: myId(), created_at: r.created_at || new Date().toISOString(), ...(r.time > 0 ? { time: +Number(r.time).toFixed(2) } : {}) };
+      await fetchT(RELAY + encodeURIComponent(relayT), { method: 'POST', body: JSON.stringify(row) });
+      const c = this.cached(); if (c) { const d = c.data; d.maps[r.map] = trim([...(d.maps[r.map] || []), row]); rmem = d; ls.set(CACHE_KEY + '3', { t: rmemT, data: d }); }
+    }
+    outbox.drop(rows);   // the relay keeps it; the Action merges it into the board
+  },
+};
+
 // [lap] circuits (difficulty CIRCUIT, open-ended, not practice) are about lap times, not drift points. Their boards live
 // under '<map>_lap' and store the time as a score (SCORE_MAX minus milliseconds), so every backend still sorts highest
 // first and the fastest lap comes out on top. Takes a MAPS def or a Game.maps() row.
@@ -162,7 +199,7 @@ export const fmtLap = (t) => {
 // 50 requests a day per internet address, shared with the player on the same machine. Tests that mock the network can opt in
 // with globalThis.__LB_ONLINE_IN_TESTS = true before this module loads.
 const automated = typeof navigator !== 'undefined' && !!navigator.webdriver && !globalThis.__LB_ONLINE_IN_TESTS;
-const backend = url && key && !automated ? remote : shared && !automated ? sharedStore : local;
+const backend = url && key && !automated ? remote : relayT && boardUrl && !automated ? relay : shared && !automated ? sharedStore : local;   // [lb3] the relay before the capped store
 let lastSubmit = 0, lastFlush = 0, fellBack = false;
 const NO_BOARD = new Set(['lot', 'airfield', 'pg']);   // practice maps (difficulty PRACTICE / free roam): no score to rank, never posted
 
@@ -171,7 +208,7 @@ async function flush(force) {
   if (backend === local) return false;
   const rows = outbox.pending();
   if (!rows.length) return true;
-  if (backoff.active()) { fellBack = true; return false; }
+  if (backend === sharedStore && backoff.active()) { fellBack = true; return false; }
   if (!force && Date.now() - lastFlush < RESEND) return false;
   lastFlush = Date.now();
   try { await backend.post(rows); backoff.clear(); fellBack = false; return true; } catch (e) { fellBack = true; return false; }
@@ -191,7 +228,7 @@ export const leaderboard = {
   get kind() { return fellBack ? 'local' : backend.kind; },
   get online() { return backend.kind !== 'local' && !fellBack; },
   /** '' online, 'THIS DEVICE' with no online board; 'SAVED COPY' when the online board is resting and an earlier read is shown */
-  get label() { return backend === local || (fellBack && !(backend === sharedStore && sharedStore.cached())) ? 'THIS DEVICE' : fellBack || backoff.active() ? 'SAVED COPY' : ''; },
+  get label() { return backend === local || (fellBack && !((backend === sharedStore || backend === relay) && backend.cached())) ? 'THIS DEVICE' : fellBack || (backend === sharedStore && backoff.active()) ? 'SAVED COPY' : ''; },
   get pending() { return outbox.read().length; },
   /** best n rows for a map (each player once), best first: the online board plus this device's own runs */
   async top(mapId, n = 5) {
@@ -201,7 +238,7 @@ export const leaderboard = {
     try {
       const r = await backend.top(map, KEEP);
       fellBack = backend === sharedStore && backoff.active();
-      if (outbox.pending().length && !backoff.active()) flush().catch(() => {});
+      if (outbox.pending().length && (backend !== sharedStore || !backoff.active())) flush(backend === relay).catch(() => {});   // [lb3] the relay: queued runs go up at once
       return tidy([...r, ...mine], n);
     } catch (e) { fellBack = true; return tidy(mine, n); }
   },
@@ -209,7 +246,7 @@ export const leaderboard = {
   places(list, score, n = 5) { return score > 0 && (list.length < n || score > list[n - 1].score); },
   /** add a score. It is always kept on this device; online it goes up when it is the player's best there. Rejects with a
    *  readable message when the name or score is not accepted. Resolves { online } (false: kept here, sent later). */
-  async submit({ map, name, score, car }) {
+  async submit({ map, name, score, car, time }) {
     const c = cleanName(name);
     if (!c.ok) throw new Error(c.reason);
     score = Math.round(Number(score));
@@ -217,12 +254,12 @@ export const leaderboard = {
     if (!map || NO_BOARD.has(String(map).replace(/_lap$/, ''))) throw new Error('This map has no leaderboard.');
     const now = Date.now(); if (now - lastSubmit < MIN_GAP) throw new Error('Please wait a moment.');
     lastSubmit = now;
-    const row = { map: String(map), name: c.name, score, car: String(car || '').slice(0, 40), created_at: new Date().toISOString() };
+    const row = { map: String(map), name: c.name, score, car: String(car || '').slice(0, 40), ...(time > 0 ? { time: +Number(time).toFixed(2) } : {}), created_at: new Date().toISOString() };
     await local.submit(row);
     if (backend === local) return { online: false };
     // only a new best for this player on this board goes up (the board lists each player once); the shared store's last read
     // tells, a fresh read is not spent on it
-    const seen = backend === sharedStore && sharedStore.cached();
+    const seen = (backend === sharedStore || backend === relay) && backend.cached();
     if (seen && bestOf(seen.data.maps[row.map], row.name) >= score) return { online: true };
     outbox.add(row);
     const ok = await flush(true);
@@ -243,7 +280,7 @@ export const leaderboard = {
     const k = nkey(cleanName(name).name || name); if (!k) return false;
     if (nkey(this.lastName()) === k) return false;
     const mine = Object.values(local.read()).some((l) => Array.isArray(l) && l.some((r) => r && nkey(r.name) === k));
-    let d = null; try { d = backend === sharedStore ? await sharedStore.load() : null; } catch (e) { return false; }
+    let d = null; try { d = backend === sharedStore || backend === relay ? await backend.load() : null; } catch (e) { return false; }
     if (!d) return false;
     for (const l of Object.values(d.maps || {})) if (Array.isArray(l)) for (const r of l) if (r && nkey(r.name) === k && (r.id ? r.id !== myId() : !mine)) return true;
     return false;
