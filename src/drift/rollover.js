@@ -52,9 +52,12 @@ export function postStep(R, v, groundAt, dt, airborne = false) {
   let mu = 0; for (let i = 0; i < 4; i++) mu += SOFT_MU[v.surf[i]] ?? TARMAC_MU; mu /= 4;
   const plow = v.plowAy || 0, tire = Math.max(-mu * gn, Math.min(mu * gn, (v.ayRaw ?? v.ayF ?? 0) - plow)), AR = -(tire + plow);
   const mom = (A, ph) => (A * (h * Math.cos(ph) + t2 * Math.sin(ph)) - gn * (t2 * Math.cos(ph) - h * Math.sin(ph))) * m / Ip;   // tipping toward the pivot side
-  const ground = R.bgdd;   // the ground's roll acceleration: the body, not held by it, keeps its own (+ phi as the right side rises)
+  // [flip3] the ground rolls the body through the tires and springs (a ~2 Hz roll mode), so bumps are
+  // and capped; on four wheels only a real ground roll (a ridge or ditch edge crossed, > 0.35 rad/s) can start a wheel lift:
+  // tarmac ripples under a car cornering hard lifted a wheel step by step and rolled it over on flat road
+  const ground = Math.max(-30, Math.min(30, R.bgdd));   // the ground's roll acceleration: the body, not held by it, keeps its own (+ phi as the right side rises)
   if (R.phi === 0) {
-    const aR = mom(AR, 0) + ground, aL = -mom(-AR, 0) + ground;
+    const gs = Math.abs(R.bgd) > 0.35 ? ground : 0, aR = mom(AR, 0) + gs, aL = -mom(-AR, 0) + gs;
     if (aR > 0) { R.phi = 1e-6; R.w = Math.max(R.w, 0); } else if (aL < 0) { R.phi = -1e-6; R.w = Math.min(R.w, 0); } else { R.w = 0; return; }
   }
   const sg = Math.sign(R.phi), acc = (sg > 0 ? mom(AR, R.phi) : -mom(-AR, -R.phi)) + ground;

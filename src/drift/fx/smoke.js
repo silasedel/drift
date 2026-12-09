@@ -695,6 +695,9 @@ export class TireSmoke {
     if (b.length) B.length = b.length; if (b.width) B.width = b.width; if (b.height) B.height = b.height; if (b.clearance !== undefined) B.clearance = b.clearance; if (b.c0 !== undefined) B.c0 = b.c0;
   }
 
+  /** [smoke2] the other cars on the map (lobby players with contact on): [{ x, y, z, h, vx, vz, length, width, height, clearance, c0 }] or null */
+  setOthers(list) { this.others = list && list.length ? list : null; }
+
   /** Draw on an FxStage (reduced resolution, soft against the scene depth) instead of in the main scene. */
   setStage(stage) {
     if (this.stage === stage) return;
@@ -820,21 +823,27 @@ export class TireSmoke {
     const thin = P.thinning;
     const free = this._free; let freeN = this._freeN;
     // the car as an obstacle and a source of flow (setBody)
-    const B = this.body, bOn = !!(B && B.on);
-    let bX = 0, bY = 0, bZ = 0, bSh = 0, bCh = 1, bVx = 0, bVz = 0, bU = 0, bDx = 0, bDz = 0, bR = 1, bR3 = 1, bW = 1, bLen = 5, bHL = 2, bHW = 0.9, bClr = 0.2, bTop = 1.3, bC0 = 0, bRange2 = 0, bWake = 0, bIA = 1, bIB = 1, bIC = 1, bMidY = 0.7;
-    if (bOn) {
-      bX = B.x; bY = B.y; bZ = B.z; bSh = Math.sin(B.h); bCh = Math.cos(B.h); bVx = B.vx; bVz = B.vz; bU = Math.hypot(bVx, bVz);
-      bHL = B.length * 0.5; bHW = B.width * 0.5; bClr = B.clearance; bTop = B.height; bC0 = B.c0 || 0;
-      bIA = 1 / (bHL * 0.96); bIB = 1 / (bHW * 0.98); bIC = 1 / (0.56 * (bTop - bClr)); bMidY = bClr + 0.5 * (bTop - bClr);
-      if (bU > 0.5) {
-        bDx = -bVx / bU; bDz = -bVz / bU;                       // downstream
-        // what the air sees: the car's side when it is sliding, its nose when it is not
-        const cb = Math.abs(bDx * bSh + bDz * bCh), across = bHW * 2 * cb + bHL * 2 * Math.sqrt(Math.max(0, 1 - cb * cb));
-        bR = 0.55 * Math.sqrt(across * (bTop - bClr * 0.5)); bR3 = bR * bR * bR; bW = 0.55 * across + 0.25;
-        bLen = (B.length * 1.1 + 0.22 * bU) * P.wake; bWake = Math.min(0.85, 0.5 + 0.012 * bU) * Math.min(1, P.wake);
+    // [smoke2] every car is an obstacle and a mover of air: this one (setBody) and the others on the map (setOthers)
+    const QS = this._QS || (this._QS = []); let nB = 0;
+    const prepB = (B) => {
+      let bX = 0, bY = 0, bZ = 0, bSh = 0, bCh = 1, bVx = 0, bVz = 0, bU = 0, bDx = 0, bDz = 0, bR = 1, bR3 = 1, bW = 1, bLen = 5, bHL = 2, bHW = 0.9, bClr = 0.2, bTop = 1.3, bC0 = 0, bRange2 = 0, bWake = 0, bIA = 1, bIB = 1, bIC = 1, bMidY = 0.7;
+      {
+        bX = B.x; bY = B.y; bZ = B.z; bSh = Math.sin(B.h); bCh = Math.cos(B.h); bVx = B.vx; bVz = B.vz; bU = Math.hypot(bVx, bVz);
+        bHL = B.length * 0.5; bHW = B.width * 0.5; bClr = B.clearance; bTop = B.height; bC0 = B.c0 || 0;
+        bIA = 1 / (bHL * 0.96); bIB = 1 / (bHW * 0.98); bIC = 1 / (0.56 * (bTop - bClr)); bMidY = bClr + 0.5 * (bTop - bClr);
+        if (bU > 0.5) {
+          bDx = -bVx / bU; bDz = -bVz / bU;                       // downstream
+          // what the air sees: the car's side when it is sliding, its nose when it is not
+          const cb = Math.abs(bDx * bSh + bDz * bCh), across = bHW * 2 * cb + bHL * 2 * Math.sqrt(Math.max(0, 1 - cb * cb));
+          bR = 0.55 * Math.sqrt(across * (bTop - bClr * 0.5)); bR3 = bR * bR * bR; bW = 0.55 * across + 0.25;
+          bLen = (B.length * 1.1 + 0.22 * bU) * P.wake; bWake = Math.min(0.85, 0.5 + 0.012 * bU) * Math.min(1, P.wake);
+        }
+        const rg = 4 + bHL + bLen * 3; bRange2 = rg * rg;
       }
-      const rg = 4 + bHL + bLen * 3; bRange2 = rg * rg;
-    }
+      const Q = QS[nB] || (QS[nB] = {}); nB++; Object.assign(Q, { bX, bY, bZ, bSh, bCh, bVx, bVz, bU, bDx, bDz, bR, bR3, bW, bLen, bHL, bHW, bClr, bTop, bC0, bRange2, bWake, bIA, bIB, bIC, bMidY });
+    };
+    if (this.body && this.body.on) prepB(this.body);
+    if (this.others) for (const o of this.others) if (o && o.on !== false) prepB(o);
     let live = 0;
     for (let i = 0; i < N; i++) {
       const L = life[i];
@@ -863,7 +872,9 @@ export class TireSmoke {
       uy = wy + uy * (h < 1.2 ? 0.2 + h * 0.667 : 1);          // no flow through the ground
       // --- the car: air is pushed aside by the body, dragged along in its wake, and cannot pass through it
       let pushX = 0, pushY = 0, pushZ = 0, grab = 0, eWake = 0;
-      if (bOn) {
+      let gVx = 0, gVz = 0;
+      for (let bi = 0; bi < nB; bi++) {
+        const { bX, bY, bZ, bSh, bCh, bVx, bVz, bU, bDx, bDz, bR, bR3, bW, bLen, bHL, bHW, bClr, bTop, bC0, bRange2, bWake, bIA, bIB, bIC, bMidY } = QS[bi];
         const ox = x - bX, oz = z - bZ, r2h = ox * ox + oz * oz;
         if (r2h < bRange2) {
           const oy = y - bY;
@@ -883,7 +894,7 @@ export class TireSmoke {
                 ux += bVx * f; uz += bVz * f;
                 const ph = oy < hgt ? oy / hgt : 1, sw = bU * f * 0.42, lv = -q * Math.cos(ph * 3.14159) * sw;
                 ux += -bDz * lv; uz += bDx * lv; uy += (1 - 2 * q * q) * Math.sin(ph * 3.14159) * sw * 0.55;
-                eWake = 0.16 * bU * f;
+                const ew = 0.16 * bU * f; if (ew > eWake) eWake = ew;
               }
             }
           }
@@ -900,7 +911,7 @@ export class TireSmoke {
               const gl = Math.sqrt(gf * gf + gr * gr + gy * gy);
               if (gl > 1e-4) {
                 const pen = (1 - Math.sqrt(e2)) * bHW, mv = (pen < 2.5 * dt ? pen : 2.5 * dt) * kS / gl;
-                pushX = (gf * bSh - gr * bCh) * mv; pushY = gy * mv; pushZ = (gf * bCh + gr * bSh) * mv; grab = kS;
+                pushX += (gf * bSh - gr * bCh) * mv; pushY += gy * mv; pushZ += (gf * bCh + gr * bSh) * mv; if (kS > grab) { grab = kS; gVx = bVx; gVz = bVz; }
               }
             }
           }
@@ -913,7 +924,7 @@ export class TireSmoke {
       const ht = heat[i];
       const nvx0 = ux + rx * f, nvy0 = uy + ry * f + buoy * ht, nvz0 = uz + rz * f;
       let nvx = nvx0, nvy = nvy0, nvz = nvz0;
-      if (grab > 0) { const gk = (dt * 4 > 1 ? 1 : dt * 4) * grab; nvx += (bVx - nvx) * gk; nvz += (bVz - nvz) * gk; x += pushX; y += pushY; z += pushZ; }
+      if (grab > 0) { const gk = (dt * 4 > 1 ? 1 : dt * 4) * grab; nvx += (gVx - nvx) * gk; nvz += (gVz - nvz) * gk; x += pushX; y += pushY; z += pushZ; }
       vx[i] = nvx; vy[i] = nvy; vz[i] = nvz;
       heat[i] = heatFloor + (ht - heatFloor) * heatK;
       turb[i] = (e > eWake ? e : eWake) * turbK;

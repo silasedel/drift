@@ -57,6 +57,14 @@ const MAPFX = {
   highland: { air: null, plume: { buoyancy: 0.3, lifeMin: 2.2, lifeMax: 4.5 }, edge: 'grass', cold: 1 },
   karst:    { air: null, plume: { buoyancy: 0.3, lifeMin: 2.2, lifeMax: 4.5 }, edge: 'grass' },
 };
+// [wind] the air each map's smoke drifts in, m/s [x, z] at a couple of meters up, gust share and gust period (s): a squall
+// on the pass, a sea breeze on the coast and harbor, still air in the vacuum ring. Gusts build and fade (two slow sines).
+const WIND = {
+  heights: [2.2, 0.9, 0.5, 10], highland: [2.6, 1.0, 0.45, 9], sakura: [1.1, 0.45, 0.4, 12], karst: [1.3, 0.5, 0.4, 11],
+  coast: [2.4, 0.7, 0.4, 8], island: [2.2, -0.8, 0.4, 8], harbor: [1.8, -0.7, 0.35, 10], airfield: [2.0, 0.8, 0.4, 9],
+  outback: [1.6, 0.6, 0.45, 9], redrock: [1.8, 0.7, 0.45, 9], vine: [1.0, 0.4, 0.35, 12], valley: [1.0, 0.4, 0.35, 12],
+  city: [0.6, 0.25, 0.3, 14], lot: [0.8, 0.3, 0.3, 12], ring: [0, 0, 0, 10],
+};
 // per renderer tier: stage resolution (of the frame), smoke fill budget (full-res screens), share of the air particles
 const TIERS = { low: { scale: 0.25, budget: 3, air: 0 }, medium: { scale: 0.333, budget: 4.5, air: 0.5 }, high: { scale: 0.4, budget: 5, air: 1 }, ultra: { scale: 0.5, budget: 9, air: 1 } };
 // what a barrier gives back when the body scrapes it. sparks = how readily it throws them, tint = their color at full
@@ -95,7 +103,7 @@ export class DriftFX {
     this.ruts = new SkidMarks(scene, { max: low ? 1200 : 3000, opacity: 0.6 });
     this.ruts.mesh.renderOrder = -7;
     if (st) {
-      for (const o of [game.smoke, game.exhaust, this.plume, this.bits]) o && o.setStage && o.setStage(st);     // the air stays in the main scene
+      for (const o of [game.smoke, game.exhaust, this.plume]) o && o.setStage && o.setStage(st);     // the air stays in the main scene; [spark2] so do the bits (sparks, chips, drops): crisp at full resolution, not soft blobs
     }
     this.temp = 0;                                            // rear tire temperature 0 (cold) .. 1 (cooking)
     this._gust = 1; this._gustT = 0; this._glow = 0; this._glowPos = new THREE.Vector3(); this._glowCol = new THREE.Color(1, 0.6, 0.25);
@@ -188,6 +196,8 @@ export class DriftFX {
     const g = this.game, v = g.veh, L = g.level, road = L && L.road, smoke = g.smoke, ex = g.exhaust, M = this.M || {};
     this._tierApply();
     if (!road || !v || !this.mapId) return;
+    { const W = WIND[this.mapId] || [1.2, 0.6, 0.3, 12], gs = 1 + W[2] * (0.6 * Math.sin(t * 6.283 / W[3]) + 0.4 * Math.sin(t * 6.283 / (W[3] * 0.37) + 1.7));   // [wind]
+      for (const pool of [smoke, this.plume]) if (pool && pool.env) pool.env.wind.set(W[0] * gs, 0, W[1] * gs); }
     if (road.terrain && !road.terrain.heights) return;   // [karst] the old level is torn down while the next map loads (a slow load ran the wet lot's puddles on a disposed terrain)
     this.time += dt;
     const live = dt > 0 && (g.state === 'play' || g.state === 'countdown' || g.state === 'results');
@@ -206,6 +216,15 @@ export class DriftFX {
       B.x = v.x; B.y = v.y ?? v.groundY ?? 0; B.z = v.z; B.h = v.h; B.vx = v.vx; B.vz = v.vz;
       B.length = v.S.length || dims.length || 4.5; B.width = v.S.width || dims.width || 1.8; B.height = dims.height || 1.35; B.clearance = 0.2; B.c0 = ((v.lf || 0) - (v.lr || 0)) / 2;
       smoke && smoke.setBody && smoke.setBody(B); this.plume.setBody(B);
+      // [smoke2] the other players' cars in a contact lobby stir and block the smoke like this one does
+      if (smoke && smoke.setOthers) {
+        const mp = g.mp, O = this._others || (this._others = []); O.length = 0;
+        if (mp && mp.mode === 'real' && mp.code && mp.peers) for (const p of mp.peers.values()) {
+          const G = p.ghost; if (!G || !G.live || !G.placed) continue; const dm = p.dm || [2.3, 0.95, 0];
+          O.push({ x: G.x, y: G.y ?? B.y, z: G.z, h: G.h, vx: G.vx || 0, vz: G.vz || 0, length: dm[0] * 2, width: dm[1] * 2, height: 1.35, clearance: 0.2, c0: dm[2] });
+        }
+        smoke.setOthers(O); this.plume.setOthers && this.plume.setOthers(O);
+      }
       let rearHeat = 0;
       for (let i = 0; i < 4; i++) {
         const px = g._wx[i], pz = g._wz[i], py = g._wy ? g._wy[i] : v.y;

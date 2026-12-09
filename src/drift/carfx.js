@@ -9,7 +9,7 @@
 // vehicle = src/drift/vehicle.js state (pitch, roll, spin[], Fz[], brake, speed, surf[], gear, steer, throttle).
 // ctx.wy = world height of the road under each wheel (FL, FR, RL, RR) or null; ctx.map = map id (dust color).
 import * as THREE from 'three';
-import { dressDriver, driverMeshes, fitOf, editCabin } from './driver.js';
+import { dressDriver, driverMeshes, fitOf, editCabin, splitWheel, SW_MAX } from './driver.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -173,6 +173,7 @@ export class CarFX {
     const fit = opts.driver !== false && this.entry.driver ? fitOf(this.entry) : null;
     if (fit) {
       editCabin(model, fit);                                          // a modeled-in mannequin goes, a seat on its last notch comes forward
+      this.swheel = splitWheel(model, fit);                            // [swheel] the steering wheel on its own pivot (null: modeled in one piece with the dash)
       this.driver = new THREE.Group(); this.driver.name = 'driver'; this.driver.userData.fit = fit;
       const human = driverMeshes(this.id);
       if (human) { for (const m of human) this.driver.add(m); this.driver.userData.dressed = true; }
@@ -232,6 +233,19 @@ export class CarFX {
       for (let i = 0; i < 4; i++) { const h = M.hubs[i]; if (h && h.userData.rest) h.position.y = h.userData.rest.y + this.hub[i]; }
       this.heave = damp(this.heave, squat + mean * B.heaveK, 12, dt);
       body.position.y = this.heave - (M.rideDrop || 0);   // [career] coilovers: the body sits lower over the wheels
+    }
+
+    // ---- [swheel] the steering wheel turns with the front wheels (a quick drift rack: full lock is SW_MAX degrees at the rim) and
+    // the driver's arms follow it (morph targets baked at 60 and 120 degrees each way, driver.js)
+    {
+      const sw0 = M.steer && M.steer[0], lock = (v.S && (v.S.rackLock ?? v.S.steerLock)) || 0.6;
+      const fa = sw0 ? -sw0.rotation.y : -(v.steer || 0), ph = clamp(fa / lock, -1, 1) * SW_MAX;   // degrees, + = right
+      if (this.swheel) this.swheel.rotation.z = ph * Math.PI / 180;
+      if (this.driver) for (const m of this.driver.children) {
+        const w = m.morphTargetInfluences; if (!w || w.length < 4) continue;
+        const a = Math.abs(ph) / 60, lo = a <= 1 ? a : 2 - a, hi = a <= 1 ? 0 : a - 1, o = ph >= 0 ? 0 : 2;
+        w[0] = w[1] = w[2] = w[3] = 0; w[o] = lo; w[o + 1] = hi;
+      }
     }
 
     // ---- brakes: heat in with braking power, out with airflow; glow above a threshold

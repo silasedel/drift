@@ -15,7 +15,8 @@ import { cleanName, displayName } from './namefilter.js';
 export const SCORE_MAX = 1000000;   // must match the check constraint in docs/LEADERBOARD_SETUP.md
 const LOCAL_KEY = 'driftworld.lb.v1', NAME_KEY = 'driftworld.lb.name', OUTBOX_KEY = 'driftworld.lb.outbox', CACHE_KEY = 'driftworld.lb.cache', BACKOFF_KEY = 'driftworld.lb.backoff', MIGRATED_KEY = 'driftworld.lb.v2';
 const KEEP = 50, PER_PLAYER = 3, TIMEOUT = 8000, MIN_GAP = 5000;
-const FRESH = 3 * 60e3;          // a shared-board read is reused this long (memory and localStorage): page reloads cost nothing
+const FRESH = 8 * 60e3;   // [lbq] was 3 min: the free store allows 50 requests a day per address
+//         // a shared-board read is reused this long (memory and localStorage): page reloads cost nothing
 const BACKOFF = 20 * 60e3;       // after an error (quota, outage), leave the online board alone this long
 const RESEND = 2 * 60e3;         // a post not on the board this long after it was sent (lost to another player's write) goes again
 const OUTBOX_MAX = 60, OUTBOX_AGE = 30 * 86400e3;
@@ -28,6 +29,8 @@ const ls = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
 };
+// [names] this device's id: rides on every row it posts, so a name belongs to the device that first used it
+const myId = () => { let d = ls.get('driftworld.lb.device', ''); if (!d) { d = Math.random().toString(36).slice(2, 12) + Date.now().toString(36); ls.set('driftworld.lb.device', d); } return d; };
 const nkey = (n) => String(n || '').trim().toLowerCase();
 const rowKey = (r) => nkey(r.name) + '|' + Math.round(Number(r.score));
 const valid = (r) => r && Number.isFinite(Number(r.score)) && Number(r.score) > 0 && Number(r.score) <= SCORE_MAX && typeof r.name === 'string' && r.name;
@@ -131,8 +134,8 @@ const sharedStore = {
   },
   async top(map) { return (await this.load()).maps[map] || []; },
   async post(rows) {
-    const d = await this.load(true), t = Date.now();
-    for (const r of rows) { const list = Array.isArray(d.maps[r.map]) ? d.maps[r.map] : []; list.push({ name: r.name, score: r.score, car: r.car || '', created_at: r.created_at || new Date().toISOString() }); d.maps[r.map] = trim(list); }
+    const c = this.cached(), d = c && Date.now() - c.t < 90e3 ? JSON.parse(JSON.stringify(c.data)) : await this.load(true), t = Date.now();   // [lbq] a read under 90 s old is merged into (one request a post, not two); a write it misses is repaired by the outbox
+    for (const r of rows) { const list = Array.isArray(d.maps[r.map]) ? d.maps[r.map] : []; list.push({ name: r.name, score: r.score, id: myId(), car: r.car || '', created_at: r.created_at || new Date().toISOString() }); d.maps[r.map] = trim(list); }
     try { await fetchT(SHARED_API + shared, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'driftworld-leaderboard-v1', data: d }) }); }
     catch (e) { backoff.hit(); throw e; }
     outbox.mark(rows, t); mem = d; memT = t; ls.set(CACHE_KEY, { t, data: d });   // confirmed (and dropped) by a later read
@@ -233,6 +236,17 @@ export const leaderboard = {
     const row = { map, name, score: Math.round(score), car };
     local.submit(row).catch(() => {});
     if (backend !== local) outbox.add(row);
+  },
+  /** [names] is this name someone else's on the online board? (a row under it from another device; an older row with no
+   *  device id counts as someone else's unless this device has played under that name). false when the board cannot be read */
+  async nameTaken(name) {
+    const k = nkey(cleanName(name).name || name); if (!k) return false;
+    if (nkey(this.lastName()) === k) return false;
+    const mine = Object.values(local.read()).some((l) => Array.isArray(l) && l.some((r) => r && nkey(r.name) === k));
+    let d = null; try { d = backend === sharedStore ? await sharedStore.load() : null; } catch (e) { return false; }
+    if (!d) return false;
+    for (const l of Object.values(d.maps || {})) if (Array.isArray(l)) for (const r of l) if (r && nkey(r.name) === k && (r.id ? r.id !== myId() : !mine)) return true;
+    return false;
   },
   lastName() { try { return localStorage.getItem(NAME_KEY) || ''; } catch (e) { return ''; } },
   rememberName(n) { try { localStorage.setItem(NAME_KEY, n); } catch (e) { /* private mode */ } },

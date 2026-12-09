@@ -136,6 +136,7 @@ canvas#game { position: fixed; inset: 0; width: 100vw; height: 100vh; display: b
 .dh-pop.k-clip { color: var(--amber); }
 .dh-pop.k-speed { color: #fff; }
 .dh-pop.k-wall { color: var(--acc-hi); border: 2px solid var(--acc); background: rgba(8, 8, 10, 0.7); }
+.dh-pop.k-crash { color: #fff; background: #e8102e; padding-left: 0.6em; padding-right: 0.6em; }   /* [crash2] a solid red CRASH tag */
 .dh-pop.k-fail { color: var(--acc); background: rgba(8, 8, 10, 0.82); text-decoration: line-through; text-decoration-thickness: 0.12em; }
 .dh-pop.k-info { font-size: 1.2rem; color: #fff; }
 
@@ -1540,3 +1541,6 @@ body:has(.fm-loading:not(.out)) .mp-tags { visibility: hidden; }
 .cg-sec.pinned b { display: inline-flex; align-items: center; gap: 0.4rem; color: #fff; }
 .cg-sec.pinned b svg { color: var(--acc); }
 @media (hover: none) { .cg-pin { opacity: 0.85; } }
+.st-name { display: flex; gap: 0.5rem; align-items: center; }
+.st-name .lb-in { width: 12rem; }
+.st-name-msg { font-size: 0.7rem; letter-spacing: 0.18em; color: var(--acc-hi); }   /* [names] */

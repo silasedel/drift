@@ -992,6 +992,7 @@ export class DriftAudio {
   setVolumes(v) {
     const m0 = this.vol.music > 0;
     if (v) for (const k of ['master', 'engine', 'tires', 'sfx', 'ambience', 'music']) if (typeof v[k] === 'number' && isFinite(v[k])) this.vol[k] = clamp(v[k], 0, 1.5);
+    if (this.vol.music < 0.02) this.vol.music = 0;   // [music2] the slider at its bottom is off, never a whisper
     if (this.ready) { this._applyVolumes(0.04); if (m0 !== this.vol.music > 0) this._musicSync(0.8); }
   }
 
@@ -1070,6 +1071,7 @@ export class DriftAudio {
       if (hit != null && this._mHit) { when += this._mHit.lead; off = hit; fast = true; }
       else if (hit != null && (this._mFromHit || (!this.offline && ctx.state !== 'running'))) { off = hit; fast = true; }   // not unlocked yet: it will start on the click, right on the downbeat
       if (cur.slot === 'menu') this._mFromHit = false;
+      if (!this._musicOn() || cur.dead) { src.disconnect(); return; }   // [music2] switched off while the song loaded: it never starts
       src.start(when, off); cur.src = src; cur.buf = r.buf; cur.t0 = when - off;
       fadeIn(fast ? 0.03 : xf, when);
       if (this._mHit) this._hitDone(cur);
@@ -1146,6 +1148,7 @@ export class DriftAudio {
     // a beat later, so quitting to the menu from the pause screen (resume, then the slot change) does not restart it
     setTimeout(() => {
       if (v.dead || this._mCur !== v || v.src || this._mPaused || v.paused == null) { v.paused = null; return; }
+      if (!this._musicOn()) { v.paused = null; return; }   // [music2]
       const src = ctx.createBufferSource(), s = v.song, t = ctx.currentTime + 0.02, pos = v.paused;
       src.buffer = v.buf; src.loop = true; src.loopStart = s.loopStart || 0; src.loopEnd = s.loopEnd || 0; src.connect(v.g);
       src.start(t, pos); v.src = src; v.t0 = t - pos; v.paused = null;
@@ -1964,7 +1967,8 @@ export class DriftAudio {
     if (T.waterG) {   // [water] puddles: wash + slosh with the water and the speed, a hiss at speed, a slap on the way in
       const wl = this._water || 0, wv = clamp((this._waterV || 0) / 25, 0, 1.3), c = this._wc || (this._wc = new Float32Array([UNSET, UNSET]));
       const slap = this._waterIn || 0; this._waterIn = 0;
-      const WT = 0.22;   // [mix] the user: driving through water "a LOT quieter" (about -13 dB on the wash, hiss and slap)
+      const WT = 0.29;   // [pud3] a touch louder (0.22 -> 0.29, +2.4 dB)
+      //   // [mix] the user: driving through water "a LOT quieter" (about -13 dB on the wash, hiss and slap)
       this._setp(c, 0, T.waterG.gain, (wl * (0.3 + 0.5 * wv) + slap * 0.55) * K.spray * WT, slap ? 0.012 : 0.07);
       this._setp(c, 1, T.waterH.gain, wl * wv * wv * 0.28 * K.spray * WT, 0.08);
     }

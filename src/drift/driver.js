@@ -20,6 +20,8 @@ const BASE = (import.meta.env && import.meta.env.BASE_URL ? import.meta.env.BASE
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const D2R = Math.PI / 180;
 const ARM_K = 1.07;
+export const SW_POSES = [60, 120, -60, -120];   // [swheel] wheel angles (deg, + = right turn) the arms are baked at as morph targets
+export const SW_MAX = 120;
 const SCALE = 0.937;           // the racer is 1.83 m: a 1.72 m driver
 let srcP = null, srcV = null;
 const baked = new Map();        // car id -> [{ geo, mat }]
@@ -163,7 +165,8 @@ async function pose(src, fit) {
   const C = V(...fit.wheel), tl = (fit.tilt ?? 20) * D2R, rr = fit.r;
   const wUp = V(0, Math.cos(tl), -Math.sin(tl)), wX = V(1, 0, 0);      // up the wheel's face (its top leans away from the driver)
   const fwdW = V(0, -Math.sin(tl), -Math.cos(tl));     // the wheel's axis, away from the driver
-  const grips = [['Left', -1], ['Right', 1]].map(([s, k]) => {
+  // [swheel] the grips at wheel angle phi (rad, + = clockwise as the driver sees it, a right turn): rotated about the column
+  const gripsAt = (phi) => { const q = new THREE.Quaternion().setFromAxisAngle(fwdW, phi); return [['Left', -1], ['Right', 1]].map(([s, k]) => {
     const ga = (fit.grip ?? 8) * D2R;                    // a little above three / nine
     const radial = wX.clone().multiplyScalar(k * Math.cos(ga)).addScaledVector(wUp, Math.sin(ga)).normalize();
     const tang = wUp.clone().multiplyScalar(Math.cos(ga)).addScaledVector(wX, -k * Math.sin(ga)).normalize();   // up along the rim
@@ -171,8 +174,9 @@ async function pose(src, fit) {
     const L = fwdW.clone().addScaledVector(radial, -0.35).addScaledVector(tang, 0.25).normalize();     // wrist -> knuckles: forward, a little in and up
     const P = radial.clone().negate(); P.addScaledVector(L, -P.dot(L)).normalize();                     // palm toward the rim
     const wrist = G.clone().addScaledVector(L, -0.085 * SCALE).addScaledVector(P, -0.03 * SCALE);
-    return { s, k, L, P, wrist };
-  });
+    return { s, k, L: L.applyQuaternion(q), P: P.applyQuaternion(q), wrist: wrist.sub(C).applyQuaternion(q).add(C) };
+  }); };
+  const grips = gripsAt(0);
   // a far wheel: the shoulders come off the backrest (the upper back leans in, the lower back stays put) until the elbows keep a bend
   const armLen = len('LeftArm', 'LeftForeArm') + len('LeftForeArm', 'LeftHand');
   const reachR = () => Math.max(...grips.map((g) => wp(B(g.s + 'Arm')).distanceTo(g.wrist))) / armLen;
@@ -180,6 +184,9 @@ async function pose(src, fit) {
     for (const n of ['Spine1', 'Spine2']) { const b = B(n); b.quaternion.premultiply(_q.setFromAxisAngle(_v3(b, V(1, 0, 0)), -0.03)); b.updateWorldMatrix(false, true); }
     I.lean = (I.lean || 0) + 3.4;
   }
+  const armB = Object.entries(bones).filter(([k]) => /^(Left|Right)(Arm|ForeArm|Hand)/.test(k)).map(([, b]) => b), armQ = armB.map((b) => b.quaternion.clone());
+  const solveArms = (grips) => {
+  armB.forEach((b, i) => b.quaternion.copy(armQ[i])); root.updateMatrixWorld(true);
   for (const { s, k, L, P, wrist } of grips) {
     const sh = wp(B(s + 'Arm')), a = len(s + 'Arm', s + 'ForeArm'), b = len(s + 'ForeArm', s + 'Hand');
     const { joint: elbow, end } = solve2(sh, a, b, wrist, V(k * 0.55, -1, 0.25));
@@ -203,6 +210,8 @@ async function pose(src, fit) {
     for (let j = 1; j <= 3; j++) { const fb = B(s + 'HandThumb' + j); if (!fb) continue; fb.quaternion.premultiply(_q.setFromAxisAngle(_v3(fb, L.clone().negate()), 0.35 * (j === 1 ? 1 : 0.8))); fb.updateWorldMatrix(false, true); }
   }
   root.updateMatrixWorld(true);
+  };
+  solveArms(grips);
 
   // ---- bake the posed LOD0 (skin + clothes) into static meshes in the car's body frame
   const out = []; out.info = I;
@@ -211,6 +220,7 @@ async function pose(src, fit) {
   const armBones = new Set(Object.entries(bones).filter(([k]) => /^(Left|Right)(Arm|ForeArm)$/.test(k)).map(([, b]) => b));
   // the head (skull, face, hair) after posing: centre, the back of the skull and the crown (dev: the fit against the headrest)
   const headBones = new Set([B('Head'), B('HeadTop_End')].filter(Boolean)), HC = Object.assign(V(), { n: 0, back: -Infinity, top: -Infinity });
+  const ngs = [];
   for (const m of sk) {
     await slice();
     m.skeleton.update();
@@ -223,7 +233,7 @@ async function pose(src, fit) {
       suit[i * 2] = hw; suit[i * 2 + 1] = aw + hw; boot[i] = fw;
       if (headW > 0.5 && used[i]) { HC.add(v); HC.n++; HC.back = Math.max(HC.back, v.z); HC.top = Math.max(HC.top, v.y); }
     }
-    const ng = new THREE.BufferGeometry();
+    const ng = new THREE.BufferGeometry(); ngs.push([m, ng, P]);
     ng.setAttribute('position', new THREE.BufferAttribute(P, 3));
     for (const k of ['uv', 'color']) if (g.attributes[k]) ng.setAttribute(k, g.attributes[k]);
     ng.setAttribute('aSuit', new THREE.BufferAttribute(suit, 2)); ng.setAttribute('aBoot', new THREE.BufferAttribute(boot, 1));
@@ -232,6 +242,20 @@ async function pose(src, fit) {
     const mats = Array.isArray(m.material) ? m.material : [m.material];
     out.push({ geo: ng, mat: mats.length > 1 ? mats : mats[0] });
   }
+  // [swheel] the arms baked again with the wheel turned 60 and 120 degrees each way: morph targets (relative), blended live
+  // from the steering angle (carfx.js), so the hands stay on the rim while the wheel turns
+  const morphs = ngs.map(() => []), v2 = V();
+  for (const deg of SW_POSES) {
+    await slice();
+    solveArms(gripsAt(deg * D2R));
+    ngs.forEach(([m, ng, P0], j) => {
+      m.skeleton.update(); const pos = m.geometry.attributes.position, n = pos.count, d = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { v2.fromBufferAttribute(pos, i); m.applyBoneTransform(i, v2); v2.applyMatrix4(m.matrixWorld); d[i * 3] = v2.x - P0[i * 3]; d[i * 3 + 1] = v2.y - P0[i * 3 + 1]; d[i * 3 + 2] = v2.z - P0[i * 3 + 2]; }
+      morphs[j].push(new THREE.BufferAttribute(d, 3));
+    });
+  }
+  ngs.forEach(([, ng], j) => { ng.morphAttributes.position = morphs[j]; ng.morphTargetsRelative = true; ng.computeBoundingSphere(); ng.boundingSphere.radius += 0.3; });
+  solveArms(grips); root.updateMatrixWorld(true);
   if (HC.n) I.head = { c: HC.clone().divideScalar(HC.n).toArray().map((x) => +x.toFixed(3)), back: +HC.back.toFixed(3), top: +HC.top.toFixed(3) };
   if (helmetRest) {
     B('Head').updateWorldMatrix(true, false);
@@ -305,6 +329,56 @@ export function editCabin(model, fit) {
     if (kill.size) { const keep = []; for (let t = 0; t < n; t += 3) if (!kill.has(find(tv[t]))) keep.push(idx ? idx[t] : t, idx ? idx[t + 1] : t + 1, idx ? idx[t + 2] : t + 2); g.setIndex(keep); g.clearGroups(); }
     if (kill.size || move.size || lift.size) { g.computeBoundingSphere(); g.computeBoundingBox(); }
   });
+}
+
+// [swheel] the steering wheel as its own part: every connected piece of the cabin that lies wholly inside the wheel's disc
+// (rim, spokes, hub, buttons: within 1.3 rim radii of the column axis and a few centimeters of the wheel's face) is moved
+// out of the cabin mesh into a mesh on a pivot at the wheel centre; carfx.js turns the pivot about the column with the
+// steering. A wheel modeled as one piece with the dash or column stays put (nothing to cut cleanly).
+export function splitWheel(model, fit) {
+  if (!fit || !fit.wheel || !fit.r || !model || !model.body) return null;
+  const C = V(...fit.wheel), tl = (fit.tilt ?? 20) * D2R, ax = V(0, -Math.sin(tl), -Math.cos(tl)), rMax = fit.r * 1.3;
+  const pivot = new THREE.Group(); pivot.name = 'steering_pivot'; pivot.position.copy(C); pivot.quaternion.setFromUnitVectors(V(0, 0, 1), ax);
+  const spin = new THREE.Group(); spin.name = 'steering_spin'; pivot.add(spin);
+  const toW = new THREE.Matrix4().compose(C, pivot.quaternion, V(1, 1, 1)).invert();   // body frame -> wheel frame (z along the column)
+  model.body.updateWorldMatrix(true, true);
+  const inv = new THREE.Matrix4().copy(model.body.matrixWorld).invert(), M = new THREE.Matrix4(), v = V();
+  const inDisc = (p) => { const r = Math.hypot(p.x, p.y); return r <= rMax && p.z > -0.09 && p.z < 0.1; };
+  const meshes = []; model.body.traverse((o) => { if (o.isMesh && !/^wheel/.test(o.name) && o.name !== 'driver_human') meshes.push(o); });
+  let found = 0;
+  for (const o of meshes) {
+    const g = o.geometry; M.multiplyMatrices(toW, M.multiplyMatrices(inv, o.matrixWorld));
+    if (!g.userData.dwWheel && !g.userData.dwWheelTried) {
+      g.userData.dwWheelTried = true; if (g.groups.length > 1) continue;
+      const P = g.attributes.position, idx = g.index ? g.index.array : null, n = idx ? idx.length : P.count;
+      g.computeBoundingBox(); const bb = g.boundingBox.clone().applyMatrix4(M); if (bb.min.z > 0.1 || bb.max.z < -0.09 || Math.min(Math.abs(bb.min.x), Math.abs(bb.max.x)) > rMax && bb.min.x * bb.max.x > 0) continue;
+      const key = new Map(), par = [], find = (a) => { while (par[a] !== a) a = par[a] = par[par[a]]; return a; };
+      const vid = (i) => { const k = Math.round(P.getX(i) * 1e4) + ',' + Math.round(P.getY(i) * 1e4) + ',' + Math.round(P.getZ(i) * 1e4); let w = key.get(k); if (w === undefined) { w = key.size; key.set(k, w); par[w] = w; } return w; };
+      const tv = new Int32Array(n);
+      for (let t = 0; t < n; t += 3) { for (let k = 0; k < 3; k++) tv[t + k] = vid(idx ? idx[t + k] : t + k); par[find(tv[t])] = find(tv[t + 1]); par[find(tv[t + 1])] = find(tv[t + 2]); }
+      const out = new Map();   // component -> still all inside the disc?
+      for (let t = 0; t < n; t++) { const r = find(tv[t]); if (out.get(r) === false) continue; out.set(r, inDisc(v.fromBufferAttribute(P, idx ? idx[t] : t).applyMatrix4(M))); }
+      const take = [], keep = [];
+      for (let t = 0; t < n; t += 3) (out.get(find(tv[t])) ? take : keep).push(idx ? idx[t] : t, idx ? idx[t + 1] : t + 1, idx ? idx[t + 2] : t + 2);
+      if (!take.length) continue;
+      // the wheel's own geometry, in the wheel frame (non-indexed copy of the taken triangles, every attribute)
+      const wg = new THREE.BufferGeometry();
+      for (const [name, at] of Object.entries(g.attributes)) {
+        const sz = at.itemSize, arr = new Float32Array(take.length * sz);
+        for (let j = 0; j < take.length; j++) for (let c = 0; c < sz; c++) arr[j * sz + c] = at.getComponent(take[j], c);
+        wg.setAttribute(name, new THREE.BufferAttribute(arr, sz, at.normalized));
+      }
+      wg.applyMatrix4(M); wg.computeBoundingSphere();
+      g.setIndex(keep); g.clearGroups(); g.computeBoundingSphere(); g.computeBoundingBox();
+      g.userData.dwWheel = wg;
+    }
+    const wg = g.userData.dwWheel; if (!wg) continue;
+    const wm = new THREE.Mesh(wg, o.material); wm.name = 'steering_wheel'; wm.userData.role = o.userData.role; wm.userData.noShadow = true; wm.raycast = () => {};
+    spin.add(wm); found++;
+  }
+  if (!found) return null;
+  model.body.add(pivot);
+  return spin;
 }
 
 /** [driver] load the figure and bake its pose for this car ahead of time (the garage awaits it before a swap) */

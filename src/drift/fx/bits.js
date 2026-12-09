@@ -32,7 +32,7 @@ void main(){
   vec2 q = position.xy;                                   // -0.5..0.5
   if (aB.w > 2.5) {
     // light pooled on the road: a disc lying on the ground
-    vec4 mv = viewMatrix * vec4(aA.xyz + vec3(q.x * 2.0 * aA.w, 0.0, q.y * 2.0 * aA.w), 1.0);
+    vec4 mv = viewMatrix * vec4(aA.xyz + vec3(q.x * 2.0 * aA.w, 0.03, q.y * 2.0 * aA.w), 1.0);   // [spark2] 3 cm up: drawn in the main scene, depth tested
     gl_Position = projectionMatrix * mv; vZ = -mv.z;
     return;
   }
@@ -75,7 +75,7 @@ void main(){
     a = vC.a * smoothstep(1.0, 0.7, r2);
   } else if (vKind < 1.5) {
     // hot head, cooler tail: the head of the streak is where the grain is now
-    float core = exp(-vUv.y * vUv.y * 5.0) * (1.0 - smoothstep(0.6, 1.0, abs(vUv.x)));
+    float core = exp(-vUv.y * vUv.y * 7.5) * (1.0 - smoothstep(0.7, 1.0, abs(vUv.x))) * (1.0 + 0.8 * exp(-vUv.y * vUv.y * 30.0));   // [spark2] a tighter white-hot core
     col = vC.rgb * core * (0.45 + 0.55 * smoothstep(1.0, -0.6, vUv.x)) * uGain * vC.a; a = 0.0;          // additive
   } else {
     float core = exp(-vUv.y * vUv.y * 4.0) * (1.0 - smoothstep(0.5, 1.0, abs(vUv.x)));

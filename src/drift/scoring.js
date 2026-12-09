@@ -49,12 +49,12 @@ const MIN_ANGLE = 14 * DEG, MIN_SPEED = 7, RATE = 11, BANK_DELAY = 1.0;   // [sc
 const TAP_PTS = 400;   // [score2] the first tap of a drift (then 400 / n)
 // [tap] the contact verdict's bands (m/s are the touching point's speed into the wall, along its normal; see the header)
 export const TAP = {
-  HARD_VN: 2.25,     // tap ceiling = crash floor, every part
-  FRONT_VN: 1.0,     // the nose meets the wall harder than a brush: crash
+  HARD_VN: 2.55,   // [tap3] 2.25 -> 2.55     // tap ceiling = crash floor, every part
+  FRONT_VN: 1.15,   // [tap3] 1.0 -> 1.15    // the nose meets the wall harder than a brush: crash
   TAP_VN_MIN: 0.15,  // a tap is a real touch, not a resting one
   TAP_TIME: 0.6,     // s in contact: longer is a wall ride (SCRAPE)   [tap2] 0.45 -> 0.6, a bit more generous
-  TAP_LOSS: 0.15, CRASH_LOSS: 0.3,   // [tap2] tap 0.10 -> 0.15   // share of the speed the contact took
-  TAP_YAW: 2.2, CRASH_YAW: 2.8,     // [tap2] tap 1.8 -> 2.2     // rad/s of yaw-rate change the contact caused within ~0.15 s (a clean tail tap kicks ~0.6 x its vn)
+  TAP_LOSS: 0.18, CRASH_LOSS: 0.3,   // [tap2] tap 0.10 -> 0.15   // share of the speed the contact took
+  TAP_YAW: 2.45, CRASH_YAW: 2.8,     // [tap2] tap 1.8 -> 2.2     // rad/s of yaw-rate change the contact caused within ~0.15 s (a clean tail tap kicks ~0.6 x its vn)
   RAW_CRASH: 1.5,    // a hit with no contact point (vehicle.hardHit: a swept push-back, a light pole)
   TAP_HOLD: 0.5,     // [tap2] s a tap waits before it pays: a crash inside it cancels the tap (never both)
   EV_GAP: 0.25,      // s: touches closer than this are one event; the verdict of a clean event comes this long after its last touch
@@ -98,7 +98,8 @@ export class Scoring {
     if (kind === 'crash') {
       if (this.tapHold) { const r0 = this.verdicts.find((x) => x.held && x.kind === 'tap' && !x.paid); if (r0) r0.kind = 'tap-cancelled'; this.tapHold = null; }   // [tap2] a crash right after a tap: only the crash counts
       S.hits++; rec.lost = this.chain > 0;
-      this.push(rec.text = 'CRASH · ' + why, 'fail'); this.endChain(); this.chainT = 0; this.drifting = false;
+      if (this.chain >= 1) this.push('+' + Math.round(this.chain).toLocaleString('en-US'), 'fail');   // [crash2] the drift's points, struck out
+      this.push(rec.text = 'CRASH', 'crash'); this.endChain();   // [crash2] just CRASH (why stays in the verdict log) this.chainT = 0; this.drifting = false;
     } else if (kind === 'tap' && !ev.held) {   // [tap2] held first (TAP_HOLD): paid by contacts() unless a crash comes first
       this.tapHold = { t: TAP.TAP_HOLD, ev, v: { x: v.x, z: v.z } }; rec.held = true;
     } else if (kind === 'tap') {

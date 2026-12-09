@@ -798,6 +798,7 @@ const COMPOSITE_FS = /* glsl */`
     col = 0.18 * pow(max(col, vec3(0.0)) / 0.18, vec3(uContrast));
     col += uShadowTint * (1.0 - smoothstep(0.0, 0.35, l)) + uHighTint * smoothstep(0.4, 1.0, l);
     col = col * (1.0 - uLift) + uLift;
+    col = pow(max(col, vec3(0.0)), vec3(0.95));   // [dark2] every map: the darks opened up a touch (0.05 -> 0.058, mid grey +3%, white stays white)
     col = mix(col, vec3(1.0, 0.12, 0.08), uDamage * smoothstep(0.35, 0.95, r) * 0.75);
     col = mix(col, uFlashColor * 1.4, uFlash);
     col *= 1.0 - uFade;

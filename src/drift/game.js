@@ -136,6 +136,10 @@ function curbTires(v, ax, az, ex, ez, l2, nx, nz, deep, game) {
   }
 }
 const WALL_BOUNCE = { circuit: [0.12, 0.45], concrete: [0.1, 0.45], guardrail: [0.16, 0.3], tire: [0.3, 0.5], tirewall: [0.3, 0.5], metal: [0.2, 0.26] };
+// [vapor] how cold and damp each map's air is (0 warm and dry .. 1 freezing): the exhaust's water vapor condenses into a
+// white plume in cold air (a long one below freezing) and is all but invisible on a warm dry day
+const AIR_COLD = { heights: 1.0, sakura: 0.75, highland: 0.6, harbor: 0.4, karst: 0.35, lot: 0.35, city: 0.25, pg: 0.2, coast: 0.2, valley: 0.15, airfield: 0.1, circuit: 0.1, cota: 0.08, vine: 0.05, island: 0, outback: 0, redrock: 0, ring: 0 };
+
 export class Game {
   constructor() {
     this.save = loadSave(); this.settings = this.save.settings;
@@ -1420,7 +1424,7 @@ export class Game {
       if (impactMax > 1.2 && (now - (this._hxT || 0) > 250 || impactMax > (this._hxI || 0) * 1.6)) { this._hxT = now; this._hxI = impactMax; this.remote.haptic(Math.round(clamp(30 + impactMax * 30, 30, 220))); }
       this._hxW = Math.max((this._hxW || 0) - dt * 4, clamp((impactMax - 0.4) / 2.6, 0, 1));
     }
-    for (const e of sc.events) { if (!this.run.free) this.hud.popup(e.text, e.kind); if (e.kind !== 'info') this.audio.play(e.kind === 'bank' || e.kind === 'bonus' ? 'bank' : e.kind === 'fail' ? 'fail' : 'combo', { intensity: clamp(sc.mult / 4, 0.25, 1) }); }   // [tap] SCRAPE ('info') is silent
+    for (const e of sc.events) { if (!this.run.free) this.hud.popup(e.text, e.kind); if (e.kind !== 'info' && e.kind !== 'crash') this.audio.play(e.kind === 'bank' || e.kind === 'bonus' ? 'bank' : e.kind === 'fail' ? 'fail' : 'combo', { intensity: clamp(sc.mult / 4, 0.25, 1) }); }   // [tap] SCRAPE ('info') is silent
     sc.events.length = 0;
     this.level.onSoftHit = (k, broke, kind) => this.audio.play(kind || 'cone', {   // [kveg] kind: a breakable's own sound
        intensity: broke ? 0.75 : 0.22 + 0.3 * k, pos: { x: v.x, y: (v.y || 0) + 0.3, z: v.z } });
@@ -1429,7 +1433,7 @@ export class Game {
     this.syncCar(dt);
     // exhaust + audio
     const rpm01 = v.rpm / v.S.redline, load = v.throttle * (v.limiter ? 0.3 : 1);
-    if (this.exhaust) this.exhaust.update(dt, { rpm01, throttle: v.throttle, load, speed: v.speed, limiter: v.limiter, cold: this.mapId === 'heights' ? 0.7 : 0 }, this.camera);
+    if (this.exhaust) this.exhaust.update(dt, { rpm01, throttle: v.throttle, load, speed: v.speed, limiter: v.limiter, cold: AIR_COLD[this.mapId] ?? 0.1 }, this.camera);
     if (this.smoke && this.model.taillights && MAPS[this.mapId].night) { const tl = this.model.taillights; for (let i = 0; i < 2 && i < tl.length; i++) { _v.copy(tl[i]); this.model.root.localToWorld(_v); this.smoke.setLight(i, _v, (this._tlc || (this._tlc = new THREE.Color())).setRGB(1, 0.1, 0.05).multiplyScalar(0.1 + v.brake * 0.45), 3.6); } }
     this.audio.update && this.audio.update(dt, { rpm: v.S.eShift ? v.vRpm || 0 : v.rpm, motorRpm: v.rpm, throttle: v.throttle, load, speed: v.speed, slip: this._slipN || (this._slipN = [0, 0, 0, 0]), surface: v.surf[2] === 'road' || v.surf[2] === 'kerb' ? 'road' : v.surf[2] === 'sand' ? 'sand' : 'grass', limiter: v.limiter, boost: v.S.turbo ? v.boost : 0, inside: this.cam.mode === 'hood', surfaces: v.surf, wet: (MAPS[this.mapId].road || {}).wet || 0, handbrake: v.handbrake, clutch: !!inp.clutch, ...this.earProbe(dt, v), water: road.track && road.track.val('river', v.hintS) > 0.5 ? clamp(1 - Math.abs((v.t || 0) - road.track.val('riverT', v.hintS)) / 60, 0, 1) : 0 });
     for (let i = 0; i < 4; i++) this._slipN[i] = clamp((v.slipV[i] - 1.5) / 10, 0, 1) * clamp(v.Fz[i] / 800, 0, 1);   // [snd] a wheel in the air (no load) makes no tire sound, whatever it spins or locks at

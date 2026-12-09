@@ -42,7 +42,7 @@ function angleFace() {
 }
 
 const GRADES = { '': 0, GOOD: 2, INSANE: 3 };   // [score2] the angle tiers (scoring.js): g2 amber, g3 red
-const POP_LIFE = { bank: 1.7, bonus: 1.7, mult: 1.6, link: 1.3, clip: 1.4, wall: 1.3, speed: 1.3, fail: 1.5, info: 1.6 };
+const POP_LIFE = { bank: 1.7, bonus: 1.7, mult: 1.6, link: 1.3, clip: 1.4, wall: 1.3, speed: 1.3, fail: 1.5, crash: 1.5, info: 1.6 };
 const C_ARROW = '<svg class="c-turn" viewBox="0 0 32 32"><path d="M9 29V16a8 8 0 0 1 8-8h8M20 2l6 6-6 6"/></svg><svg class="c-hair" viewBox="0 0 32 32"><path d="M8 29V13a7.5 7.5 0 0 1 15 0v10M17 18l6 7 6-7"/></svg>';
 const MAX_POPS = 3;
 const TIERS = [['bronze', 'BRONZE'], ['silver', 'SILVER'], ['gold', 'GOLD']];
@@ -304,7 +304,12 @@ export class DriftHUD {
         const box = (cs, sn) => { let a = Infinity, b = -Infinity, c2 = Infinity, d2 = -Infinity; for (let i = 0; i < raw.length; i += 2) { const u = raw[i] * cs - raw[i + 1] * sn, w = raw[i] * sn + raw[i + 1] * cs; if (u < a) a = u; if (u > b) b = u; if (w < c2) c2 = w; if (w > d2) d2 = w; } return [a, b, c2, d2]; };
         let rc = 1, rs = 0, bb = box(1, 0), side = Math.max(1e-6, bb[1] - bb[0], bb[3] - bb[2]);
         if (!MX) for (let deg = 3; deg < 180; deg += 3) { const t = deg * Math.PI / 180, cs = Math.cos(t), sn = Math.sin(t), b2 = box(cs, sn), sd = Math.max(b2[1] - b2[0], b2[3] - b2[2]); if (sd < side / 1.1 || (rs !== 0 && sd < side)) { rc = cs; rs = sn; bb = b2; side = sd; } }   // turn only for a real gain (>10%)
-        const k = FIT / Math.max(1e-6, side), ox = 50 - (bb[0] + bb[1]) / 2 * k, oy = 50 - (bb[2] + bb[3]) / 2 * k;
+        // [mmc] the backdrop is a circle: the lap is centered on its smallest enclosing circle (Badoiu-Clarkson), not its box, so
+        // the start and the finish sit as far in from the round edge as each other; that circle fills FIT across
+        rc = 1; rs = 0; let cx = raw[0], cy = raw[1], R0 = 0;
+        for (let it = 0; it < 300; it++) { let fx = cx, fy = cy, fd = -1; for (let i = 0; i < raw.length; i += 2) { const d = (raw[i] - cx) ** 2 + (raw[i + 1] - cy) ** 2; if (d > fd) { fd = d; fx = raw[i]; fy = raw[i + 1]; } } cx += (fx - cx) / (it + 2); cy += (fy - cy) / (it + 2); }
+        for (let i = 0; i < raw.length; i += 2) R0 = Math.max(R0, Math.hypot(raw[i] - cx, raw[i + 1] - cy));
+        const k = FIT / 2 / Math.max(1e-6, R0) * 1.08, ox = 50 - cx * k, oy = 50 - cy * k;   // (x1.08: a circle's fit is looser than a box's; the drawing may graze the padding)
         this.mapFit = { k, ox, oy, MX, rc, rs };
         const pts = []; for (let i = 0; i < raw.length; i += 2) pts.push((raw[i] * rc - raw[i + 1] * rs) * k + ox, (raw[i] * rs + raw[i + 1] * rc) * k + oy);
         let p = '';

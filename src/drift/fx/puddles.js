@@ -259,8 +259,10 @@ const SP_FRAG = /* glsl */`
     float r2 = dot(vUv, vUv);
     if (r2 > 1.0 || vCol.a <= 0.0) discard;
     float sh;
-    if (vKind < 0.5) sh = exp(-(vUv.x * vUv.x * 2.2 + vUv.y * vUv.y) * 3.2) * (1.0 - r2);           // a soft round bead
-    else if (vKind < 1.5) sh = exp(-vUv.y * vUv.y * 3.2) * (1.0 - smoothstep(0.0, 1.0, abs(vUv.x)));   // a torn sheet: a thin streak, soft along its whole length
+    // [pud3] round water: a drop is a crisp little lens (a clear edge, brighter rim, a hot spot up and to the side), a sheet
+    // fragment a rounded blob that tapers along its motion, not a thin line (crossed lines read as cross-hatching)
+    if (vKind < 0.5) { float r = sqrt(r2); sh = (1.0 - smoothstep(0.62, 0.9, r)) * (0.7 + 0.45 * smoothstep(0.3, 0.8, r)) + 0.8 * exp(-dot(vUv - vec2(-0.25, 0.3), vUv - vec2(-0.25, 0.3)) * 40.0); }
+    else if (vKind < 1.5) { float ax = abs(vUv.x); sh = exp(-vUv.y * vUv.y * 2.4 / max(0.15, 1.0 - ax * ax)) * (1.0 - smoothstep(0.45, 1.0, ax)); }
     else sh = exp(-r2 * 3.0) * (1.0 - r2);
     float a = vCol.a * sh * fxSoft(vZ, vSoft);
     if (a < 0.002) discard;
@@ -344,15 +346,17 @@ export function waterGrip(depth, speed) {
   //    to full at V, and more of it the deeper the water is than the grooves (2.5-8 mm)
   //  - floor 0.22: even a fully planing tire keeps some contact (tread edges, the puddle's own unevenness)
   const h = 1.5 + 7.5 * clamp(depth, 0, 1);
-  const wet0 = 0.8 - 0.011 * (h - 1.5);   // [pud2] the user: puddles a little less slippery (was 0.74 - 0.012: 0.74-0.65 of dry, now 0.80-0.72)
+  const wet0 = 0.765 - 0.0115 * (h - 1.5);   // [pud3] the user: back toward the old slick feel (between the two: 0.765-0.68)
+  //   // [pud2] the user: puddles a little less slippery (was 0.74 - 0.012: 0.74-0.65 of dry, now 0.80-0.72)
   const Vp = 10.35 * Math.sqrt(32) * 0.44704;
   const film = smooth(2.5, 8, h);
   const x = clamp((speed - 0.45 * Vp) / (0.55 * Vp), 0, 1);
   const lift = Math.pow(x, 1.6) * (0.35 + 0.65 * film);
-  return Math.max(0.28, wet0 * (1 - 0.72 * lift));   // [pud2] planing a touch milder (0.8 -> 0.72, floor 0.22 -> 0.28)
+  return Math.max(0.25, wet0 * (1 - 0.77 * lift));   // [pud3] planing 0.72 -> 0.77, floor 0.28 -> 0.25
+  //   // [pud2] planing a touch milder (0.8 -> 0.72, floor 0.22 -> 0.28)
 }
 /** grip of a tire that is still wet (wet 1 = just out of the water) on the road after it */
-export const wetTireGrip = (wet) => 1 - 0.07 * Math.pow(clamp(wet, 0, 1), 1.5);
+export const wetTireGrip = (wet) => 1 - 0.085 * Math.pow(clamp(wet, 0, 1), 1.5);
 
 export class Puddles {
   constructor(game, stage) {

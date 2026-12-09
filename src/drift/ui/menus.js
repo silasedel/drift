@@ -38,7 +38,7 @@ const DIFF_TEXT = {
   CIRCUIT: 'A closed race track: curbs, run-off and no finish line. Lap it as long as you like.',
 };
 // [cargrid] car classes: tab order (new classes sort last)
-const CLASS_ORDER = ['street', 'drift', 'tuner', 'sports', 'rally', 'muscle', 'super', 'hyper', 'ev', 'gt', 'prototype', 'formula', 'classic'];   // [garage] cheap street cars first, race cars last   // [f1] formula: the open-wheel class; [evrace] rally / gt / prototype
+const CLASS_ORDER = ['street', 'drift', 'tuner', 'sports', 'rally', 'muscle', 'super', 'hyper', 'ev', 'gt', 'prototype', 'formula', 'classic', 'fun'];   // [fun] odd and silly rides (trucks, kei, ATV, three-wheelers): a tab of their own once a car has class 'fun'   // [garage] cheap street cars first, race cars last   // [f1] formula: the open-wheel class; [evrace] rally / gt / prototype
 const CLASS_TEXT = {};   // [roster] plain class names only (no flavour lines)
 const MTHUMB_KEY = 'driftworld.thumbs.mod';   // [mthumb] photos of the player's modded / repainted cars
 const PIN_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M15 3l6 6-2.2.6-3.6 3.6.4 4.6-1.4 1.4-3.6-3.6L5 21l-1-1 5.4-5.6-3.6-3.6 1.4-1.4 4.6.4 3.6-3.6z"/></svg>';   // [pin]
@@ -313,7 +313,7 @@ export class Menus {
     const input = m.querySelector('input'), err = m.querySelector('.mp-err'), ok = m.querySelector('button');
     input.value = LB.lastName(); input.dataset.nav = '';
     input.addEventListener('input', () => { const v = input.value.replace(/[^A-Za-z0-9 _-]/g, ''); if (v !== input.value) input.value = v; err.textContent = ''; });
-    const go = () => { const c = cleanName(input.value); if (!c.ok) { err.textContent = c.reason; input.focus(); return; } LB.rememberName(c.name); this.closeModal(m); then && then(c.name); };
+    const go = async () => { const c = cleanName(input.value); if (!c.ok) { err.textContent = c.reason; input.focus(); return; } if (await LB.nameTaken(c.name)) { err.textContent = 'THAT NAME IS TAKEN. PICK ANOTHER.'; input.focus(); return; } LB.rememberName(c.name); this.closeModal(m); then && then(c.name); };
     input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); go(); } });
     ok.onclick = go;
     setTimeout(() => { input.focus(); input.select(); }, 30);
@@ -1305,6 +1305,18 @@ export class Menus {
     const bCtl = this.b(links, 'CONTROLS', () => this.push(() => this.controlsPage()), 'big');
     const bLes = this.b(links, 'HOW TO DRIFT', () => this.startLesson(), 'big');
     settingsMode(this, box, seg, sec);   // [career] CAREER / CREATIVE and the cheat code
+    sec('PLAYER');   // [names] the leaderboard name, changeable here; one that another player already uses is refused
+    {
+      const d = h('div', 'st-name'), inp = h('input', 'lb-in', d), ok = this.b(d, 'SAVE', async () => {
+        const c = cleanName(inp.value); if (!c.ok) { msg.textContent = c.reason; return; }
+        if (await LB.nameTaken(c.name)) { msg.textContent = 'TAKEN: PICK ANOTHER'; return; }
+        LB.rememberName(c.name); inp.value = c.name; msg.textContent = 'SAVED'; this.sfx('ui');
+      }), msg = h('span', 'st-name-msg', d);
+      Object.assign(inp, { type: 'text', maxLength: NAME_MAX, value: LB.lastName(), placeholder: 'YOUR NAME', autocomplete: 'off', spellcheck: false });
+      inp.dataset.nav = ''; inp.addEventListener('input', () => { inp.value = inp.value.replace(/[^A-Za-z0-9 _-]/g, ''); msg.textContent = ''; });
+      inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') ok.click(); });
+      row('Leaderboard name', 'Shown next to your scores. Each name belongs to one player.', d);
+    }
     sec('DRIVING');
     seg('Transmission', '', 'transmission', [['auto', 'AUTOMATIC', 'Shifts for you and holds a gear while you are sliding. Start here.'], ['manual', 'MANUAL', 'You shift. Hold a low gear to keep the rear tires spinning through a corner.']], 'auto');
     seg('Steering assist', '', 'steerAssist', ASSIST, 0.65);

@@ -117,6 +117,7 @@ export function resultsBoard(M, panel, r, before) {
       if (r._lbSent) return;   // one submit per finished run
       const c = cleanName(input.value);
       if (!c.ok) { err.textContent = c.reason; input.focus(); return; }
+      if (await lb.nameTaken(c.name)) { err.textContent = 'THAT NAME IS TAKEN. PICK ANOTHER.'; input.focus(); return; }   // [names]
       r._lbSent = true; send.disabled = skip.disabled = input.disabled = true; err.textContent = 'SENDING…';
       lb.rememberName(c.name);
       const row = { map: r.map, name: c.name, score: Math.round(r.score), car: carNameOf(M, r.car) };

@@ -338,6 +338,31 @@ function patchTire(mat) {
   mat.customProgramCacheKey = () => 'fl-tire';
   return mat;
 }
+// [tirewear] every tire a little used: the tread scrubbed matte and a shade greyer (rubber dust, fine scuffing that runs
+// round the tire), a faint brown road film low on the sidewall shoulder, a soft breakup so no two patches match. Chains any
+// patch already on the material (the procedural rubber). Wheel frame: axle along X, origin on the wheel center.
+function patchTireWear(mat) {
+  const prev = mat.onBeforeCompile, prevKey = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
+  mat.onBeforeCompile = (sh, r) => {
+    if (prev) prev.call(mat, sh, r);
+    if (!sh.vertexShader.includes('vTwP')) {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTwP; varying vec3 vTwN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvTwP = position; vTwN = normal;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTwP; varying vec3 vTwN;\nfloat twH(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }\nfloat twN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(twH(i), twH(i + vec3(1,0,0)), f.x), mix(twH(i + vec3(0,1,0)), twH(i + vec3(1,1,0)), f.x), f.y), mix(mix(twH(i + vec3(0,0,1)), twH(i + vec3(1,0,1)), f.x), mix(twH(i + vec3(0,1,1)), twH(i + vec3(1,1,1)), f.x), f.y), f.z); }');
+    }
+    sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      {
+        vec3 wn = normalize(vTwN); float side = abs(wn.x), tread = smoothstep(0.6, 0.3, side), ang = atan(vTwP.z, vTwP.y);
+        float br = twN(vTwP * 38.0) * 0.6 + twN(vTwP * 140.0) * 0.4;                       // patchy, not uniform
+        float scuff = twN(vec3(vTwP.x * 260.0, ang * 3.0, 0.0));                          // fine lines running round the tread
+        float wearT = tread * (0.55 + 0.45 * br) * (0.8 + 0.2 * scuff);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085, 0.083, 0.08), wearT * 0.38);     // a shade greyer where it meets the road
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.11, 0.095, 0.075), (1.0 - tread) * br * 0.16); // faint road film on the wall
+        roughnessFactor = min(1.0, roughnessFactor + wearT * 0.08 + (1.0 - tread) * br * 0.05);
+      }`);
+  };
+  mat.customProgramCacheKey = () => prevKey + '+wear';
+  return mat;
+}
 // the same dust on the other painted / plastic / carbon parts of the body
 function patchGrime(mat, fx) {
   fx = fx || FX0;
@@ -611,6 +636,7 @@ function make(role, m, entry, fx) {
       const t = std({ metalness: 0, roughness: 0.9, envMapIntensity: 0.45, ...(proc ? { map: null, normalMap: null } : {}) });
       if (!m.roughnessMap || proc) { t.roughnessMap = null; t.roughness = 0.9; } t.color.multiplyScalar(proc ? 1 : 0.8);
       if (proc) { t.color.set(0x111113); patchTire(t); }
+      patchTireWear(t);   // [tirewear]
       return t;
     }
     case 'rim': {
