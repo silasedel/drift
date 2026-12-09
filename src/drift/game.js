@@ -750,6 +750,8 @@ export class Game {
   resume() { this.menus.hideAll(); this.input.trig && Object.keys(this.input.trig).forEach((k) => { this.input.trig[k] = false; }); this.state = this.pausedFrom || 'play'; this.audio.suspend && this.audio.suspend(false); this.audio.pauseMusic && this.audio.pauseMusic(false); if (this.input.gyroActive) this.input.calibrate(); this.updateTouch(); this.last = performance.now(); }
   toMenu() { this.applyDueTier(); this.state = 'menu'; this.run = null; this.hud.show(false); this.touch.show(false); document.body.classList.remove('ingame'); this.audio.suspend && this.audio.suspend(false); this.audio.pauseMusic && this.audio.pauseMusic(false); this.parkCar(); this.cam.init = false; this.saveSoon(); this.menus.showMain(); this.intro && this.intro.play('light'); }   // [intro] the light version
   halt() { this.halted = true; this.state = 'halted'; this.audio.suspend && this.audio.suspend(true); this.hud.show(false); this.touch.show(false); this.canvas.style.display = 'none'; }
+  // [fin] after the finish: no throttle, clutch in, a light drag of the brake, the wheel left where it was at the line
+  coastDrive(R, inp) { if (R.finSteer == null) R.finSteer = clamp(inp.steer || 0, -1, 1) * 0.6; return { steer: R.finSteer, throttle: 0, brake: 0.12, handbrake: 0, clutch: true }; }
   finish() {
     const def = MAPS[this.mapId], sc = this.scoring, R = this.run; if (R.finished) return;
     R.finished = true; sc.finish();
@@ -857,7 +859,7 @@ export class Game {
       this.simulate(dt, { steer: inp.steer, throttle: inp.throttle, brake: 0, handbrake: 1, clutch: true }, false);
     } else if (this.state === 'play') {
       if (inp.reset) this.resetCar();
-      const drive = R.finished ? { steer: inp.steer, throttle: 0, brake: 0.7, handbrake: 0, clutch: false } : inp;
+      const drive = R.finished ? this.coastDrive(R, inp) : inp;   // [fin] past the line the driver lets go: the car coasts on, wheel held, into the barriers
       this.simulate(dt, drive, !R.finished);
       R.time += dt;
       if (!R.finished) {
@@ -871,7 +873,7 @@ export class Game {
         this.watchOffTrack(dt);   // [sak] off-track respawn
       } else { R.finishT += dt; if (R.finishT > 2.2) { this.state = 'results'; this.hud.show(false); this.touch.show(false); document.body.classList.remove('ingame'); this.menus.showResults(this.results); } }
     } else if (this.state !== 'paused' && this.state !== 'loading') {
-      this.simulate(dt, { steer: 0, throttle: 0, brake: 0, handbrake: 1, clutch: false }, false);
+      this.simulate(dt, this.state === 'results' && R && R.finished ? this.coastDrive(R, inp) : { steer: 0, throttle: 0, brake: 0, handbrake: 1, clutch: false }, false);   // [fin] still coasting behind the results
       if (this.garageOn) this.garage.placeCar(this.model);   // [garage] on the turntable (the physics stays parked on the map)
       // [roster] garage: the phone (tilt), keys or mouse steer the turntable car's front wheels live, to the car's real lock
       // (carspecs via buildSpec), damped, back to centre on release
@@ -1480,10 +1482,13 @@ export class Game {
     if (menu && this.garageOn) { this.garage.orbit(cam, dt, t, C, D); return; }   // [garage] slow orbit around the turntable
     if (menu) {
       // slow orbit around the parked car (the garage turntable)
-      const show = this.showroomOn, a = t * (show ? 0.28 : 0.12) + 0.6, r = show ? 7.4 : 8.8;
+      const show = this.showroomOn, fin = this.state === 'results' && this.run && this.run.finished && !show;
+      if (fin && C.finT == null) { C.finT = 0; C.finA = Math.atan2(cam.position.x - v.x, cam.position.z - v.z); C.finR = clamp(Math.hypot(cam.position.x - v.x, cam.position.z - v.z), 6, 10); }   // [fin] the orbit starts where the chase camera was
+      if (!fin) C.finT = null; else C.finT += dt;
+      const a = fin ? C.finA + C.finT * 0.16 : t * (show ? 0.28 : 0.12) + 0.6, r = fin ? Math.min(C.finR + C.finT * 0.22, 24) : show ? 7.4 : 8.8;   // [fin] slow circle round the car, drifting a little farther out each turn
       _v.set(v.x + Math.sin(a) * r, 0, v.z + Math.cos(a) * r);
       const squeezed = fence(_v, 1.0);
-      _v.y = ground(_v.x, _v.z, v.y + (show ? 1.3 : 1.9) - Math.min(0.3, squeezed * 0.08), 0.45);     // close in beside the car: a little lower, like a photographer crouching
+      _v.y = ground(_v.x, _v.z, v.y + (show ? 1.3 : 1.9 + (fin ? (r - 8.8) * 0.12 : 0)) - Math.min(0.3, squeezed * 0.08), 0.45);     // close in beside the car: a little lower, like a photographer crouching
       if (!C.init) { cam.position.copy(_v); C.init = true; }
       cam.position.lerp(_v, 1 - Math.exp(-dt * 4)); cam.up.set(0, 1, 0); cam.lookAt(_v2.set(v.x, v.y + 0.62, v.z));
       // lens: wide enough for the car's silhouette from here (side-on and close needs far more than nose-on and far)
