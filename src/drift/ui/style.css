@@ -1014,8 +1014,8 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .m-track { stroke: rgba(255, 255, 255, 0.55); }
 .m-done { stroke: #fff; stroke-dasharray: 0 1; }
 .m-fin { fill: var(--ink); stroke: #fff; stroke-width: 1.1; }
-.m-car { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
-.m-peer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }   /* [mp] lobby players on the minimap */
+.m-car { position: absolute; left: 0.95rem; top: 0.95rem; width: calc(100% - 1.9rem); height: calc(100% - 1.9rem); }   /* [map2] inset like the svg padding */
+.m-peer { position: absolute; left: 0.95rem; top: 0.95rem; width: calc(100% - 1.9rem); height: calc(100% - 1.9rem); pointer-events: none; }   /* [mp] lobby players on the minimap */
 .m-peer::after { content: ''; position: absolute; left: 50%; top: 50%; width: 0.5rem; height: 0.5rem; margin: -0.25rem; border-radius: 50%; background: var(--pc, #9aa3ad); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.75), 0 0 0 2px rgba(255, 255, 255, 0.55); }
 .m-car::after { content: ''; position: absolute; left: 50%; top: 50%; width: 0.66rem; height: 0.66rem; margin: -0.33rem; border-radius: 50%; background: var(--acc); box-shadow: 0 0 0 1.5px #fff, 0 0 0.6rem rgba(255, 45, 85, 0.9); }
 .dh-corner { position: absolute; left: calc(var(--sl) + var(--pad)); bottom: calc(var(--sb) + 11.3rem); display: flex; align-items: center; gap: 0.55rem; padding: 0.3rem 0.75rem 0.32rem 0.5rem; text-shadow: none; background: rgba(8, 8, 10, 0.74); border-left: 0.22rem solid #fff; }
