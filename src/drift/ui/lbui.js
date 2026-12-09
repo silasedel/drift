@@ -72,14 +72,14 @@ export function resultsBoard(M, panel, r, before) {
     note('POSTING YOUR RUN…');
     let list = [];
     try { list = await lb.top(r.map, RANKED); } catch (e) { note(OFFLINE); return; }
-    const score = Math.round(r.score), name = cleanName(lb.lastName()).name, rank = list.filter((x) => x.score > score && !same(x.name, name)).length + 1;   // [lb2] each player once: rank among the others
+    const score = Math.round(r.score), name = cleanName(lb.lastName()).name, rank = list.filter((x) => x.score > score).length + 1;   // [lb4] every run ranks, the player's own others too
     if (rank <= RANKED && !r._lbSent) {
       r._lbSent = true;
       try { await lb.submit({ map: r.map, name, score, car: carNameOf(M, r.car), time: r.lapMode ? 0 : r.time }); list = (await lb.top(r.map, RANKED).catch(() => null)) || [...list, { name, score, car: '' }].sort((a, b) => b.score - a.score); }
       catch (e) { r._lbSent = false; }
     }
     const mine = list.findIndex((x) => same(x.name, name) && x.score === score);
-    { const pb = list.find((x) => same(x.name, name)); r._lbNotBest = !!pb && pb.score > score; }   // [lb2] the board shows the player's best
+    r._lbNotBest = false;   // [lb4] every run is on the board
     const achieved = r._lbNotBest ? '' : rank === 1 ? 'NEW #1 ON THIS MAP' : rank <= 5 ? 'TOP 5' : rank <= 10 ? 'TOP 10' : r.isBest ? 'NEW PERSONAL BEST' : '';
     r._lb = { list, rank, mine, achieved };
     ranked(list, rank, mine);

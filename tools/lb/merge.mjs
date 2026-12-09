@@ -6,7 +6,8 @@
 import fs from 'node:fs';
 
 const [file, topic] = process.argv.slice(2);
-const KEEP = 50, PER_PLAYER = 3, SCORE_MAX = 1000000;
+const KEEP = 100, PER_PLAYER = 1e9,   // [lb4] every run, any number per player
+  SCORE_MAX = 1000000;
 const nkey = (n) => String(n || '').trim().toLowerCase();
 const valid = (r) => r && typeof r.map === 'string' && /^[a-z0-9_]{1,40}$/.test(r.map) && Number.isFinite(Number(r.score)) && Number(r.score) > 0 && Number(r.score) <= SCORE_MAX && typeof r.name === 'string' && r.name.trim();
 const byScore = (a, b) => Number(b.score) - Number(a.score) || String(a.created_at || '').localeCompare(String(b.created_at || ''));

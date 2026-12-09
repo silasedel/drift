@@ -14,12 +14,13 @@ import { cleanName, displayName } from './namefilter.js';
 
 export const SCORE_MAX = 1000000;   // must match the check constraint in docs/LEADERBOARD_SETUP.md
 const LOCAL_KEY = 'driftworld.lb.v1', NAME_KEY = 'driftworld.lb.name', OUTBOX_KEY = 'driftworld.lb.outbox', CACHE_KEY = 'driftworld.lb.cache', BACKOFF_KEY = 'driftworld.lb.backoff', MIGRATED_KEY = 'driftworld.lb.v2';
-const KEEP = 50, PER_PLAYER = 3, TIMEOUT = 8000, MIN_GAP = 5000;
+const KEEP = 100, PER_PLAYER = 1e9,   // [lb4] every run counts: a player can hold any number of places (was 3 stored, 1 shown)
+  TIMEOUT = 8000, MIN_GAP = 5000;
 const FRESH = 8 * 60e3;   // [lbq] was 3 min: the free store allows 50 requests a day per address
 //         // a shared-board read is reused this long (memory and localStorage): page reloads cost nothing
 const BACKOFF = 20 * 60e3;       // after an error (quota, outage), leave the online board alone this long
 const RESEND = 2 * 60e3;         // a post not on the board this long after it was sent (lost to another player's write) goes again
-const OUTBOX_MAX = 60, OUTBOX_AGE = 30 * 86400e3;
+const OUTBOX_MAX = 200, OUTBOX_AGE = 30 * 86400e3;
 
 const url = String((config && config.supabaseUrl) || '').trim().replace(/\/+$/, '');
 const key = String((config && config.supabaseAnonKey) || '').trim();
@@ -38,8 +39,8 @@ const valid = (r) => r && Number.isFinite(Number(r.score)) && Number(r.score) > 
 const byScore = (a, b) => Number(b.score) - Number(a.score) || String(a.created_at || '').localeCompare(String(b.created_at || ''));
 
 /** for display: each player once (their best), best first, names re-checked */
-const tidy = (rows, n) => { const seen = new Set(), out = [];
-  for (const r of (Array.isArray(rows) ? rows : []).filter(valid).slice().sort(byScore)) { const k = nkey(r.name); if (seen.has(k)) continue; seen.add(k); out.push({ name: displayName(r.name), score: Math.round(Number(r.score)), car: String(r.car || '').slice(0, 40), created_at: r.created_at || '', time: Number(r.time) > 0 ? Number(r.time) : null }); if (out.length >= n) break; }
+const tidy = (rows, n) => { const seen = new Set(), out = [];   // [lb4] every run, best first (the same run twice, e.g. from the board and this device, once)
+  for (const r of (Array.isArray(rows) ? rows : []).filter(valid).slice().sort(byScore)) { const k = rowKey(r); if (seen.has(k)) continue; seen.add(k); out.push({ name: displayName(r.name), score: Math.round(Number(r.score)), car: String(r.car || '').slice(0, 40), created_at: r.created_at || '', time: Number(r.time) > 0 ? Number(r.time) : null }); if (out.length >= n) break; }
   return out; };
 /** for storage: valid rows, one per (name, score), at most PER_PLAYER per player, the best KEEP */
 const trim = (rows) => { const seen = new Set(), per = new Map(), out = [];
@@ -76,7 +77,7 @@ const outbox = {
     const keep = a.filter((e) => {
       if (only && e.map !== only) return true;
       const list = (maps && maps[e.map]) || [];
-      const there = list.some((r) => r && rowKey(r) === rowKey(e)) || bestOf(list, e.name) >= e.score || (list.length >= KEEP && Number(list[list.length - 1].score) >= e.score);
+      const there = list.some((r) => r && rowKey(r) === rowKey(e)) || (list.length >= KEEP && Number(list[list.length - 1].score) >= e.score);   // [lb4] a run is gone from the queue once the board has it (not just a better one)
       if (there) { ch = true; return false; }
       if (e.sent && seenAt - e.sent > RESEND) { e.sent = 0; ch = true; }
       return true;
@@ -217,10 +218,10 @@ async function flush(force) {
 // [lb2] once per device: this device's own runs that never reached the online board (offline, quota, older builds) are queued,
 // each player's best per board; ones the board already has are dropped at the first read
 try {
-  if (typeof localStorage !== 'undefined' && !ls.get(MIGRATED_KEY, false) && backend !== local) {
+  if (typeof localStorage !== 'undefined' && !ls.get(MIGRATED_KEY + '.all', false) && backend !== local) {   // [lb4] again, every run this time
     const all = local.read();
-    for (const m of Object.keys(all)) if (!NO_BOARD.has(m.replace(/_lap$/, ''))) { const seen = new Set(); for (const r of trim(all[m])) { const k = nkey(r.name); if (seen.has(k) || !cleanName(r.name).ok) continue; seen.add(k); outbox.add({ ...r, map: m }); } }
-    ls.set(MIGRATED_KEY, true);
+    for (const m of Object.keys(all)) if (!NO_BOARD.has(m.replace(/_lap$/, ''))) { const seen = new Set(); for (const r of trim(all[m])) { const k = rowKey(r); if (seen.has(k) || !cleanName(r.name).ok) continue; seen.add(k); outbox.add({ ...r, map: m }); } }
+    ls.set(MIGRATED_KEY, true); ls.set(MIGRATED_KEY + '.all', true);
   }
 } catch (e) { /* keep going */ }
 
@@ -260,7 +261,7 @@ export const leaderboard = {
     // only a new best for this player on this board goes up (the board lists each player once); the shared store's last read
     // tells, a fresh read is not spent on it
     const seen = (backend === sharedStore || backend === relay) && backend.cached();
-    if (seen && bestOf(seen.data.maps[row.map], row.name) >= score) return { online: true };
+    void seen;   // [lb4] every run goes up, not only a new best
     outbox.add(row);
     const ok = await flush(true);
     return { online: ok };
