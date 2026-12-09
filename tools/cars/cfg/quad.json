@@ -1,0 +1,23 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/quad-bikemotion/source/TC.fbx",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/quad-bikemotion/textures",
+ "L": 2.0,
+ "fwd": "+x",
+ "findMissing": true,
+ "texStem": true,
+ "maxTex": 2048,
+ "wheelObj": "Wheel",
+ "noDefaultRoles": true,
+ "roles": [
+  [
+   "Wheel",
+   "tire"
+  ],
+  [
+   "Mat_Quad",
+   "textured"
+  ]
+ ],
+ "id": "quad",
+ "wheelMinX": 0.25
+}

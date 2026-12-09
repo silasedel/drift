@@ -1,0 +1,35 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/caterpillar-ct680/source/Caterpillar_CT680_HQ.glb",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/caterpillar-ct680/textures",
+ "scale": 1.0,
+ "L": 8.44,
+ "fwd": "-x",
+ "maxTex": 1024,
+ "drop": "hp_cab_decal|cab_dec",
+ "wheelObj": "tire_|rim_",
+ "twinObj": "(tire|rim)_back\\.00[45]",
+ "wheelMaxZ": 1.25,
+ "hubObj": "^$x",
+ "noDefaultRoles": true,
+ "roles": [
+  [
+   "glass_mat",
+   "glass"
+  ],
+  [
+   "gauges_glass",
+   "glass"
+  ],
+  [
+   ".",
+   "textured"
+  ]
+ ],
+ "id": "ct680",
+ "decimate": [
+  [
+   "truck_|hp_cab|cat_ct680_(exhaust|horn|snorkel|fender)|saddle",
+   0.5
+  ]
+ ]
+}

@@ -856,6 +856,12 @@ function instantiate(src, entry, paint) {
     if (!wheel) { wheel = new THREE.Group(); wheel.name = 'wheel_' + id; (st || hub).add(wheel); }
     hub.userData.rest = hub.position.clone();
     hubs.push(hub); wheels.push(wheel); if (i < 2) steer.push(st);
+    // [fun] a third axle (the tandem truck's trailing axle, prep.py twinObj): twin_XX rides with its hub and copies wheel_XX's spin
+    const tw = find('twin_' + id);
+    if (tw) {
+      hub.attach(tw); const q0 = tw.quaternion.clone(), qs = new THREE.Quaternion(), ax = new THREE.Vector3(1, 0, 0);
+      tw.updateMatrix = function () { this.quaternion.copy(q0).multiply(qs.setFromAxisAngle(ax, wheel.rotation.x)); THREE.Object3D.prototype.updateMatrix.call(this); };
+    }
   });
   // [cam] a caliper hung under the spinning wheel node (the C6's GLB) turned with the wheel on screen: it moves to the wheel's
   // carrier (hub / knuckle), keeping where it sits, so it stays put while the wheel turns past it (as on a real car)

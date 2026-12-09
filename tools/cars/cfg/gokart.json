@@ -1,0 +1,35 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/go-kart/source/b38770b6f84d47c48e22753644d09784.obj",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/go-kart/textures",
+ "L": 1.75,
+ "fwd": "-y",
+ "up": "-y",
+ "maxTex": 2048,
+ "islandWheels": ".",
+ "tyreR": [
+  0.1,
+  0.2
+ ],
+ "noDefaultRoles": true,
+ "roles": [
+  [
+   "phongE2SG",
+   "textured"
+  ],
+  [
+   "phongE1SG",
+   "textured"
+  ]
+ ],
+ "tex": {
+  "phongE1SG": {
+   "base": "body_msh_albedo",
+   "normal": "body_msh_normal"
+  },
+  "phongE2SG": {
+   "base": "wheels_msh_albedo",
+   "normal": "wheels_msh_normal"
+  }
+ },
+ "id": "gokart"
+}

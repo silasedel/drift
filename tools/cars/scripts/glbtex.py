@@ -1,4 +1,4 @@
-# glbtex.py <car.glb> [--max 1024] [--max-normal 1024] [--q 88]: shrink the textures inside a prepared car GLB.
+# glbtex.py <car.glb> [--max 1024] [--max-normal 1024] [--q 88] [--opaque]: shrink the textures inside a prepared car GLB.
 # Every image is scaled to fit --max (normal maps --max-normal), and stored as JPEG unless it really uses its alpha
 # channel (then optimized PNG). Rewrites the GLB in place; buffers are repacked. Needs Pillow.
 import json, struct, sys, io
@@ -19,6 +19,12 @@ normal_imgs = set()
 for m in j.get('materials', []):
     t = m.get('normalTexture')
     if t: normal_imgs.add(j['textures'][t['index']]['source'])
+# --opaque: an image only opaque materials use keeps no alpha channel (a source map with alpha 0 everywhere read as see-through)
+OPQ = '--opaque' in args; alpha_imgs = set()
+for m in j.get('materials', []):
+    if m.get('alphaMode', 'OPAQUE') != 'OPAQUE':
+        for t in [m.get('pbrMetallicRoughness', {}).get('baseColorTexture'), m.get('emissiveTexture')]:
+            if t: alpha_imgs.add(j['textures'][t['index']]['source'])
 new_data = {}
 before = after = 0
 for i, im in enumerate(j.get('images', [])):
@@ -28,7 +34,7 @@ for i, im in enumerate(j.get('images', [])):
     lim = MAXN if i in normal_imgs else MAX
     if max(img.size) > lim:
         k = lim / max(img.size); img = img.resize((max(1, round(img.width * k)), max(1, round(img.height * k))), Image.LANCZOS)
-    alpha = img.mode in ('RGBA', 'LA') and img.getextrema()[-1][0] < 250
+    alpha = img.mode in ('RGBA', 'LA') and img.getextrema()[-1][0] < 250 and not (OPQ and i not in alpha_imgs)
     out = io.BytesIO()
     if alpha:
         img.save(out, 'PNG', optimize=True); mime = 'image/png'

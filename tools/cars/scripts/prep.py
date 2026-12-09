@@ -78,6 +78,7 @@ def me_co(me):
 FW = CFG.get('fwd', '-y')
 R = {'-y': Matrix.Rotation(math.pi, 4, 'Z'), '+y': Matrix.Identity(4), '+x': Matrix.Rotation(math.pi / 2, 4, 'Z'), '-x': Matrix.Rotation(-math.pi / 2, 4, 'Z')}[FW]
 if CFG.get('up') == 'y': R = R @ Matrix.Rotation(math.pi / 2, 4, 'X')
+if CFG.get('up') == '-y': R = R @ Matrix.Rotation(-math.pi / 2, 4, 'X')   # [fun] modelled with -Y up
 allmin = np.array([1e9] * 3); allmax = -allmin
 for it in items:
     it['me'].transform(R); c = me_co(it['me'])
@@ -149,7 +150,8 @@ if CFG.get('islandWheels'):
         tyres = []
         for iid, (mn, mx, f) in box.items():
             ry = 0.5 * (mx[1] - mn[1]); rz = 0.5 * (mx[2] - mn[2]); xc = 0.5 * (mn[0] + mx[0])
-            if 0.22 < rz < 0.42 and abs(ry - rz) < 0.12 * rz and mn[2] - allmin[2] < 0.06 and abs(xc - cx) > 0.25 * W_ and (mx[0] - mn[0]) < 0.45:
+            r0_, r1_ = CFG.get('tyreR', [0.22, 0.42])   # [fun] small wheels (kart, golf cart): the tyre radius band per car
+            if r0_ < rz < r1_ and abs(ry - rz) < 0.12 * rz and mn[2] - allmin[2] < 0.06 and abs(xc - cx) > 0.25 * W_ and (mx[0] - mn[0]) < 0.45:
                 tyres.append((iid, mn, mx))
         log('islandWheels: tyre islands', len(tyres))
         sel = {}
@@ -162,7 +164,7 @@ if CFG.get('islandWheels'):
         taken = set().union(*sel.values()) if sel else set()
         for q, jids in sel.items():
             keep_ = np.isin(isl, list(jids)); m2 = me0.copy(); bm = bmesh.new(); bm.from_mesh(m2); bm.faces.ensure_lookup_table()
-            bmesh.ops.delete(bm, geom=[f for f in bm.faces if not keep_[f.index]], context='FACES'); bm.to_mesh(m2); bm.free(); m2.update()
+            bmesh.ops.delete(bm, geom=[f for f in bm.faces if not keep_[f.index]], context='FACES'); bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS'); bm.to_mesh(m2); bm.free(); m2.update()   # [fun] no stray loose vertices in the wheel's bounds
             c2 = me_co(m2); i2 = dict(it); i2['me'] = m2; i2['min'] = c2.min(0); i2['max'] = c2.max(0); i2['name'] = 'wheel_island_' + q; i2['tag'] = it['tag'] + '/wheel_' + q; i2['islandWheel'] = True; extra_.append(i2)
         if taken:
             kill_ = np.isin(isl, list(taken)); bm = bmesh.new(); bm.from_mesh(me0); bm.faces.ensure_lookup_table()
@@ -201,19 +203,22 @@ def quad(it):
     c = 0.5 * (it['min'] + it['max'])
     return ('F' if c[1] > cy else 'R') + ('L' if c[0] < cx else 'R')
 WID = ['FL', 'FR', 'RL', 'RR']
-wheels = {w: [] for w in WID}; hubs = {w: [] for w in WID}; body = []
+wheels = {w: [] for w in WID}; hubs = {w: [] for w in WID}; body = []; twins = {w: [] for w in WID}
+TWIN = rx(CFG.get('twinObj'))   # [fun] a third axle (a tandem truck's trailing axle): its parts spin on twin_XX, a copy of wheel_XX's spin
 for it in items:
+    if it['kind'] == 'wheel' and TWIN and TWIN.search(it['full']):
+        twins[quad(it)].append(it); it['kind'] = 'twin'; continue
     if it['kind'] == 'wheel':
         # a wheel part must sit in a corner and near the ground
-        if it['max'][2] - allmin[2] > 0.95 or abs(0.5 * (it['min'][0] + it['max'][0]) - cx) < 0.4:
+        if not it.get('islandWheel') and (it['max'][2] - allmin[2] > CFG.get('wheelMaxZ', 0.95) or abs(0.5 * (it['min'][0] + it['max'][0]) - cx) < CFG.get('wheelMinX', 0.4)):   # [fun] a narrow quad: wheelMinX
             it['kind'] = 'body'; body.append(it); log('wheel-named part kept in body:', it['tag']); continue
-        wheels[quad(it)].append(it)
+        q_ = quad(it); wheels['RL' if CFG.get('monoRear') and q_[0] == 'R' else q_].append(it)   # [fun] monoRear: one rear wheel on the centre line (a trike) spins as RL; RR is an empty twin node
     elif it['kind'] == 'hub':
         if it['max'][2] - allmin[2] > 0.95 or abs(0.5 * (it['min'][0] + it['max'][0]) - cx) < 0.4:
             it['kind'] = 'body'; body.append(it); continue
         hubs[quad(it)].append(it)
     else: body.append(it)
-have_wheels = all(len(wheels[w]) for w in WID)
+have_wheels = all(len(wheels[w]) for w in WID if not (CFG.get('monoRear') and w == 'RR'))
 log('wheel parts', {w: len(wheels[w]) for w in WID}, 'hub parts', {w: len(hubs[w]) for w in WID}, 'body', len(body))
 if not have_wheels:
     for w in WID:
@@ -223,7 +228,8 @@ if not have_wheels:
 wc = {}; wr = {}; ww = {}
 if have_wheels:
     for w in WID:
-        mn = np.min([it['min'] for it in wheels[w]], 0); mx = np.max([it['max'] for it in wheels[w]], 0)
+        ws_ = wheels[w] or wheels['RL']
+        mn = np.min([it['min'] for it in ws_], 0); mx = np.max([it['max'] for it in ws_], 0)
         wc[w] = 0.5 * (mn + mx); wr[w] = 0.25 * ((mx[1] - mn[1]) + (mx[2] - mn[2])); ww[w] = float(mx[0] - mn[0])
         log('wheel', w, 'c', np.round(wc[w], 4), 'r', round(float(wr[w]), 4), 'ry', round(float(mx[1] - mn[1]) / 2, 4), 'rz', round(float(mx[2] - mn[2]) / 2, 4), 'w', round(ww[w], 4))
     ground = float(np.mean([wc[w][2] - wr[w] for w in WID]))
@@ -285,7 +291,7 @@ def role_of(tag, matname, kind):
     s = ('kind=' + kind + '|' + matname) if CFG.get('roleOn') == 'mat' else (tag + '|' + matname)
     for r_, role in ROLES:
         if r_.search(s): return role
-    return 'wheel' if kind == 'wheel' else ('caliper' if kind == 'hub' else 'misc')
+    return 'wheel' if kind in ('wheel', 'twin') else ('caliper' if kind == 'hub' else 'misc')
 
 def principled(m):
     if not m or not m.use_nodes or not m.node_tree: return None
@@ -481,7 +487,7 @@ def retag(it):
 items = [it for it in items if retag(it)]
 body = [it for it in body if it in items]
 for w in WID:
-    wheels[w] = [it for it in wheels[w] if it in items]; hubs[w] = [it for it in hubs[w] if it in items]
+    wheels[w] = [it for it in wheels[w] if it in items]; hubs[w] = [it for it in hubs[w] if it in items]; twins[w] = [it for it in twins[w] if it in items]
 
 # ---------------------------------------------------------------- build objects + join
 for o in list(sc.objects): bpy.data.objects.remove(o, do_unlink=True)
@@ -732,6 +738,8 @@ if have_wheels:
         par = hub
         if w[0] == 'F': par = empty('steer_' + w, (0, 0, 0), hub)
         wn = empty('wheel_' + w, (0, 0, 0), par)        # the node the game spins; its meshes hang below it
+        if not wheels[w]:
+            wheel_info[w] = dict(wheel_info['RL']); log('wheel', w, 'empty (monoRear)'); continue
         wo = join(wheels[w], 'wheelmesh_' + w)
         wo.data.transform(Matrix.Translation(-c)); wo.parent = wn
         # the source wheel may carry camber / toe: spinning it about X would then sweep a cone (visible wobble). Find the true axle
@@ -836,6 +844,12 @@ if have_wheels:
             if w in axleQ: ho.data.transform(axleQ[w])                  # keep the caliper where it was once the hub node carries the tilt
             ho.parent = par; wheel_tris += tris(ho)   # front: under steer_XX (yaws, does not spin)
             hc = me_co(ho.data); wheel_info[w]['hubBox'] = [np.round(hc.min(0), 3).tolist(), np.round(hc.max(0), 3).tolist()]
+
+    for w in WID:
+        if not twins[w]: continue
+        mn = np.min([it['min'] for it in twins[w]], 0); mx = np.max([it['max'] for it in twins[w]], 0); c = Vector([float(v) for v in 0.5 * (mn + mx)])
+        tn = empty('twin_' + w, c); to = join(twins[w], 'wheelmesh_' + w + '_twin'); to.data.transform(Matrix.Translation(-c)); to.parent = tn
+        wheel_tris += tris(to); log('twin', w, 'c', np.round(np.array(c), 3), 'parts', len(twins[w]))
 
 # drop empty material slots on every mesh
 for o in sc.objects:

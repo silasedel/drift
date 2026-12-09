@@ -1,0 +1,67 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/breaking-bad-rv/source/x/RV.fbx",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/breaking-bad-rv/textures",
+ "L": 7.3,
+ "fwd": "-y",
+ "findMissing": true,
+ "texStem": true,
+ "maxTex": 2048,
+ "islandWheels": ".",
+ "tyreR": [
+  0.3,
+  0.55
+ ],
+ "noDefaultRoles": true,
+ "roles": [
+  [
+   "Glass",
+   "glass"
+  ],
+  [
+   "LightRed",
+   "glass_red"
+  ],
+  [
+   "Light",
+   "lamp"
+  ],
+  [
+   "Metal",
+   "chrome"
+  ],
+  [
+   "Tire",
+   "tire"
+  ],
+  [
+   "Material.002",
+   "textured"
+  ],
+  [
+   "Material.003",
+   "textured"
+  ]
+ ],
+ "tex": {
+  "Glass": {
+   "base": "Rc1_Glass.001_AlbedoTransparency",
+   "normal": "Rc1_Glass.001_Normal"
+  },
+  "Material.002": {
+   "base": "Rc1_Material.002_AlbedoTransparency",
+   "normal": "Rc1_Material.002_Normal"
+  },
+  "Material.003": {
+   "base": "Rc1_Material.003_AlbedoTransparency",
+   "normal": "Rc1_Material.003_Normal"
+  },
+  "Metal": {
+   "base": "Rc1_Metal.001_AlbedoTransparency",
+   "normal": "Rc1_Metal.001_Normal"
+  },
+  "Tire": {
+   "normal": "Rc1_Tire.001_Normal"
+  }
+ },
+ "id": "rv"
+}

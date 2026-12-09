@@ -1,0 +1,42 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2018-polaris-slingshot-grand-touring-le/source/Slingshot_Grand_Touring_LE_2018.glb",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2018-polaris-slingshot-grand-touring-le/textures",
+ "scale": 1.0,
+ "L": 3.99,
+ "fwd": "-y",
+ "maxTex": 1024,
+ "drop": "logo|badge|decal|^.*/CA(mirror|windshield)|canada_cowling|Slingshade|Ripper_Tall|Inactive native",
+ "wheelObj": "S_Hub|S_Tire|Misc_TRIs / 1\\|",
+ "notWheel": "steering_wheel|wheel_wells",
+ "hubObj": "^$x",
+ "monoRear": true,
+ "wheelMinX": 0.0,
+ "noAxleFix": true,
+ "noDiscSplit": true,
+ "noDefaultRoles": true,
+ "roles": [
+  [
+   "SlingshadeGlass|\\|Glass \\[|Windscreen|rear_lights_glass",
+   "glass"
+  ],
+  [
+   "Tire \\[",
+   "tire"
+  ],
+  [
+   "CloudGrey",
+   "paint"
+  ],
+  [
+   ".",
+   "textured"
+  ]
+ ],
+ "id": "slingshot",
+ "decimate": [
+  [
+   ".",
+   0.5
+  ]
+ ]
+}

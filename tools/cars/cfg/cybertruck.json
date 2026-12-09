@@ -1,0 +1,69 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/fortnite-cybertruck/source/x/Cyber Truck.obj",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/fortnite-cybertruck/textures",
+ "L": 5.683,
+ "fwd": "-y",
+ "maxTex": 2048,
+ "wheelObj": "325_",
+ "noDefaultRoles": true,
+ "roles": [
+  [
+   "Glass",
+   "glass"
+  ],
+  [
+   "Chassis",
+   "textured"
+  ],
+  [
+   "Interior",
+   "interior"
+  ],
+  [
+   "Rim",
+   "rim"
+  ],
+  [
+   "Tire",
+   "tire"
+  ],
+  [
+   "Rubber",
+   "plastic"
+  ],
+  [
+   "Steel",
+   "paint"
+  ],
+  [
+   "TruckBed",
+   "plastic"
+  ],
+  [
+   "Material.007",
+   "under"
+  ]
+ ],
+ "tex": {
+  "Chassis": {
+   "base": "T_future_Chassis_BC",
+   "normal": "T_future_Chassis_N"
+  },
+  "Interior": {
+   "base": "T_Interior_Future_BC",
+   "normal": "T_Interior_Future_N"
+  },
+  "Rim": {
+   "base": "T_Rim_RL153_BC",
+   "normal": "T_Rim_RL153_N"
+  },
+  "Tire": {
+   "base": "T_Tire_RL153_BC",
+   "normal": "T_Tire_RL153_N"
+  },
+  "TruckBed": {
+   "base": ""
+  }
+ },
+ "id": "cybertruck"
+}

@@ -1,0 +1,45 @@
+{
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/club-car-onward-4-passenger-ptv/source/onward_4_passenger_ptv_non_lifted.glb",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/club-car-onward-4-passenger-ptv/textures",
+ "L": 2.96,
+ "fwd": "+x",
+ "findMissing": true,
+ "texStem": true,
+ "maxTex": 1024,
+ "roles": [
+  [
+   "ClubCar_10$",
+   "tire"
+  ],
+  [
+   "ClubCar_49$",
+   "rim"
+  ],
+  [
+   "glass|window|clear",
+   "glass"
+  ],
+  [
+   ".",
+   "textured"
+  ]
+ ],
+ "noDefaultRoles": true,
+ "decimate": [
+  [
+   "^(?!.*ClubCar_1(4[4-9]|5[0-5])).*$",
+   0.4
+  ],
+  [
+   "ClubCar_1(4[4-9]|5[0-5])\\|.*ClubCar_10",
+   0.2
+  ],
+  [
+   "ClubCar_1(4[4-9]|5[0-5])\\|.*ClubCar_49",
+   0.8
+  ]
+ ],
+ "id": "golfcart",
+ "wheelObj": "ClubCar_1(4[4-9]|5[0-5])",
+ "wheelMinX": 0.25
+}

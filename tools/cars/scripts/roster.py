@@ -224,3 +224,10 @@ try:
 except ImportError:
     pass
 # ---- [c3] end
+# ---- [fun] FUN class: kei truck, golf cart, kart, quad, Cybertruck, RV (roster_fun.py)
+try:
+    import roster_fun as _fn, sys as _sys
+    _fn.merge(_sys.modules[__name__])
+except ImportError:
+    pass
+# ---- [fun] end
