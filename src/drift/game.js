@@ -22,7 +22,8 @@ import { MAPS, MAP_ORDER } from './maps.js';
 import { isLapMap, fmtLap } from './leaderboard.js';   // [lap] circuits are timed by the lap
 import { prepareMap, updateCones, resetCones, collideSolids } from './world.js';
 import { impactsFor } from './impacts.js';   // [coll]
-import { overWater, startFall, stepFall, syncFall, watchFall, fallCamera } from './waterfall.js';   // [coll] off the quay / jetty into the water
+import { overWater, startFall, stepFall, syncFall, watchFall, fallCamera } from './waterfall.js';
+import { startTip, stepTip, syncTip, tipCamera } from './lava_tip.js';   // [lava2] over the chasm's broken edge: the car tips about it and falls in   // [coll] off the quay / jetty into the water
 import { Vehicle, edgeRisk } from './vehicle.js';
 import { buildSpec, ratings, FALLBACK_CAR } from './cars.js';
 import { Scoring } from './scoring.js';
@@ -910,7 +911,7 @@ export class Game {
 
   resetCar() {
     // [respawn] the R key: the same rule as an off-track respawn (respawnS: 10 m before the last point on the course)
-    const R = this.run; if (R) { R.sink = null; R.fall = null; R.roll = null; R.offT = 0; R.stuckT = 0; R.near = null; R.stk = null; R.lava = null; R.onJump = null; }   // [qa] R while sinking / fading off the edge: the pending respawn must not drag the car back down
+    const R = this.run; if (R) { R.sink = null; R.fall = null; R.tip = null; R.roll = null; R.offT = 0; R.stuckT = 0; R.near = null; R.stk = null; R.lava = null; R.onJump = null; }   // [qa] R while sinking / fading off the edge: the pending respawn must not drag the car back down
     this.placeOnRoad(this.respawnS()); this.scoring.lose('RESET'); this.cam.init = false; this.fade = 0.6;
     this.skids && [0, 1, 2, 3].forEach((i) => this.skids.lift(i));
     this.damage && this.damage.reset();   // [dmg] R: a fresh car
@@ -940,6 +941,7 @@ export class Game {
     const WF = def.waterFall;
     // [coll] now a rigid-body fall: over the edge it tips, falls, splashes and sinks (waterfall.js); the old sink below stays for safety
     if (watchFall(this, dt)) return;
+    if (R.tip && R.sink == null) { if (R.tip.t > 6) this.respawnToTrack(R.tip.H.back); return; }   // [lava2] on its way into the chasm (it sets R.sink in the melt); never stuck there
     // [offroad] rolled over: once it has come to rest (still 1 s, or 6 s at most) a short fade and back on the course
     if (R.roll && R.roll.tumble) { const T = R.roll.tumble; this.fade = Math.max(this.fade, Math.min(1, Math.max((T.still - 0.5) / 0.5, (T.t - 5.5) / 0.5))); if (R.roll.done) this.respawnToTrack(); return; }
     if (WF && R.sink == null) { const wY = overWater(this, WF); if (wY !== null) { startFall(this, wY); return; } }
@@ -1023,7 +1025,7 @@ export class Game {
   // In the air the tires have no grip and the attitude it left with is held, easing toward the flight path; it lands with a
   // thump scaled by the closing speed. Called once per physics step, before v.step; airPost after it.
   airStep(v, road) {
-    const def = MAPS[this.mapId]; if (!def || !(def.air || (def.air !== false && this.level.terrain)) || (this.run && (this.run.fall || this.run.sink != null))) { if (this._air) this._air.live = false; return null; }
+    const def = MAPS[this.mapId]; if (!def || !(def.air || (def.air !== false && this.level.terrain)) || (this.run && (this.run.fall || this.run.tip || this.run.sink != null))) { if (this._air) this._air.live = false; return null; }   // [lava2] run.tip
     // a car half over the crack stands on the wheels that are still on the slab (the others hang): the slab's plane, not a
     // nose-dive into the crack, until the last wheel leaves the edge
     const wy = this._wy, wh = this._wh || [0, 0, 0, 0], nh = wh[0] + wh[1] + wh[2] + wh[3], A0 = this._air;
@@ -1037,6 +1039,7 @@ export class Game {
     A.x = v.x; A.z = v.z;
     if (!def.air) return this.axleAir(v, A);   // [ledge] terrain maps: the body on its two axles (the jump maps keep their tuned model below)
     const PIT = road.holes ? road.inHole(v.hintS, v.t || 0) : null; A.pit = !!(PIT && PIT.pit); A.pitNear = A.pit || this.inPit(v.hintS, v.t || 0, 1.8);   // [isl5] over the chasm: nothing holds the car up (no hanging wheels, no touchdown on the lanes' plane)
+    if (A.pit && this.run) { startTip(this, PIT, A); return null; }   // [lava2] its centre of mass past the broken edge: it tips over the lip and falls in (lava_tip.js), never a flat drop
     if (A.pit && !A.on) { A.on = true; A.t = 0; A.sF = v.slopeF; A.sR = v.slopeR; A.vy = Math.min(A.vy, 0); }
     // the ground's vertical speed under the car: differenced, except across a step in it (the edge of the crack, a wheel
     // dropping over the slab's end), where it is the slope ahead along the car's path
@@ -1123,7 +1126,7 @@ export class Game {
       if (!_S.hole && _S.y > A.y + 0.12) { v.x = x0; v.z = z0; v.vx *= -0.12; v.vz *= -0.12; v.r *= 0.4; v.hardHit(clamp(sp * 0.25, 2, 8)); this.shake = Math.max(this.shake || 0, 0.5); this.audio.play && this.audio.play('crash', { intensity: clamp(sp / 25, 0.3, 0.9), pos: { x: fx, y: A.y, z: fz } }); }
     }
     // the edge lip: a wheel on its rising face. At a crawl it holds the wheel (the car cannot creep over it); faster, the car
-    // rides up it with a jolt (a share of the wheel's outward speed lost once per crossing) and the vertical model hops it.
+    // rides up it with a jolt (a share of the wheel's outward speed lost once per crossing) and rolls over it on its own ground [hop].
     const L = road.lip; if (!L || A.on) return;
     const sh = Math.sin(v.h), ch = Math.cos(v.h), wp = v.wp, m = v.S.mass, st = this._lipSt || (this._lipSt = [0, 0, 0, 0]);
     for (let i = 0; i < 4; i++) {
@@ -1138,7 +1141,7 @@ export class Game {
       const deck = !!(road.opts.edgeLipU && road.opts.edgeLipU(_S.s, d) !== null);   // [isl4] the jetty's timber wheel guard: it shakes where it is hit
       if (deck && !st[i] && road.opts.onEdgeHit) { road.opts.onEdgeHit(px, pz, vn); if (v.speed < 3.2 && this.audio.play) this.audio.play('wood', { intensity: clamp(0.15 + vn * 0.15, 0.1, 0.4), pos: { x: px, y: v.y || 0, z: pz } }); }
       if (v.speed < 3.2) dv = vn;                                                  // a crawl: the lip stops the wheel
-      else if (!st[i]) { dv = Math.min(vn, 0.35 + 0.08 * vn); A.on = true; A.t = 0; A.sF = v.slopeF; A.sR = v.slopeR + (sd ? -1 : 1) * 0.04; A.vy = Math.max(A.vy, clamp(0.25 + vn * 0.18, 0, 1.4)); this.shake = Math.max(this.shake || 0, clamp(0.08 + vn * 0.03, 0, 0.35)); this.audio.play && this.audio.play(deck ? 'wood' : 'scrape', { intensity: clamp(0.08 + vn * (deck ? 0.08 : 0.02), 0.05, deck ? 0.9 : 0.3), pos: { x: px, y: v.y || 0, z: pz } }); }   // over it: a jolt, and the lip kicks the car up a little; [isl4] on the jetty a timber thud
+      else if (!st[i]) { dv = Math.min(vn, 0.35 + 0.08 * vn); this.shake = Math.max(this.shake || 0, clamp(0.08 + vn * 0.03, 0, 0.35)); this.audio.play && this.audio.play(deck ? 'wood' : 'scrape', { intensity: clamp(0.08 + vn * (deck ? 0.08 : 0.02), 0.05, deck ? 0.9 : 0.3), pos: { x: px, y: v.y || 0, z: pz } }); }   // over it: a jolt; [isl4] on the jetty a timber thud. [hop] no vertical kick: the lip is in the wheel's ground (road.surface), so the tire rolls up and over it and the body rises only as far as the ground under it does; the kick (A.on, up to 1.4 m/s up, once per wheel per crossing) threw the car off all four wheels (8-16 cm, no grip for 0.2-0.5 s) even at 20 km/h
       st[i] = 1;
       if (dv > 0) { const J = dv * k; v.vx -= J * nx / m; v.vz -= J * nz / m; v.r += rn * J / v.Iz; }
     }
@@ -1209,13 +1212,14 @@ export class Game {
   // [isl5] the chasm's hole at (s, t), its band widened by pad metres; null elsewhere
   inPit(s, t, pad = 0) {
     const road = this.level.road; if (!road || !road.holes) return null; const w = this.level.track.wrap(s);
-    for (const h of road.holes) if (h.pit && w > h.s0 - pad && w < h.s1 + pad && (h.half || h.t0 == null ? Math.abs(t) < (h.half ? h.half(Math.min(h.s1 - 0.5, Math.max(h.s0 + 0.5, w))) : h.t1) + pad : t > h.t0 - pad && t < h.t1 + pad)) return h;   // [ring2] a one-sided pit (t0..t1, no half): THE RING's bite
+    for (const h of road.holes) if (h.pit && w > h.s0 - pad && w < h.s1 + pad && (h.half || h.t0 == null ? Math.abs(t) < (h.edge ? h.edge(Math.min(h.s1 - 0.5, Math.max(h.s0 + 0.5, w)), t < 0 ? -1 : 1) : h.half ? h.half(Math.min(h.s1 - 0.5, Math.max(h.s0 + 0.5, w))) : h.t1) + pad : t > h.t0 - pad && t < h.t1 + pad)) return h;   // [ring2] a one-sided pit (t0..t1, no half): THE RING's bite
     return null;
   }
   // [score2] the scoring zones, each a x2 drift: DOCK DRIFT on a timber deck (Volcano Island's 'bridge2' run: the Needle),
   // [isl-tube] TUBE DRIFT through the glass tube's long curve (track.tube.c0..c1), DAM DRIFT on Sakura Pass's dam crest (tag 'dam'), with the car on the deck / crest. null elsewhere.
   scoreZone(v) {
     const tr = this.level.track, road = this.level.road; if (!tr || !tr.tags || !road) return null;
+    if (this.mapId === 'ring') { const V = this.level.ringVoid; return V && V.inVoid(v.hintS) ? 'void' : null; }   // [void2] over the Breach: VOID DRIFT x2
     const want = this.mapId === 'island' ? 'bridge2' : this.mapId === 'sakura' ? 'dam' : null; if (!want) return null;
     if (!this._zones || this._zones.tr !== tr) this._zones = { tr, list: tr.tags.filter((g) => g.tag === 'bridge2' || g.tag === 'dam') };
     const w = tr.wrap(v.hintS), Zt = tr.tube, tube = !!(Zt && Zt.c0 != null && w > Zt.c0 - 2 && w < Zt.c1 + 2), on = tube || this._zones.list.some((g) => g.tag === want && w > g.s0 - 2 && w < g.s1 + 2);   // [isl-tube] TUBE DRIFT: the glass tube's long curve
@@ -1227,7 +1231,7 @@ export class Game {
   // the melt) counts like going into the sea: the chain is lost, the screen fades while it sinks, and the car is put back
   // on the road before the split (the same R.sink path as waterFall in watchOffTrack).
   pitFall(v) {
-    const road = this.level.road, R = this.run; if (!R || R.sink != null || R.fall || !road.holes) return;
+    const road = this.level.road, R = this.run; if (!R || R.sink != null || R.fall || R.tip || !road.holes) return;   // [lava2] R.tip: the tip takes it in
     const H = this.inPit(v.hintS, v.t || 0, 1.8); if (!H) return;   // the pit, or down against its walls (the torn edge is wider than the smooth lens)
     if ((v.y ?? 0) > this.level.track.y(v.hintS) - 1.0) return;
     R.sink = 0; R.sinkS = H.back; R.sinkY = v.y ?? 0; R.offT = 0; R.lava = { y: v.y ?? 0, vy: this._air ? Math.min(0, this._air.vy) : 0, top: this.level.track.y(v.hintS) - (H.lavaDepth || 5), hit: false };
@@ -1240,7 +1244,7 @@ export class Game {
   // Public: dev rigs and the island crack reuse it.
   respawnToTrack(s) {
     const road = this.level.road, R = this.run; if (!road) return;
-    if (R) { R.fall = null; R.near = null; R.lava = null; R.sink = null; R.offT = 0; R.stuckT = 0; R.stk = null; R.onJump = null; R.roll = null; }   // [offroad] R.roll; [coll] [off]; [isl5] out of the chasm's melt; [respawn] every pending trigger starts over
+    if (R) { R.fall = null; R.tip = null; R.near = null; R.lava = null; R.sink = null; R.offT = 0; R.stuckT = 0; R.stk = null; R.onJump = null; R.roll = null; }   // [offroad] R.roll; [coll] [off]; [isl5] out of the chasm's melt; [respawn] every pending trigger starts over
     const S = this.placeOnRoad(this.respawnS(s));
     if (this.scoring && R && !R.free) this.scoring.lose('OFF TRACK');
     this.skids && [0, 1, 2, 3].forEach((k) => this.skids.lift(k)); this.cam.init = false; this.fade = 1; this.damage && this.damage.reset(); this.syncCar(0);   // [dmg] respawned clean
@@ -1302,6 +1306,7 @@ export class Game {
     while (this.acc >= H) {
       this.acc -= H;
       if (this.run && this.run.fall) { stepFall(this, H); continue; }   // [coll] over the edge: a falling / sinking body
+      if (this.run && this.run.tip) { stepTip(this, H); if (this.run.tip) continue; }   // [lava2] tipping over the chasm's lip, falling, sinking in the melt (null again: it came back onto the lane)
       if (this.run && this.run.sink != null) {   // [lead] sinking: no driving, the water slows the car and pulls it down nose-first
         const R = this.run, k = R.sink, dr = Math.exp(-2.6 * H);
         v.vx *= dr; v.vz *= dr; v.r *= dr; v.x += v.vx * H; v.z += v.vz * H;
@@ -1413,7 +1418,7 @@ export class Game {
     v.updateBody(dt);
     const LP = this.run && this.run.lava;   // [isl5] into the chasm: it drops to the melt, splashes, and sinks slowly into it glowing
     if (LP && this.run.sink != null) { LP.vy = LP.y > LP.top ? LP.vy - 9.81 * dt : -0.45; LP.y += LP.vy * dt; if (!LP.hit && LP.y <= LP.top) { LP.hit = true; this.level._chasmFx && this.level._chasmFx.splash(v.x, LP.top, v.z); this.audio.play && this.audio.play('crash', { intensity: 0.7 }); } v.y = LP.y; v.vx *= Math.exp(-3 * dt); v.vz *= Math.exp(-3 * dt); }
-    else if (!(this.run && (this.run.fall || (this.run.roll && this.run.roll.tumble)))) v.y = this._air && this._air.live ? this._air.y : damp(v.y ?? v.groundY, v.groundY ?? 0, 30, dt);   // [coll] (the fall sets its own height); [isl4] the vertical model's height on `air` maps   [axlefix] a tumble sets its own height (the body's): the air model's, frozen, held the car up
+    else if (!(this.run && (this.run.fall || this.run.tip || (this.run.roll && this.run.roll.tumble)))) v.y = this._air && this._air.live ? this._air.y : damp(v.y ?? v.groundY, v.groundY ?? 0, 30, dt);   // [coll] (the fall sets its own height); [isl4] the vertical model's height on `air` maps   [axlefix] a tumble sets its own height (the body's): the air model's, frozen, held the car up
     if (this._air && this._air.live) this.airFrame(dt, v);
     // feedback
     if (v.propJolt) { this.shake = Math.max(this.shake, v.propJolt); if (v.propJolt > 0.2 && this.remote && this.remote.haptic) this.remote.haptic(Math.round(30 + v.propJolt * 160)); v.propJolt = 0; }   // [pg2] a heavy tire stack hit (propphys.js _carHit): a short jolt
@@ -1451,6 +1456,7 @@ export class Game {
     if (RL && RL.tumble) { const [f, up, r] = RL.tumble.M, c = RL.tumble.c, h = v.S.cgH ?? 0.47; _m4r.makeBasis(_v3a.set(r[0], r[1], r[2]), _v3b.set(up[0], up[1], up[2]), _v3c.set(-f[0], -f[1], -f[2])); M.root.quaternion.setFromRotationMatrix(_m4r); M.root.position.set(c[0] - up[0] * h, c[1] - up[1] * h, c[2] - up[2] * h); }
     if (M.body) { M.body.rotation.x = -v.pitch; M.body.rotation.z = v.roll; }
     if (this.run && this.run.fall) syncFall(this);   // [coll] tumbling / sinking attitude
+    if (this.run && this.run.tip) syncTip(this);   // [lava2] tipping over the chasm's lip
     for (let i = 0; i < 4; i++) { this.wheelAng[i] -= v.spin[i] * dt; if (M.wheels[i]) M.wheels[i].rotation.x = this.wheelAng[i]; }
     if (M.steer) for (const s of M.steer) s.rotation.y = this.garageOn && this._gSteer != null ? this._gSteer : v.steer;   // [modshop] on the turntable the garage's steer (and an angle kit's preview lock) wins
     const night = MAPS[this.mapId] && MAPS[this.mapId].night;
@@ -1473,6 +1479,7 @@ export class Game {
   updateCamera(dt, t) {
     { const st = this.state, h = this.cam.mode === 'hood' && this.model && !this.garageOn && st !== 'title' && st !== 'menu' && st !== 'results' && st !== 'boot' && !(this.run && this.run.fall); if (this.model) insideGlass(this.model, h && !hoodEye(this.model).open); }   // [cam] the cabin glass thinned while the camera sits behind it
     if (this.run && this.run.fall && fallCamera(this, dt)) return;   // [coll] over the edge: the camera follows the fall and the sinking
+    if (this.run && this.run.tip && this.run.tip.t > 0.25 && tipCamera(this, dt)) return;   // [lava2] into the chasm: the camera holds above the lip and watches it go in
     const v = this.veh, cam = this.camera, C = this.cam, terrain = this.level.terrain, road = this.level.road, track = this.level.track;
     const D = (this.model && this.model.dims) || {}, hl = (D.length || 4.6) / 2, hw = (D.width || 1.9) / 2, hh = D.height || 1.3;
     // pull a point back inside the barriers (margin metres clear of them); returns how far it had to move

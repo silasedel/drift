@@ -833,7 +833,8 @@ export class Terrain {
       }
       for (const H of tr.holes || []) if (H.t0 != null && H.depth) for (let i = H.i0 - 1; i <= H.i1 + 1; i++) for (let u = 0; u < 4; u++) {   // [isl5] a pit between the lanes (the chasm): the ground falls away under it
         const f = u / 4, x0 = tr.px[i] + (tr.px[i + 1] - tr.px[i]) * f, z0 = tr.pz[i] + (tr.pz[i + 1] - tr.pz[i]) * f, h = tr.head[i], nxv = Math.cos(h), nzv = -Math.sin(h);
-        for (let t = H.t0 - 0.6; t <= H.t1 + 0.6; t += step) { const gi = Math.round((x0 + nxv * t - ox) / cell - 0.5), gj = Math.round((z0 + nzv * t - oz) / cell - 0.5); if (gi < 0 || gj < 0 || gi >= nx || gj >= nz) continue; const k = gj * nx + gi, y = tr.py[i] - H.depth; if (y < cap[k]) cap[k] = y; }
+        const hw = H.half ? H.half((i + f) * tr.ds) : 0, ta = H.half ? (hw > 0 ? -hw - 1.5 : 1e9) : H.t0 - 0.6, tb = H.half ? hw + 1.5 : H.t1 + 0.6;   // [lava2] the lens's own width (+1.5 m under the broken edge), not its widest across the whole length: the ends dug a 6.5 m trench along the outside of the road
+        for (let t = ta; t <= tb; t += step) { const gi = Math.round((x0 + nxv * t - ox) / cell - 0.5), gj = Math.round((z0 + nzv * t - oz) / cell - 0.5); if (gi < 0 || gj < 0 || gi >= nx || gj >= nz) continue; const k = gj * nx + gi, y = tr.py[i] - H.depth; if (y < cap[k]) cap[k] = y; }
       }
       const ct = new THREE.DataTexture(cap, nx, nz, THREE.RedFormat, THREE.FloatType); ct.needsUpdate = true;
       const hc = floatRT(nx, nz, { format: THREE.RedFormat });

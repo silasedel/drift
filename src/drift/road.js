@@ -564,7 +564,7 @@ export class Road {
   holeAt(i, mesh) { if (!this.holes) return false; const s = this.track.wrap((i + 0.5) * this.ds); return this.holes.some((h) => s > h.s0 && s < h.s1 && !(mesh && h.cut === 'cols')); }
   // [ring2] a hole across part of the road (cut: 'cols', THE RING's bite out of its catwalk): is the strip at t of row i in it?
   holeCols(i, t) { if (!this.holes) return false; const s = this.track.wrap((i + 0.5) * this.ds); return this.holes.some((h) => h.cut === 'cols' && s > h.s0 && s < h.s1 && t > h.t0 && t < h.t1); }
-  inHole(s, t) { if (!this.holes) return null; const w = this.track.wrap(s); return this.holes.find((h) => w > h.s0 && w < h.s1 && (h.t0 == null || (t != null && (h.half ? Math.abs(t) < h.half(w) : t > h.t0 && t < h.t1)))) || null; }   // [isl5] t0 / t1: a break across only part of the road (the chasm between two lanes)
+  inHole(s, t) { if (!this.holes) return null; const w = this.track.wrap(s); return this.holes.find((h) => w > h.s0 && w < h.s1 && (h.t0 == null || (t != null && (h.edge ? Math.abs(t) < h.edge(w, t < 0 ? -1 : 1) : h.half ? Math.abs(t) < h.half(w) : t > h.t0 && t < h.t1)))) || null; }   // [isl5] t0 / t1: a break across only part of the road (the chasm between two lanes); [lava2] edge(s, side): its drawn broken edge
   // where across the lip a point d metres past the paved edge is (0..1, or -1 off it): the map's own edge first (the jetty)
   lipU(s, i, sd, d) { if (!this.lip) return -1; if (this.opts.edgeLipU) { const r = this.opts.edgeLipU(s, d); if (r !== null) return r; } if (!this.lipOn(i, sd)) return -1; const u = (d - this.lip.at) / this.lip.w; return u > 0 && u < 1 ? u : -1; }
   lipOn(i, sd) { return !!this.lipNo && this.rw[i] > 0.5 && this.kerbW[sd][i] <= 0.05 && !this.lipNo[i]; }
@@ -973,12 +973,40 @@ export class Road {
     out.d = bestD; out.i = bi; out.s = (bi + bf) * tr.ds; out.t = bt; out.beyond = bb; out.dy = bdy;
     return out;
   }
+  // [hop] the road quad (i, i + 1) the point (x, z) is in and its fraction f along it (this._qf), solving
+  // P = (1 - f)(C_i + r_i t) + f (C_i+1 + r_i+1 t) for (f, t) by Newton from the projection; -1 if it does not settle in the
+  // projection's segment or a neighbour (the caller keeps the projection's own f)
+  quadAt(x, z, P) {
+    const tr = this.track, n = this.n, H = tr.head;
+    let i = P.i, f = P.f, t = P.t;
+    for (let hop = 0; hop < 3; hop++) {
+      if (i < 0 || i > n - 2) return -1;
+      const h0 = H[i], h1 = H[i + 1], r0x = -Math.cos(h0), r0z = Math.sin(h0), drx = -Math.cos(h1) - r0x, drz = Math.sin(h1) - r0z;
+      const Dx = tr.px[i + 1] - tr.px[i], Dz = tr.pz[i + 1] - tr.pz[i];
+      for (let k = 0; k < 4; k++) {
+        const Fx = tr.px[i] + r0x * t + f * (Dx + drx * t) - x, Fz = tr.pz[i] + r0z * t + f * (Dz + drz * t) - z;
+        const a = Dx + drx * t, b = r0x + f * drx, c = Dz + drz * t, d = r0z + f * drz, det = a * d - b * c;
+        if (Math.abs(det) < 1e-9) return -1;
+        f -= (Fx * d - b * Fz) / det; t -= (a * Fz - Fx * c) / det;
+      }
+      if (!Number.isFinite(f)) return -1;
+      if (f < -1e-4) { i--; f += 1; continue; }
+      if (f > 1 + 1e-4) { i++; f -= 1; continue; }
+      this._qf = f < 0 ? 0 : f > 1 ? 1 : f; return i;
+    }
+    return -1;
+  }
   // surface under (x,z): out { y, grip, kind, s, t, onRoad }
   surface(x, z, hint, out = {}) {
     const tr = this.track; this.project(x, z, hint, out);
     const i = out.i, f = out.f, rw = this.rw[i] + (this.rw[i + 1] - this.rw[i]) * f, at = Math.abs(out.t), sd = out.t < 0 ? 0 : 1;
-    const lift = this.lift[i] + (this.lift[i + 1] - this.lift[i]) * f, tb = Math.tan(this.bank[i] + (this.bank[i + 1] - this.bank[i]) * f);
-    let yRoad = tr.py[i] + (tr.py[i + 1] - tr.py[i]) * f + lift - out.t * tb;          // the plane of the road, carried past its edge
+    // [hop] the height comes from where the point sits in the drawn road's quad (between the cross lines at samples i and i + 1,
+    // pt()), not from its foot on the centerline polyline: on the inside of a tight bend the feet on two neighbouring segments
+    // overlap and the nearest one flips at the bisector, a jump in s of ~2 t tan(dh/2) (0.6 m at the edge of an R14 hairpin),
+    // i.e. a 5-6 cm step every 2 m on a 10 % grade: the car bunny-hopped up and down the switchbacks' inside edges
+    const q = this.quadAt(x, z, out), qi = q >= 0 ? q : i, qf = q >= 0 ? this._qf : f;
+    const lift = this.lift[qi] + (this.lift[qi + 1] - this.lift[qi]) * qf, tb = Math.tan(this.bank[qi] + (this.bank[qi + 1] - this.bank[qi]) * qf);
+    let yRoad = tr.py[qi] + (tr.py[qi + 1] - tr.py[qi]) * qf + lift - out.t * tb;          // the plane of the road, carried past its edge
     if (this.opts.yRoadAt) { const y2 = this.opts.yRoadAt(out.s, yRoad); if (y2 !== null) yRoad = y2; }   // a map's own step in the road (Sakura's drop onto the dam)
     if (this.holes && this.inHole(out.s, out.t)) { out.y = this.terrain ? this.terrain.height(x, z) : yRoad - 8; out.kind = 'dirt'; out.grip = 0.5; out.onRoad = false; out.hole = true; return out; }   // [isl4] the gap: nothing but the crack below
     out.hole = false;

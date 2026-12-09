@@ -1,5 +1,5 @@
-// [isl5] VOLCANO ISLAND: the Chasm on the final straight. The road has torn open down the middle: a lens-shaped rift up
-// to ~7 m wide and ~80 m long with a pool of molten lava 5 m down, fed by a broken lava tube that pours out of its inland
+// [isl5] VOLCANO ISLAND: the Chasm on the final straight. The road has torn open down the middle: a lens-shaped rift
+// up to 18 m wide and 80 m long ([lava2]) with a pool of molten lava 5 m down, fed by a broken lava tube that pours out of its inland
 // wall. Two lanes of 4-5 m are left either side, with no rails. Their inner edges are jagged, broken asphalt over a
 // fracture face of base course and basalt, with slabs tilted down into the gap, cracks running out across the lanes,
 // and rubble. Embers rise and a heat haze glows over the pool, and warm lights light the broken edges and the car's flank
@@ -16,18 +16,20 @@ const rnd = (k) => { const x = Math.sin(k * 127.1 + 311.7) * 43758.5453; return 
 
 export function sculptChasm(tr) {
   const g = (tr.tags || []).find((q) => q.tag === 'chasm'); if (!g) return;
-  const s0 = g.s0 + 24, s1 = g.s1 - 24, mid = (s0 + s1) / 2, hl = (s1 - s0) / 2;   // [isl5] round 6: shorter (~48 m)
-  const half = (s) => { const u = (tr.wrap(s) - mid) / hl; return Math.abs(u) >= 1 ? 0 : HALF * Math.pow(1 - u * u, 0.45); };
+  const s0 = g.s0 + 8, s1 = g.s1 - 8, mid = (s0 + s1) / 2, hl = (s1 - s0) / 2;   // [lava2] stretched: 80 m (was 48), the lens fuller toward its tips (power 0.7, was 0.45: the lanes no longer kink out at the ends)
+  const half = (s) => { const u = (tr.wrap(s) - mid) / hl; return Math.abs(u) >= 1 ? 0 : HALF * Math.pow(1 - u * u, 0.7); };
+  const C = { s0, s1, half, mid }, edge = (s, sd) => jag(C, s, sd);   // [lava2] the hole the car falls into is the drawn broken edge (jag), not the smooth lens inside it
   tr.holes = tr.holes || [];
-  tr.holes.push({ s0, s1, i0: Math.ceil(s0 / tr.ds), i1: Math.floor(s1 / tr.ds), t0: -HALF, t1: HALF, half, depth: DEPTH, pit: true, lavaDepth: LAVA, back: s0 - 34, sR: s0 - 34 });
+  tr.holes.push({ s0, s1, i0: Math.ceil(s0 / tr.ds), i1: Math.floor(s1 / tr.ds), t0: -HALF, t1: HALF, half, edge, depth: DEPTH, pit: true, lavaDepth: LAVA, back: s0 - 34, sR: s0 - 34 });
   // [isl5] round 6: the lanes bend out round it. The road's half-width follows the rift plus one narrow lane, eased in and
-  // out over ~26 m either side, so each lane is a real curve (and the shove of the eruption reads in the road's outline)
-  for (let i = Math.floor((s0 - 30) / tr.ds); i <= Math.ceil((s1 + 30) / tr.ds); i++) {
-    const s = i * tr.ds, u = s < s0 ? (s0 - s) / 26 : s > s1 ? (s - s1) / 26 : 0, e = u >= 1 ? 0 : (1 - u) * (1 - u) * (1 + 2 * u);
+  // out either side, so each lane is a real curve (and the shove of the eruption reads in the road's outline). [lava2] eased over 40 m (was 26)
+  const EZ = 40;
+  for (let i = Math.floor((s0 - EZ - 4) / tr.ds); i <= Math.ceil((s1 + EZ + 4) / tr.ds); i++) {
+    const s = i * tr.ds, u = s < s0 ? (s0 - s) / EZ : s > s1 ? (s - s1) / EZ : 0, e = u >= 1 ? 0 : (1 - u) * (1 - u) * (1 + 2 * u);
     const lens = s >= s0 && s <= s1 ? half(s) : 0, want = Math.max(lens + LANE, (HALF * 0.35 + LANE) * e);
     tr.ch.rw[i] = Math.max(tr.ch.rw[i], tr.ch.rw[i] + (want - tr.ch.rw[i]) * Math.min(1, e + (lens > 0 ? 1 : 0)));
   }
-  tr.chasm = { s0, s1, half, mid };
+  tr.chasm = { ...C, edge };
 }
 
 // the jagged line of the broken edge: |t| at s on side sd (wider than the physics' smooth lens by up to ~0.35 m)
@@ -87,14 +89,14 @@ export async function dressChasm(level, A) {
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), V = new THREE.Vector3(), S = new THREE.Vector3(), slabs = [];
   for (let k = 0; k < 64; k++) {
     const sd = k % 2 ? 1 : -1, s = C.mid + (rnd(k * 3.7) - 0.5) * (H.s1 - H.s0) * 0.85, h = C.half(s); if (h < 1.0) continue;
-    const w = 0.9 + rnd(k * 5.1) * 1.4, tilt = 0.25 + rnd(k * 7.3) * 0.5, tin = jag(C, s, sd), p = P(s, sd * (tin - 0.35 * w), -0.1 - Math.sin(tilt) * w * 0.45);
+    const w = 0.9 + rnd(k * 5.1) * 1.4, tilt = 0.35 + rnd(k * 7.3) * 0.5, th = 0.28 + rnd(k) * 0.2, tin = jag(C, s, sd), p = P(s, sd * (tin - 0.5 * w * Math.cos(tilt) - 0.06), -0.08 - 0.5 * w * Math.sin(tilt) - 0.5 * th * Math.cos(tilt));   // [lava2] hung wholly inside the broken edge and under its lip (they stood up to 0.3 m proud onto the lane, where the car drove through them)
     E.set(0, tr.heading(s) + (rnd(k * 2.2) - 0.5) * 0.4, sd * tilt + (rnd(k * 9.1) - 0.5) * 0.15); Q.setFromEuler(E);
-    M.compose(V.set(p.x, p.y, p.z), Q, S.set(w, 0.28 + rnd(k) * 0.2, 1.2 + rnd(k * 4.4) * 1.8)); slabs.push(M.clone());
+    M.compose(V.set(p.x, p.y, p.z), Q, S.set(w, th, 1.2 + rnd(k * 4.4) * 1.8)); slabs.push(M.clone());
   }
   const si = new THREE.InstancedMesh(box, slabM, slabs.length); slabs.forEach((m, k) => si.setMatrixAt(k, m)); si.castShadow = si.receiveShadow = true; si.name = 'isl5:chasm-slabs'; grp.add(si);
   const lump = new THREE.IcosahedronGeometry(0.5, 1); const rub = [];
   for (let k = 0; k < 170; k++) {
-    const s = H.s0 + rnd(k * 1.9) * (H.s1 - H.s0), sd = rnd(k * 4.1) < 0.5 ? -1 : 1, h = C.half(s), deep = k < 80, sc = deep ? 0.4 + rnd(k * 6.6) * 1.1 : 0.08 + rnd(k * 6.6) * 0.22;
+    const s = H.s0 + rnd(k * 1.9) * (H.s1 - H.s0), sd = rnd(k * 4.1) < 0.5 ? -1 : 1, h = C.half(s), deep = k < 80, sc = deep ? 0.4 + rnd(k * 6.6) * 1.1 : 0.05 + rnd(k * 6.6) * 0.09;   // [lava2] on the lanes only chips and grit (lumps up to 0.3 m stood on the lane, the car drove through them)
     if (deep && h < 0.8) continue;
     const t = deep ? (rnd(k * 3.3) - 0.5) * 2 * h * 0.8 : sd * (jag(C, s, sd) + 0.2 + rnd(k * 2.7) * 0.9), p = P(s, t, deep ? -LAVA + 0.1 : sc * 0.25);
     E.set(rnd(k) * 3, rnd(k * 2) * 6.28, rnd(k * 3) * 3); Q.setFromEuler(E); M.compose(V.set(p.x, p.y, p.z), Q, S.set(sc * 1.3, sc * 0.6, sc)); rub.push(M.clone());

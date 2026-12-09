@@ -716,6 +716,7 @@ const MUSIC_LISTS = {
   circuit: [], cota: [], outback: [],   // [outback]                                // no music: lap times, engine and ambience
 };
 // [intro] title-drop sting (startMenuMusic sting: true): intro_whoosh is loudest INTRO_PEAK s in, intro_boom hits at once
+const MASTER_TRIM = 0.6;   // [vol2] the user: everything quieter overall (-4.4 dB), the percentages unchanged
 const INTRO_STING = ['intro_whoosh', 'intro_boom'], INTRO_PEAK = 0.455;
 // slot level before the Music volume: driving sits lower so the engine stays on top
 // [music] +3 dB on all three (Dec 3: the music sat too low); the Music slider still scales these
@@ -1436,7 +1437,7 @@ export class DriftAudio {
   _applyVolumes(tc) {
     const t = this.ctx.currentTime, v = this.vol;
     const set = (p, x) => (tc ? p.setTargetAtTime(x, t, tc) : p.setValueAtTime(x, t));
-    set(this.master.gain, v.master);
+    set(this.master.gain, v.master * MASTER_TRIM);   // [vol2] the whole game quieter at the same slider
     set(this.engineBus.gain, v.engine * ENGINE_BUS_TRIM);   // [mix] the user: the engine a notch quieter at the same slider
     set(this.tireBus.gain, v.tires);
     set(this.ambBus.gain, v.tires);

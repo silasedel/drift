@@ -53,6 +53,7 @@ export const CAR_PRICE = {
   veloce: 2800000, r35: 145000, sturm: 310000, tempesta: 660000, skoll: 3500000, ioniq5n: 68000, tesla: 92000,
   taycan: 238000, nevera: 2600000, zgt4: 210000, rival: 950000, amggt3: 620000, m4gt3: 680000, lc70: 1500000,
   r18: 3200000, f1: 5000000,
+  keitruck: 6000, golfcart: 11000, gokart: 9000, quad: 12000, cybertruck: 100000, rv: 30000, slingshot: 28000, ct680: 140000,   // [fun]
 };
 export const carPrice = (id) => CAR_PRICE[id] ?? 50000;
 // parts for an expensive car cost more (a Jesko exhaust is not a 180SX exhaust): x1 up to ~$25k, x4 at the top
@@ -245,7 +246,19 @@ export const PART = Object.fromEntries(PARTS.map((p) => [p.id, p]));
 // lists one keeps the entry, harmlessly ignored (no look, no physics, never shown)
 export const RETIRED = new Set(['hooks', 'flaps', 'vortex', 'glowBlue', 'glowPink', 'glowGreen', 'tint20', 'tint5', 'smoked', 'tipTi', 'tipBlack', 'tipBig']);   // [modshop] the tips come with the exhaust now
 export const partPrice = (p, carId) => Math.round(p.price * partScale(carId) / 10) * 10;
-export const partsFor = (I) => PARTS.filter((p) => p.ok(I));
+// [fun] the FUN class gets only what an owner could really fit to it (no wings or body kits on a golf cart)
+const FUN_OK = {
+  keitruck: 'intake catback ecu cams build1 turboS lsd15 lsd2 clutch1 shifter final tStreet tSport tDrift coilS angle1 brk1 w1 rBlack rBronze rGun rWhite rChrome hooks tint20 smoked',
+  golfcart: 'evsoft tStreet tSport rBlack rGun rChrome glowBlue glowPink glowGreen',
+  gokart: 'ecu final tSport tSemi tDrift',
+  quad: 'intake catback straight ecu cams final tStreet tSport tDrift coilS rBlack rGun',
+  cybertruck: 'tStreet tSport tDrift coilS rBlack rGun rWhite hooks tint20 tint5 glowBlue',
+  rv: 'intake catback ecu final tStreet coilS brk1 rBlack rChrome hooks tint20 smoked',
+  slingshot: 'intake catback ecu cams lsd15 clutch1 shifter final tStreet tSport tDrift coilS brk1 rBlack rGun rChrome',
+  ct680: 'intake straight ecu final tStreet coilS brk1 rBlack rChrome hooks tint20 smoked',
+};
+const FUN_SET = Object.fromEntries(Object.entries(FUN_OK).map(([k, v]) => [k, new Set(v.split(' '))]));
+export const partsFor = (I) => PARTS.filter((p) => p.ok(I) && (!FUN_SET[I.id] || FUN_SET[I.id].has(p.id)));
 /** stock description of a slot on this car (what is fitted before any part) */
 export function stockText(slot, I) {
   if (slot === 'tires') return { bias: 'Bias-ply', old: 'Period radials', summer: 'Summer tires', uhp: 'Max-performance tires', track: 'Track tires', slick: 'Racing slicks' }[I.cmp] || 'Stock tires';

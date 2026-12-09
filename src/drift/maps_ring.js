@@ -32,6 +32,7 @@ export const RING_MAP = {
     // [ring2] (void round) the Breach: the ground under the hole is far below the hull (space); the bite out of the catwalk
     const V = level.track && ringVoid(level.track, RING, RING_SEGS);
     if (V && V.bay) { let n = 0; for (let j = 0; j < T.nz; j++) for (let i = 0; i < T.nx; i++) { const x = T.ox + (i + 0.5) * T.cell, z = T.oz + (j + 0.5) * T.cell; if (V.inBay(x, z, -1)) { H[j * T.nx + i] = RING.Y0 - VOID_DROP; n++; } } level.ringVoidCells = n; }
+    level.ringVoid = V;   // [void2] game.js scoreZone: VOID DRIFT
     if (V && V.gap) { const tr = level.track; tr.holes = [{ ...V.gap, i0: Math.round(V.gap.s0 / tr.ds), i1: Math.round(V.gap.s1 / tr.ds) }]; }
   },
   targets: { bronze: 4000, silver: 6500, gold: 14000 },   // [ring2] (r4) node dev/driftrig.mjs targets --map=ring on the 5.8 km lap: suggested 4000 / 6500 / 14000 (bots finished 8 of 24: hard)

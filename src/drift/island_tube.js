@@ -67,9 +67,9 @@ export function tubeZone(tr, s) {
 // sandy hollow 1.7 m under the road, its sides rising 1 in 2.5 to the sea floor. Everything else is left as baked.
 export function tubeTerrain(T, { tr, ox, oz, cell, nx, nz }) {
   const Z = tr.tube; if (!Z) return null;
-  const ds = tr.ds, a = Math.floor(Z.s0 / ds) - 2, b = Math.ceil(Z.s1 / ds) + 2, REACH = 40;
+  const ds = tr.ds, a = Math.floor(Z.s0 / ds) - 2, b = Math.ceil(Z.s1 / ds) + 2, REACH = 40, a2 = Math.floor((Z.s0 - 32) / ds), b2 = Math.ceil((Z.s1 + 32) / ds);
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-  for (let i = a; i <= b; i++) { x0 = Math.min(x0, tr.px[i]); x1 = Math.max(x1, tr.px[i]); z0 = Math.min(z0, tr.pz[i]); z1 = Math.max(z1, tr.pz[i]); }
+  for (let i = Math.max(0, a2); i <= Math.min(tr.n - 1, b2); i++) { x0 = Math.min(x0, tr.px[i]); x1 = Math.max(x1, tr.px[i]); z0 = Math.min(z0, tr.pz[i]); z1 = Math.max(z1, tr.pz[i]); }
   const gi0 = Math.max(0, Math.floor((x0 - REACH - ox) / cell)), gj0 = Math.max(0, Math.floor((z0 - REACH - oz) / cell));
   const gi1 = Math.min(nx - 1, Math.ceil((x1 + REACH - ox) / cell)), gj1 = Math.min(nz - 1, Math.ceil((z1 + REACH - oz) / cell));
   const w = gi1 - gi0 + 1, h = gj1 - gj0 + 1; if (w <= 0 || h <= 0) return null;
@@ -95,6 +95,24 @@ export function tubeTerrain(T, { tr, ox, oz, cell, nx, nz }) {
         const gi = Math.round((xc + rx * t - ox) / cell - 0.5) - gi0, gj = Math.round((zc + rz * t - oz) / cell - 0.5) - gj0;
         if (gi < 0 || gj < 0 || gi >= w || gj >= h) continue;
         const k = (gj * w + gi) * 4; if (y < data[k + 1]) data[k + 1] = y; if (fl > data[k]) data[k] = Math.min(fl, data[k + 1]);
+      }
+    }
+  }
+  // [tube2] past each end of the cut: the ground graded down to the road and eased out over 30 m (a lump of hillside stood over the
+  // road where the exit cut ended), the shoulders sloping 1 in 2 back up to the natural ground
+  for (const [sa, sb, dir] of [[Z.s0 - 30, Z.s0 + 2, -1], [Z.s1 - 2, Z.s1 + 30, 1]]) {
+    for (let i = Math.floor(sa / ds); i < Math.ceil(sb / ds); i++) {
+      const j = ((i % tr.n) + tr.n) % tr.n, jn = (j + 1) % tr.n, rw = tr.ch.rw[j], sub = Math.max(1, Math.ceil(ds / step));
+      const far = dir > 0 ? i * ds - Z.s1 : Z.s0 - i * ds, ease = Math.max(0, far) * 0.12;   // the bank lowers as the road leaves the cut
+      for (let u = 0; u < sub; u++) {
+        const f = u / sub, xc = tr.px[j] + (tr.px[jn] - tr.px[j]) * f, zc = tr.pz[j] + (tr.pz[jn] - tr.pz[j]) * f, y0 = tr.py[j] + (tr.py[jn] - tr.py[j]) * f, hd = tr.head[j];
+        const rx = -Math.cos(hd), rz = Math.sin(hd), W = rw + TUBE.WALL + 1.5;
+        for (let t = -(W + 16); t <= W + 16; t += step) {
+          const at = Math.abs(t), y = y0 - 0.25 + Math.max(0, at - W) * 0.5 + (at > W ? ease : 0);
+          const gi = Math.round((xc + rx * t - ox) / cell - 0.5) - gi0, gj = Math.round((zc + rz * t - oz) / cell - 0.5) - gj0;
+          if (gi < 0 || gj < 0 || gi >= w || gj >= h) continue;
+          const k = (gj * w + gi) * 4; if (y < data[k + 1]) data[k + 1] = y;
+        }
       }
     }
   }
@@ -326,14 +344,14 @@ export async function dressTube(level, A, seaY) {
   { const strips = [], spots = [];
     for (const [sa, sb] of [[Z.pA, Z.g0], [Z.g1, Z.pB]]) {
       for (let s = sa + 2, k = 0; s < sb - 1; k++) {
-        const i = iOf(s), Y = y(i) + TUBE.ROOF, fw = new THREE.Vector3(Math.sin(tr.head[i]), 0, Math.cos(tr.head[i]));
-        for (const t of [-rw(i) * 0.42, rw(i) * 0.42]) { const p = road.pose(s, t, {}); strips.push({ p: new THREE.Vector3(p.x, Y, p.z), fwd: fw, down: new THREE.Vector3(0, -1, 0), drop: 0.25 }); }
-        if (k % 4 === 0) { const c = road.pose(s, 0, {}); spots.push(new THREE.Vector3(c.x, Y - 1.2, c.z)); }
-        const fromMouth = Math.min(s - Z.pA, Z.pB - s); s += fromMouth < 30 ? 3.2 : 6.4;
+        const i = iOf(s), Y = y(i) + TUBE.ROOF, fw = new THREE.Vector3(Math.sin(tr.head[i]), tr.grade(s), Math.cos(tr.head[i])).normalize();   // [tube2] along the sloped soffit, not level off it
+        for (const t of [-rw(i) * 0.42, rw(i) * 0.42]) { const p = road.pose(s, t, {}); strips.push({ p: new THREE.Vector3(p.x, Y - 0.02, p.z), fwd: fw, down: new THREE.Vector3(-fw.x * fw.y, -1 + fw.y * fw.y, -fw.z * fw.y).normalize(), drop: 0.03 }); }   // [tube2] flush on the roof, square to it
+        if (k % 2 === 0) { const c = road.pose(s, 0, {}); spots.push(new THREE.Vector3(c.x, Y - 1.2, c.z)); }
+        const fromMouth = Math.min(s - Z.pA, Z.pB - s); s += fromMouth < 30 ? 7 : 11;   // [tube2] fewer fittings, none overlapping (was 3.2 / 6.4 m)
       }
     }
     await tunnelBars(level, A, strips, { root, name: 'isl-tube:box' });
-    tunnelLight(level, spots, 22, 18, 4);
+    tunnelLight(level, spots, 30, 20, 4);   // [tube2] brighter
   }
 
   // ---- the car's ground and walls through the whole section: the concrete margin is flat to the wall face; no edge lip in here
@@ -399,7 +417,10 @@ export async function dressTube(level, A, seaY) {
     veil = new THREE.Mesh(g, m); veil.name = 'isl-tube:from-above'; veil.renderOrder = 3; veil.frustumCulled = false; root.add(veil); }
 
   // ---- under the sea: the dressing round the glass, the light, the surface seen from below
-  const uw = await dressSea(level, A, seaY, root, { ig0, ig1, a, iOf });
+  const boxPts = [];   // [tube2] points along both boxes (every 3 m, radius past the walls) where the sea surface sits inside them
+  for (const [sa, sb] of [[Z.pA, Z.g0 + 1], [Z.g1 - 1, Z.pB]]) for (let s = sa; s <= sb && boxPts.length < 96; s += 3) { const i = iOf(s); if (tr.y(s) + TUBE.ROOF + TUBE.SLAB > seaY - 0.5) boxPts.push(new THREE.Vector4(tr.x(s), tr.z(s), rw(i) + W + 1.2, 1)); }
+  if (!boxPts.length) boxPts.push(new THREE.Vector4(0, 0, 0, 0));
+  const uw = await dressSea(level, A, seaY, root, { ig0, ig1, a, iOf, boxPts });
 
   // ---- the light: the sky fades in the boxes; in the glass the sun comes down through the water (atmos.js uAtUW)
   { const hemi = level.hemi, scn = level.scene, h0 = hemi ? hemi.intensity : 1, hc0 = hemi ? hemi.color.clone() : null, hg0 = hemi ? hemi.groundColor.clone() : null, e0 = scn ? scn.environmentIntensity : 1;
@@ -445,8 +466,9 @@ export async function dressTube(level, A, seaY) {
       if (hemi) { hemi.intensity = h0 * (0.22 + 0.78 * k); if (hc0) { hemi.color.copy(hc0).lerp(tint, kUW * 0.45); hemi.groundColor.copy(hg0).lerp(gtint, kUW * 0.45); } }
       if (scn) scn.environmentIntensity = e0 * (0.25 + 0.75 * k);
       const gu = level.renderer && level.renderer.grade && level.renderer.grade.uShadowTint; if (gu) { if (!tint0) tint0 = gu.value.clone(); gu.value.copy(tint0).multiplyScalar(Math.min(kSky, 1 - kUW * 0.3)); }
-      gRoot.visible = !cam || cam.position.y < seaY + 0.3;
-      uw.update(dt, t || 0, cam, kUW); if (veil) veil.material.uniforms.uOn.value = cam && cam.position.y > seaY ? 1 : 0;
+      gRoot.visible = true;   // [tube2] the glass run always drawn (it popped in on the approach)
+      const cov = cam && tr.wrap(pq.s) > Z.pA - 1 && tr.wrap(pq.s) < Z.pB + 1 && cam.position.y < tr.y(pq.s) + TUBE.ROOF;   // [tube2] under the box roof or the glass
+      uw.update(dt, t || 0, cam, cov ? kUW : 0); if (veil) veil.material.uniforms.uOn.value = cam && cam.position.y > seaY ? 1 : 0;
     });
   }
   return { cut: Math.round((Z.pA - Z.s0) + (Z.s1 - Z.pB)), box: Math.round((Z.g0 - Z.pA) + (Z.pB - Z.g1)), glass: Math.round(Z.g1 - Z.g0), ribs: Math.round((Z.g1 - Z.g0) / TUBE.RIB) };
@@ -584,13 +606,14 @@ async function dressSea(level, A, seaY, tubeRoot, G) {
   const bubbles = new THREE.Points(bubG, bubM); bubbles.frustumCulled = false; bubbles.renderOrder = 8; bubbles.name = 'isl-tube:bubbles'; root.add(bubbles);
   // the surface from below: Snell's window bright and rippling straight up, darker and mirror-like toward the edges
   const lidMat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: false, fog: false, depthWrite: true,
-    uniforms: { uT: { value: 0 } },
+    uniforms: { uT: { value: 0 }, uBx: { value: G.boxPts } },   // [tube2] the box centre line: no sea surface inside a box
     vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `varying vec3 vW; uniform float uT;
+    fragmentShader: `varying vec3 vW; uniform float uT; uniform vec4 uBx[${G.boxPts.length}];
       float hh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float nz(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hh(i), hh(i + vec2(1.0, 0.0)), f.x), mix(hh(i + vec2(0.0, 1.0)), hh(i + vec2(1.0, 1.0)), f.x), f.y); }
       float wv(vec2 q){ return nz(q * 0.35 + vec2(uT * 0.3, uT * 0.2)) + 0.5 * nz(q * 0.9 - vec2(uT * 0.5, -uT * 0.35)) + 0.25 * nz(q * 2.3 + vec2(uT * 0.8, uT * 0.6)); }
-      void main(){ vec3 V = normalize(vW - cameraPosition); vec2 q = vW.xz; float e = 0.12;
+      void main(){ for (int k = 0; k < ${G.boxPts.length}; k++) { if (uBx[k].w > 0.5 && distance(vW.xz, uBx[k].xy) < uBx[k].z) discard; }
+        vec3 V = normalize(vW - cameraPosition); vec2 q = vW.xz; float e = 0.12;
         float h0 = wv(q); vec2 sl = vec2(wv(q + vec2(e, 0.0)) - h0, wv(q + vec2(0.0, e)) - h0) / e * 0.5;   // the waves' slopes
         float up = clamp(V.y + dot(V.xz, sl) * 0.45, 0.0, 1.0);
         float win = smoothstep(0.63, 0.69, up);                                   // Snell's window: ~48 deg round straight up

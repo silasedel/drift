@@ -223,7 +223,7 @@ export class Scoring {
       let rate = this.walled ? 0 : speed * RATE * TIER_X[tier] * cornerF * this.stale * this.prog;   // [tap] nothing while leaning on a wall
       if (zone) {
         rate *= 2;
-        if (!this.zonePop && this.prog > 0.5) { this.zonePop = true; this.push(zone === 'dam' ? 'DAM DRIFT ×2' : zone === 'tube' ? 'TUBE DRIFT ×2' : 'DOCK DRIFT ×2', 'mult'); }   // [isl-tube] TUBE DRIFT
+        if (!this.zonePop && this.prog > 0.5) { this.zonePop = true; this.push(zone === 'dam' ? 'DAM DRIFT ×2' : zone === 'tube' ? 'TUBE DRIFT ×2' : zone === 'void' ? 'VOID DRIFT ×2' : 'DOCK DRIFT ×2', 'mult'); }   // [isl-tube] TUBE DRIFT
       }
       this.chain += rate * this.xMult * dt;
       this.chainT = 1;
