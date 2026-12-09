@@ -1007,9 +1007,9 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .dh.compact .dh-pop { font-size: 1.05rem; }
 .dh.compact .dh-pop.k-bank { font-size: 1.2rem; }
 
-.dh-map { position: absolute; left: calc(var(--sl) + var(--pad)); bottom: calc(var(--sb) + 1rem); width: 9.6rem; height: 9.6rem; background: radial-gradient(closest-side, rgba(8, 8, 10, 0.62), rgba(8, 8, 10, 0.34) 78%, rgba(8, 8, 10, 0)); }
+.dh-map { position: absolute; left: calc(var(--sl) + var(--pad)); bottom: calc(var(--sb) + 1rem); width: 11.5rem; height: 11.5rem; background: radial-gradient(closest-side, rgba(8, 8, 10, 0.62), rgba(8, 8, 10, 0.34) 78%, rgba(8, 8, 10, 0)); }
 .dh-map.off, .dh.touch .dh-map { display: none; }
-.dh-map svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 0.8px rgba(0, 0, 0, 0.95)) drop-shadow(0 0 2.5px rgba(0, 0, 0, 0.55)); }   /* [hud] a dark outline: the undriven part stays visible over light walls (Harbor's containers hid it) */
+.dh-map svg { width: 100%; height: 100%; padding: 0.95rem; box-sizing: border-box; overflow: visible; filter: drop-shadow(0 0 0.8px rgba(0, 0, 0, 0.95)) drop-shadow(0 0 2.5px rgba(0, 0, 0, 0.55)); }   /* [hud] a dark outline: the undriven part stays visible over light walls (Harbor's containers hid it) */
 .m-track, .m-done { fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }   /* [hud] thinner lines (was 3.4): tight corners and hairpins read clearly */
 .m-track { stroke: rgba(255, 255, 255, 0.55); }
 .m-done { stroke: #fff; stroke-dasharray: 0 1; }

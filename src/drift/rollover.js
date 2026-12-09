@@ -31,7 +31,8 @@ export function makeRoll() { return { phi: 0, w: 0, bg: null, bgd: 0, bgdd: 0, t
 // (low-passed over 30 ms: wheel-height noise must not rattle the body)
 export function preStep(R, v, wy, dt) {
   const b = Math.atan(((wy[1] + wy[3]) - (wy[0] + wy[2])) / 2 / v.S.track);
-  if (R.bg == null || Math.abs(b - R.bg) > 0.6) { R.bg = b; R.bgd = 0; R.bgdd = 0; return; }
+  if (R.bg == null || Math.abs(b - R.bg) > 0.15) {   // [flip2] (was 0.6) a jump in one step is a lookup glitch or a step (trip() handles steps), never a roll rate
+   R.bg = b; R.bgd = 0; R.bgdd = 0; return; }
   const d = (b - R.bg) / dt; R.bg = b;
   const k = Math.min(1, dt / 0.03), dF = R.bgd + (d - R.bgd) * k;
   R.bgdd += ((dF - R.bgd) / dt - R.bgdd) * k; R.bgd = dF;
@@ -76,7 +77,10 @@ function trip(R, v, groundAt, Ip, h) {
   for (const i of side > 0 ? [1, 3] : [0, 2]) {
     const px = v.x + v.wp[i][0] * sh - v.wp[i][1] * ch, pz = v.z + v.wp[i][0] * ch + v.wp[i][1] * sh;
     const y0 = groundAt(px, pz), y1 = groundAt(px + rx * side * 0.15, pz + rz * side * 0.15);
-    if (y1 - y0 > TRIP_H && y1 - y0 < 0.45) {   // [axlefix] a curb or a rut, not a wall (a wall is a collider: barriers and faces push, they never trip)
+    // [flip2] a real step: the ground stays up past it (0.3 m out) and is level just behind the wheel (0.15 m in). A one-sample
+    // spike (a seam, a surface lookup snapping to another strip, a decal's edge) used to trip a smooth slide over
+    const y2 = groundAt(px + rx * side * 0.3, pz + rz * side * 0.3), yb = groundAt(px - rx * side * 0.15, pz - rz * side * 0.15);
+    if (y1 - y0 > TRIP_H && y1 - y0 < 0.45 && y2 - y0 > TRIP_H && Math.abs(y0 - yb) < 0.05) {   // [axlefix] a curb or a rut, not a wall (a wall is a collider: barriers and faces push, they never trip)
       const dv = TRIP_K * vl;                                     // the sideways speed the rim takes out
       v.vx -= dv * rx; v.vz -= dv * rz;                            // (car frame right = (rx, rz))
       const dw = v.S.mass * dv * h / Ip;                            // about that side's contact line: + phi lifts the left side (tipping right)

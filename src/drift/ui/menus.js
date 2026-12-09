@@ -6,7 +6,7 @@ import './style.css';
 import QRCode from 'qrcode';
 import { h, esc, num, clamp, ICON, ART_BASE, art, artImg, artBg } from './pedals.js';
 import { fmtTime } from './hud.js';
-import { resultsBoard, boardsPage } from './lbui.js';   // [lb]
+import { resultsBoard, boardsPage, postRun } from './lbui.js';   // [lb]
 import { leaderboard as LB, isLapMap } from '../leaderboard.js';
 import { cleanName, NAME_MAX } from '../namefilter.js';
 import { normCode } from '../mp.js';
@@ -1150,7 +1150,7 @@ export class Menus {
     const P = h('div', 'rs-panel', s);
     h('div', 'rs-head', P, `<span>${r.practice ? 'SESSION OVER' : 'RUN COMPLETE'}</span><b>${esc(r.mapName || (maps[mi] && maps[mi].name) || '')}</b>${r.practice ? '' : r.isBest ? '<em>NEW BEST</em>' : ''}`);   // [ui] no per-car bests: your score, your best, the board
     const mpRows = g.mp && g.mp.raceRows ? g.mp.raceRows(r.map) : null;   // [mpfix] in a lobby with others on this map: the race results
-    if (mpRows) { this.mpResults(P, r, mpRows, maps[mi]); return; }
+    if (mpRows) { postRun(this, r); this.mpResults(P, r, mpRows, maps[mi]); return; }
     const main = h('div', 'rs-main', P);
     // [lead] no medal targets any more: the results lead with the score and your best (no medal disc, no stars)
     const A = t ? h('div', 'rs-award', main, `

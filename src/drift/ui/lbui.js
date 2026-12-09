@@ -18,6 +18,17 @@ const dateOf = (iso) => { const t = Date.parse(iso); if (!t) return ''; const d 
 const carNameOf = (M, id) => { const c = M.cars().find((x) => x.id === id); return c ? c.name : String(id || ''); };
 const refocus = (M) => { if (!M.focusEl || !M.focusEl.isConnected) M.focusAuto(); };
 
+/** [lbmp] a lobby race's results show the race table, not the board: post the run to the public board anyway (named
+ * players only, once per run), so every player's scores reach it */
+export function postRun(M, r) {
+  if (!r || !r.map || r._lbSent || r.practice || r.map === 'lot' || (M.maps().find((m) => m.id === r.map) || {}).practice) return;
+  const c = cleanName(lb.lastName()); if (!c.ok) return;
+  const row = r.lapMode ? (r.bestLap > 0 ? { map: lapBoard(r.map), score: lapToScore(r.bestLap) } : null) : r.score > 0 ? { map: r.map, score: Math.round(r.score) } : null;
+  if (!row) return;
+  r._lbSent = true;
+  lb.submit({ ...row, name: c.name, car: carNameOf(M, r.car) }).catch(() => { r._lbSent = false; });
+}
+
 /** results screen: fetch the map's top 5; if the run places, ask for a name, then show the board with the player's row lit */
 export function resultsBoard(M, panel, r, before) {
   if (!r || !r.map || r.practice || r.map === 'lot' || (M.maps().find((m) => m.id === r.map) || {}).practice) return;   // practice maps keep no scores

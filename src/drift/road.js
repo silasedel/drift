@@ -335,7 +335,7 @@ export class Road {
           float dust = smoothstep(0.4, 0.85, n4 * 0.55 + rnoise(swp * 1.7) * 0.3 + rnoise(swp * 6.3) * 0.15 + uSnow.y * 0.4 - 0.2) * uSnow.y * (1.0 - trk * 0.92);
           // [gp] wind-blown powder: thin wisps that snake and break up (domain-warped, ridged, width varying), carried
           // downwind with the snowfall's wind, mostly inside passing gusts, thicker in the lee of the banks, faded with distance
-          vec2 wd = normalize(uSnowW.xy + 1e-4), wn = vec2(-wd.y, wd.x); float adv = uSnowW.w * 0.8;
+          vec2 wd = normalize(uSnowW.xy + 1e-4), wn = vec2(-wd.y, wd.x); float adv = uSnowW.w * 0.4;   // [snow2] half the drift speed (it raced across in gusts)
           vec2 wq = vec2(dot(swp, wd) - adv, dot(swp, wn));
           vec2 wp2 = wq + vec2((rnoise(wq * vec2(0.07, 0.21) + 5.2) - 0.5) * 3.0, (rnoise(wq * vec2(0.07, 0.21)) - 0.5) * 2.6);
           wp2.y += (rnoise(wp2 * vec2(0.31, 0.8) + 9.1) - 0.5) * 0.7;
@@ -347,7 +347,7 @@ export class Road {
           float gst = smoothstep(0.42, 0.78, rnoise(vec2((wq.x + adv * 0.4) * 0.03, wq.y * 0.05 + 1.3)) * 0.75 + rnoise(vec2(adv * 0.013, 4.1)) * 0.4);
           float lee = 1.0 - smoothstep(0.25, 2.4, ed - bw * step(0.01, uSnow.x));
           float fadeD = 1.0 - smoothstep(22.0, 75.0, length(vAtW - cameraPosition));
-          float snake = clamp(wisp * brkW * gst * (1.0 + 0.8 * lee) * fadeD, 0.0, 1.0) * uSnow.z;
+          float snake = clamp(wisp * brkW * gst * (1.0 + 0.8 * lee) * fadeD, 0.0, 1.0) * uSnow.z * 0.6;   // [snow2] 60% as opaque
           bank *= cov; slush *= cov; dust *= cov; snake *= cov;
           vec3 packed = vec3(0.6, 0.63, 0.67) * (0.82 + 0.3 * n2) * mix(vec3(1.0), vec3(0.82, 0.8, 0.76), smoothstep(0.5, 0.9, rnoise(swp * 7.0)) * 0.6);   // grit and road spray
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.62, 0.64, 0.68), slush * 0.85);
