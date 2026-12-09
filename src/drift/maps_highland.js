@@ -53,7 +53,7 @@ export function highlandMap({ S, A, course, ends, terrain, common, sun, LEVELS, 
       water: { shallow: 0x2c3328, deep: 0x070b0c, foam: 0xb9bbb4, flow: 0.25, bed: 0x1d1a14, reflSat: 0.8, reflTint: [0.8, 0.88, 0.98] },   // [artd] the overcast in the loch pulled to steel grey (it read lavender)
       sea: { level: 0, reach: 9000, glitter: { amp: 0.26, spark: 0.18, rough: 0.52 } } },   // [artd] calmer, softer chop (it read as crumpled foil)   // level: set from the shore road (sculptHighland)
     terrain: { ...terrain, margin: 560, extendEnds: false, edgeSink: 0.6 },   // [bgv2] the ground past the bake falls away under the far shores / the loch shadowExtent: 70,   // [highland2] no straight run-out bench past the ends (it striped the far flats)
-    road: { pudDepth: 0.35, closureProps: false, barrier: 'guardrail', railOffset: 1.1, shoulder: 'grass', centre: 'dash', lineColor: 0xe9e9e4, kerbs: false, cornerMaxR: 160,
+    road: { pudDepth: 0.175, /* [pud4] half as deep again */ closureProps: false, barrier: 'guardrail', railOffset: 1.1, shoulder: 'grass', centre: 'dash', lineColor: 0xe9e9e4, kerbs: false, cornerMaxR: 160,
       ...ends(PRE, POST), tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' },
       railMode: highlandRail, railPaint: 0xd9dcde, fallOff: true, railTidy: { minRun: 30, fillGap: 24, end: 6 } },
     track: { stats: { km: 4.4, corners: 24 }, ds: 2, smooth: 12, lead: 40, tail: 60, start: { x: 0, z: 0, y: 300, heading: 65 },
