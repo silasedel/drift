@@ -46,7 +46,7 @@ export function resultsBoard(M, panel, r, before) {
     // falls, as its own lit row; only past 10th place does it sit under the gap, with that real place
     let L = list, at = mine;
     if (at < 0) {
-      const sc = Math.round(r.score), row = { name: (lb.lastName() || 'YOU') + (r._lbNotBest ? ' · THIS RUN' : ''), score: sc, car: '', created_at: '' };
+      const sc = Math.round(r.score), row = { name: lb.lastName() || 'YOU', score: sc, car: '', created_at: '' };
       at = list.findIndex((x) => x.score < sc); if (at < 0) at = list.length;
       L = [...list.slice(0, at), row, ...list.slice(at)];
     }
