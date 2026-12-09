@@ -32,7 +32,7 @@ try {
     const ok = Object.values(inst).every((q) => C.PART[q] && C.PART[q].ok(car._info || {}));
     g.dress(g.model, car, inst); g.cam.focus = focus;
     const F = CM.FIT.get(id) || {}, ud = g.model.userData || {};
-    return { ok, miss: ud._modMiss || [], tips: F.tipInfo || null, clusters: (F.tipClusters || []).filter((c) => c.tip), ex: car.exhausts, tipWhy: F.tipWhy || null, fmic: F.fmicInfo || null, fmicWhy: F.fmicWhy || null, parts: (ud._modParts || []).map((o) => o.name) };
+    return { ok, miss: ud._modMiss || [], tips: ud._tipInfo || null, ex: car.exhausts, tipWhy: ud._tipWhy || null, fmic: F.fmicInfo || null, fmicWhy: F.fmicWhy || null, parts: (ud._modParts || []).map((o) => o.name) };
   }, [id, inst, focus]);
   if (MODE === 'tips') {
     await hideUI();
@@ -42,7 +42,7 @@ try {
       for (const ex of ['catback', 'catbackTi', 'straight']) {
         const r = await dress(id, { exhaust: ex }, 'exhaust');
         if (!r.ok) { console.log(`  ${id}: no exhaust parts (not offered)`); break; }
-        if (ex === 'catback') console.log(`  ${id}: ${r.tips ? JSON.stringify(r.tips) : 'NO TIPS: ' + r.tipWhy}\n      manifest ${JSON.stringify(r.ex)} tip-shaped clusters ${JSON.stringify(r.clusters)}`);
+        if (ex === 'catback') console.log(`  ${id}: ${r.tips ? JSON.stringify(r.tips) : 'NO TIPS: ' + r.tipWhy}\n      manifest ${JSON.stringify(r.ex)}`);
         if (ex === 'straight' || (ex === 'catback' && process.env.TIPS_ALL)) {
           await p.waitForTimeout(first ? 3600 : 1800); first = false; await shot(p, `tips_${ex}_rear_${id}`);
           await p.evaluate(() => { window.__game.cam.focus = 'under'; }); await p.waitForTimeout(1800); await shot(p, `tips_${ex}_under_${id}`);
