@@ -27,6 +27,10 @@ export class Level {
     this.scene.fog = new THREE.FogExp2(0x9a8aa0, 0.0001);   // enables USE_FOG; colour/density come from ATMOS uniforms
     this.sky = new Sky();
     this.scene.add(this.sky.mesh);
+    // [pr2] HDRI skies: the light map arriving rebuilds the environment map; a 4k display photo is uploaded past the 2048 px
+    // texture cap (renderer.js [stab]) on the tiers that load it (sky.hiRes)
+    this.sky.onHdrLight = () => { if (this.terrain) { this.buildEnvironmentMap(); this._envFor = undefined; } };
+    this.sky.onPano = (tex) => { const g = renderer.gl, c = g && g.capabilities; if (!c || !tex.image || tex.image.width <= c.maxTextureSize) return; const m = c.maxTextureSize; c.maxTextureSize = Math.min(c.maxTextureSizeHW || m, 4096); try { g.initTexture(tex); } finally { c.maxTextureSize = m; } };
     this.sun = new THREE.DirectionalLight(0xffffff, 3);
     this.scene.add(this.sun); this.scene.add(this.sun.target);
     // the extra shadow maps (updateExtraShadows) need three's render state: they are drawn at the tail of the frame's first
@@ -80,10 +84,12 @@ export class Level {
     progress(0.05, 'Charting the line'); await tick();
     this.track = new Track(def.track);
     if (def.track.post) def.track.post(this.track);   // [isl4] a map's own reshaping of the line before the terrain is baked from it (Volcano Island's fissure jump)
+    this.sky.hiRes = !!this.renderer.photoreal && ['high', 'ultra'].includes(this.renderer.qualityName);   // [pr2] 4k sky photo (32 MB) only where the tier has the memory
     this.setEnvironment(def.env);
     progress(0.15, 'Raising the mountains'); await tick();
     this.terrain = new Terrain(this.renderer.gl, this.track, def.biome, { sunDir: this.env.sunDir, maxTexels: Q.maxTexels, clipN: Q.clipN, clipLevels: Q.clipLevels, ...(def.terrain || {}) }).bake();
     this.root.add(this.terrain.mesh);
+    if (this.env.hdrSky && this.terrain.material) this.terrain.material.envMapIntensity = 1;   // [pr2] the HDRI sky is the whole fill (no hemisphere light on top): the ground takes all of it
     progress(0.5, 'Filling the valley'); await tick();
     await (def.buildContent || buildContent)(this, progress);
     this.setupShadows(renderQuality);
@@ -123,7 +129,7 @@ export class Level {
     e.sunDir = e.sunDir.clone().normalize();
     this.sky.set(e);
     this.sun.color.set(e.sunColor ?? 0xffffff); this.sun.intensity = e.sunIntensity ?? 3;
-    this.hemi.color.set(e.hemiSky ?? 0x8899cc); this.hemi.groundColor.set(e.hemiGround ?? 0x443322); this.hemi.intensity = e.ambient ?? 1;
+    this.hemi.color.set(e.hemiSky ?? 0x8899cc); this.hemi.groundColor.set(e.hemiGround ?? 0x443322); this.hemi.intensity = e.hdrSky ? 0 : e.ambient ?? 1;   // [pr2] an HDRI sky's environment map is the whole fill
     setAtmosphere(e);
     ATMOS.uniforms.uAtFog.value.z = this.track ? this.track.bounds.minY : 0;
     ATMOS.uniforms.uAtMist.value.z = (this.track ? this.track.bounds.minY : 0) + (e.mistBase ?? 0);   // [atmo] mist base relative to the road's lowest point
@@ -140,6 +146,7 @@ export class Level {
   buildEnvironmentMap() {
     const gl = this.renderer.gl;
     if (!this.pmrem) this.pmrem = new THREE.PMREMGenerator(gl);
+    if (this.env.hdrSky && this.sky.hdrLight) { this.buildHdrEnvironment(); return; }   // [pr2]
     const envScene = new THREE.Scene();
     envScene.add(new THREE.Mesh(this.sky.mesh.geometry, this.sky.mesh.material));
     const prevTM = gl.toneMapping;
@@ -155,6 +162,36 @@ export class Level {
     this.scene.environmentIntensity = this.env.envIntensity ?? 0.5;
   }
 
+  // [pr2] image-based light from the HDRI (sky.hdrLight: log2-encoded per channel over [lo, hi], zenith to light.elMin deg,
+  // the sun disc taken out: the directional light is the sun). Turned like the visible photo (its sun on env.sunDir) and scaled
+  // by S (looks_hdr.js), so sky, fill and sun share one unit. Below the horizon: a ground of the map's albedo (env.hemiGround)
+  // lit by that sky and sun (the pure-sky HDRIs mirror the sky there, which would light every underside blue).
+  buildHdrEnvironment() {
+    const gl = this.renderer.gl, H = this.env.hdrSky, e = this.env, d = e.sunDir, I = H.light;
+    const mat = this._hdrEnvMat || (this._hdrEnvMat = new THREE.ShaderMaterial({
+      uniforms: { tL: { value: null }, uL: { value: new THREE.Vector4() }, uRot: { value: 0 }, uLift: { value: 0 }, uSat: { value: 1 }, uGround: { value: new THREE.Color() } },
+      side: THREE.BackSide, depthWrite: false, depthTest: false, toneMapped: false,
+      vertexShader: 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform sampler2D tL; uniform vec4 uL; uniform float uRot, uLift, uSat; uniform vec3 uGround; varying vec3 vDir;
+        void main(){
+          vec3 d = normalize(vDir); float az = atan(d.x, -d.z) - uRot, el0 = degrees(asin(clamp(d.y, -1.0, 1.0))), el = el0 + uLift * cos(radians(el0)); if (el0 >= 0.0) el = max(el, 0.3);
+          vec2 uv = vec2(fract(az / 6.2831853 + 0.5), 1.0 - (90.0 - max(el, uL.z + 0.5)) / (90.0 - uL.z));
+          vec3 c = exp2(uL.x + texture2D(tL, uv).rgb * (uL.y - uL.x)) * uL.w; c = max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, uSat), vec3(0.0));
+          gl_FragColor = vec4(mix(c, uGround, smoothstep(0.0, -4.0, el0)), 1.0);
+        }`,
+    }));
+    const U = mat.uniforms; U.tL.value = this.sky.hdrLight; U.uL.value.set(I.lo, I.hi, I.elMin, H.S);
+    U.uRot.value = Math.atan2(d.x, -d.z) + (e.panoYaw ?? 0) * Math.PI / 180; U.uLift.value = e.panoLift ?? 0; U.uSat.value = e.envSat ?? 1;   // the photo tilted as the visible sky (its sun on env.sunDir)
+    { const a = new THREE.Color(e.hemiGround ?? 0x5a5048), l = a.r * 0.2126 + a.g * 0.7152 + a.b * 0.0722, k = l > 0 ? Math.min(Math.max(l, 0.06), 0.3) / l : 1, s = Math.max(d.y, 0);
+      U.uGround.value.setRGB(...[0, 1, 2].map((i) => a.toArray()[i] * k * (H.EskyH[i] + H.Esun[i] * s) * H.S / Math.PI)); }
+    const envScene = this._hdrEnvScene || (this._hdrEnvScene = new THREE.Scene());
+    if (!envScene.children.length) envScene.add(new THREE.Mesh(new THREE.SphereGeometry(100, 64, 32), mat));
+    if (this.envRT) this.envRT.dispose();
+    this.envRT = this.pmrem.fromScene(envScene, 0.0, 0.1, 1000, { size: 256 });
+    this.scene.environment = this.envRT.texture;
+    this.scene.environmentIntensity = e.envIntensity ?? 1;
+  }
+
   setupShadows(q) {
     this.polish(q);
     // [polishU] env.shadowMinSize: a night map lit by its own lamps (the 'sun' is weak moonlight) drops the sun's shadow map below
@@ -162,6 +199,7 @@ export class Level {
     const on = !!(q && q.shadows) && !((this.env && this.env.shadowMinSize || 0) > (q && q.shadowSize || 0)), gl = this.renderer.gl;
     gl.shadowMap.enabled = on; gl.shadowMap.type = THREE.PCFShadowMap;   // [qa] three r18x dropped PCFSoft (it swapped to PCF inside its shadow pass with a warning every level load)
     this.sun.castShadow = on;
+    ATMOS.uniforms.uAtPcss.value.x = 0;   // [pr2]
     if (!on) { this.setupExtraShadows(null, 0); return; }
     const S = this.sun.shadow, size = q.shadowSize || 2048;
     S.mapSize.set(size, size);
@@ -176,6 +214,12 @@ export class Level {
     S.camera.near = tight ? 1 : 10; S.camera.far = tight ? 900 : 5000; S.camera.updateProjectionMatrix();
     this.setupExtraShadows(q, e);
     S.bias = tight ? -0.00006 : fine ? -0.00025 : -0.0004; S.normalBias = tight ? 0.045 : fine ? 0.06 : 1.0; S.radius = fine ? (this.renderer.photoreal ? 2.2 * size / 2048 : 1.6) : 2.5;   // photoreal: ~15 cm penumbra whatever the map size
+    // [pr2] contact-hardening penumbrae (atmos.js PCSS) on the tiers that ask for it (q.photo.pcss: high, ultra) in the tight car-scale
+    // map: depth per metre along the light, uv per metre, the map size (the key the shader picks this map by). The sun's width:
+    // 0.53 deg, widened by its glare and the air (env.sunSoft, deg: hazy / misty skies blur their shadows more)
+    { const P = this.renderer.q && this.renderer.q.photo, A = ATMOS.uniforms, on2 = tight && !!(P && P.pcss);
+      A.uAtPcss.value.set(on2 ? 1 : 0, 1 / (S.camera.far - S.camera.near), 1 / (2 * e), size);
+      A.uAtPcss2.value.set(Math.tan((this.env.sunSoft ?? 0.8) * Math.PI / 180), 1.0, 14 * size / 2048, size >= 4096 ? 12 : 8); }
   }
   // Two more shadow maps for the photoreal pipeline, rendered through three's own shadow pass (alpha-tested, castShadow only)
   // from lights that are NOT in the scene, and sampled in atmos.js:
@@ -276,7 +320,7 @@ export class Level {
       let tex = on ? su.uPano.value : null;
       if (on && this.env.fogStrip) {   // [sak] a blurred strip of the photo's horizon (atmos.js horizonStrip), shared with the sky's horizon haze
         const key = tex.uuid + ':' + su.uPanoLift.value + ':' + su.uPanoGrade.value.y;
-        if (this._hzKey !== key) { const st = horizonStrip(tex, su.uPanoLift.value, su.uPanoGrade.value.y); if (st) { if (this._hzTex) this._hzTex.dispose(); this._hzTex = st; this._hzKey = key; } }
+        if (this._hzKey !== key) { const st = horizonStrip(tex, this.env.hdrSky ? Math.max(su.uPanoLift.value, 0) : su.uPanoLift.value, su.uPanoGrade.value.y); /* [pr2] an HDRI's strip from its own horizon (a tilted one shows it above the true horizon) */ if (st) { if (this._hzTex) this._hzTex.dispose(); this._hzTex = st; this._hzKey = key; } }
         if (this._hzTex && this._hzKey === key) { tex = this._hzTex; su.tHz.value = tex; su.uHz.value.x = 1; }
       } else if (su.uHz) su.uHz.value.x = 0;
       ATMOS.uniforms.tAtSky.value = tex; A.value.set(on ? k : 0, su.uPanoRot.value, su.uPanoLift.value, su.uPanoGrade ? su.uPanoGrade.value.x : 1); }

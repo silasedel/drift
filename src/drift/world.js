@@ -14,6 +14,7 @@ import { propsFor, buildTires } from './propphys.js';   // [props] barriers, tir
 import { setupCurveMirrors } from './curvemirror.js';   // [coll]
 import { cullInstanced } from './instcull.js';   // [perf]
 import { LAYERS, REAL_PAL, REAL_BIOME, prepareGround } from './ground.js';   // [tg] prepareGround
+import { applyBakedGI } from '../run/lightmap.js';   // [gi]
 
 let assets = null;
 async function getAssets() { if (assets === null) { try { assets = await import('./assets.js'); } catch (e) { assets = false; } } return assets || null; }
@@ -114,6 +115,7 @@ export async function buildDriftContent(level, progress) {
   }
   if (level.props) { buildTires(level); level.props.finalize(); }   // [props] tire stacks from the dressing; settle the bodies
   try { cullInstanced(level); } catch (e) { console.warn('[perf] instanced culling skipped', e); }   // [perf] instanced sets outside a camera are skipped (instcull.js)
+  try { await applyBakedGI(level); } catch (e) { console.warn('[gi] baked lighting skipped', e); }   // [gi] baked sky occlusion + bounce on the ground and the road (run/lightmap.js)
   progress(0.9, 'Warming tires');
 }
 const _cp = new THREE.Vector3();

@@ -16,8 +16,12 @@
  },
  "roles": [
   [
-   "Trueno$|Shadow|LicensePlate",
+   "Shadow|LicensePlate",
    "drop"
+  ],
+  [
+   "Trueno$",
+   "badge"
   ],
   [
    "Primary",
@@ -94,5 +98,6 @@
    0.4
   ]
  ],
- "id": "ae86"
+ "id": "ae86",
+ "car3": "logos kept: the badge / logo / decal parts the old drop rule removed now take role badge (prep.py [car3])"
 }

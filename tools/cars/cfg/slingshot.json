@@ -5,7 +5,7 @@
  "L": 3.99,
  "fwd": "-y",
  "maxTex": 1024,
- "drop": "logo|badge|decal|^.*/CA(mirror|windshield)|canada_cowling|Slingshade|Ripper_Tall|Inactive native",
+ "drop": "^.*/CA(mirror|windshield)|canada_cowling|Slingshade|Ripper_Tall|Inactive native",
  "wheelObj": "S_Hub|S_Tire|Misc_TRIs / 1\\|",
  "notWheel": "steering_wheel|wheel_wells",
  "hubObj": "^$x",
@@ -15,6 +15,10 @@
  "noDiscSplit": true,
  "noDefaultRoles": true,
  "roles": [
+  [
+   "logo|badge|decal",
+   "badge"
+  ],
   [
    "SlingshadeGlass|\\|Glass \\[|Windscreen|rear_lights_glass",
    "glass"
@@ -38,5 +42,6 @@
    ".",
    0.5
   ]
- ]
+ ],
+ "car3": "logos kept"
 }

@@ -7,8 +7,12 @@
  "fwd": "-y",
  "roles": [
   [
-   "M_Badge|RimBadge|LicensePlate|CalliperBadge|ManufacturerPlate",
+   "LicensePlate|ManufacturerPlate",
    "drop"
+  ],
+  [
+   "M_Badge|RimBadge|CalliperBadge",
+   "badge"
   ],
   [
    "CarPaint_Trim_PianoBlack",
@@ -31,5 +35,6 @@
  ],
  "id": "rtr",
  "hubObj": "Calliper (Front|Rear) [LR]\\.001|CalliperBadge",
- "roleOn": "mat"
+ "roleOn": "mat",
+ "car3": "logos kept: the badge / logo / decal parts the old drop rule removed now take role badge (prep.py [car3])"
 }

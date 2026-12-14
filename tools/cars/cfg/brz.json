@@ -9,8 +9,12 @@
  "drop": "emiss:",
  "roles": [
   [
-   "Badge|ManufacturerPlate|LicensePlate",
+   "ManufacturerPlate|LicensePlate",
    "drop"
+  ],
+  [
+   "Badge",
+   "badge"
   ],
   [
    "red_glass",
@@ -39,5 +43,6 @@
    0.2
   ]
  ],
- "id": "brz"
+ "id": "brz",
+ "car3": "logos kept: the badge / logo / decal parts the old drop rule removed now take role badge (prep.py [car3])"
 }

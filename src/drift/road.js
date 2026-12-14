@@ -1,5 +1,6 @@
 // The paved road laid along a Track: surface mesh with painted markings, kerbs on the corners, barriers
 // along both edges, and the exact analytic surface + barrier segments the physics drives on.
+import { ENV3_OFF } from './env3.js';   // [env3]
 import * as THREE from 'three';
 import { clamp } from '../core/noise.js';
 
@@ -139,7 +140,7 @@ export class Road {
     this.uniforms = { uWet: { value: opts.wet || 0 }, uFinish: { value: this.loop ? this.sLine : this.sFinish }, uStart: { value: this.loop ? -1e9 : this.sLine }, uLine: { value: new THREE.Color(opts.lineColor ?? 0xe8e8e2) }, uLot: { value: opts.style === 'lot' ? 1 : 0 }, uCentre: { value: opts.centre === 'none' ? 0 : opts.centre === 'double' ? 2 : 1 }, uLanes: { value: opts.lanes || 0 }, uEdge: { value: opts.edgeLine === false ? 0 : 1 }, uNoC: { value: new THREE.Vector2(1e9, 1e9) },   // [city] lanes per direction (white dashed dividers), edge line on/off
       // [render] wet-road planar reflection, filled in by reflect.js (uPlanarOn 0 = plain environment reflections)
       tPlanar: { value: null }, uPlanarMat: { value: new THREE.Matrix4() }, uPlanarOn: { value: 0 },
-      uWear: { value: 0 }, uRoadTone: { value: 1 }, uDetail: { value: opts.detail || 0 },   // [gapB] opts.detail: anti-tiled asphalt + macro wear (cracks, wheel paths, resurfaced runs, dust / ash)
+      uWear: { value: 0 }, uRoadTone: { value: 1 }, uDetail: { value: opts.detail || 0 }, uDustC: { value: new THREE.Color().fromArray(opts.dust || [0.34, 0.32, 0.29]) },   // [env2] opts.detail 2 = the wear without the island's volcanic ash darkening with altitude; opts.dust = the edge dust colour (linear)   // [gapB] opts.detail: anti-tiled asphalt + macro wear (cracks, wheel paths, resurfaced runs, dust / ash)
       uSnowCov: { value: [new THREE.Vector2(-1e9, -1e9), new THREE.Vector2(-1e9, -1e9), new THREE.Vector2(-1e9, -1e9), new THREE.Vector2(-1e9, -1e9)] }, uSnow: { value: new THREE.Vector4(0, 0, 0, 0) }, uSnowW: { value: new THREE.Vector4(1, 0, 0, 0) },   // [atmo] snow on the tarmac: edge banks, dusting, blowing powder | wind x, z (m/s), speed, metres travelled along it
       uGloss: { value: 0 }, uLap: { value: this.loop ? Math.max(1, Math.round(this.lapLength / 12)) * 12 : 0 } };   // [rp] uLap > 0: closed circuit (the lap in the surface's own `rs` units, see kq in buildSurface): the finish band wraps across the mesh seam   // [rp] 0..1 polish of the dry surface (looks.js roadGloss): worn tarmac sheen toward a low sun, the ring's metal deck
     Object.assign(this.uniforms, { tWetField: { value: null }, uWetField: { value: new THREE.Vector4(0, 0, 1, 0) }, uWetFieldP: { value: new THREE.Vector4(0, 0, 0, 0) }, uPudRain: { value: 0 } });   // [water] uWetFieldP.w = time, uPudRain: rain rings on the puddles   // [pud] water field round the car (fx/puddles.js): centre x z, size, on | texel, ripple gain, track gain
@@ -196,7 +197,7 @@ export class Road {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aRoad; varying vec3 vRoad;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoad = aRoad;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
         varying vec3 vRoad; uniform float uWet, uFinish, uStart, uLot, uCentre, uLanes, uEdge; uniform vec3 uLine; uniform vec2 uNoC;
-        uniform sampler2D tPlanar; uniform mat4 uPlanarMat; uniform float uPlanarOn; uniform float uGloss; uniform float uLap; uniform vec4 uSnow, uSnowW; uniform float uWear, uRoadTone, uDetail; uniform vec2 uSnowCov[4];
+        uniform sampler2D tPlanar; uniform mat4 uPlanarMat; uniform float uPlanarOn; uniform float uGloss; uniform float uLap; uniform vec4 uSnow, uSnowW; uniform float uWear, uRoadTone, uDetail; uniform vec3 uDustC; uniform vec2 uSnowCov[4];
         // [render] mirror of the scene in the wet surface: rippled by the asphalt normal map, blurred (mips) and stretched
         // toward the viewer by roughness, the way lights smear on damp tarmac
         vec3 roadPlanar(vec3 ibl, float rough, vec2 ripple, vec3 wp) {
@@ -268,6 +269,7 @@ export class Road {
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.68 * vec3(0.98, 0.98, 1.0), resurf);
           float lc = abs(abs(rt) - rw * 0.5), wp = exp(-pow((lc - 0.85) / 0.38, 2.0));     // the two wheel paths of each lane
           dWheel = wp * (0.6 + 0.4 * rnoise(vec2(rt * 2.0, rs * 0.05)));
+          if (uDetail > 1.5) dWheel *= 0.45 * smoothstep(0.3, 0.7, rnoise(vec2(rt * 0.7, rs * 0.035) + 6.3));   // [env2] detail 2: patchy, faint polish (four even bright bands down the lanes read as CG)
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.1, 1.1, 1.08), dWheel * 0.35 * (1.0 - resurf));   // polished aggregate
           float rub = smoothstep(0.55, 0.85, rnoise(vec2(rt * 0.8, rs * 0.04) + 1.7)) * wp;                            // rubber laid down in the paths
           diffuseColor.rgb *= 1.0 - rub * 0.38;
@@ -280,10 +282,10 @@ export class Road {
           float cr = max(max(lcrack, ecrack) * (1.0 - resurf * 0.8), cell * alli) * fd;
           diffuseColor.rgb *= 1.0 - cr * 0.55;
           dWheel = max(dWheel - cr, 0.0);
-          float hgt = smoothstep(12.0, 45.0, vAtW.y), ed = rw - abs(rt);
+          float hgt = uDetail > 1.5 ? 0.0 : smoothstep(12.0, 45.0, vAtW.y), ed = rw - abs(rt);
           float drift = smoothstep(0.5, 0.85, rnoise(vAtW.xz * 0.12 + 2.0) * 0.6 + rnoise(vAtW.xz * 0.6) * 0.4);
           float dust = clamp((1.0 - smoothstep(0.05, 0.6 + 0.7 * rnoise(vec2(rs * 0.07, sign(rt))), ed)) * 0.8 + drift * (0.12 + 0.4 * hgt) * (1.0 - wp * 0.85), 0.0, 1.0);
-          vec3 dustC = mix(vec3(0.34, 0.32, 0.29), vec3(0.1, 0.095, 0.09), hgt) * (0.85 + 0.3 * rnoise(vAtW.xz * 3.1));
+          vec3 dustC = mix(uDustC, vec3(0.1, 0.095, 0.09), hgt) * (0.85 + 0.3 * rnoise(vAtW.xz * 3.1));
           diffuseColor.rgb = mix(diffuseColor.rgb, dustC, dust * (0.5 + 0.3 * hgt));
           dWheel *= 1.0 - dust;
         }
@@ -362,7 +364,7 @@ export class Road {
         // [water] the damp rim round a puddle (the water's edge is never a hard line on dry tarmac): darker and a little glossier
         float pudRim = step(0.01, uWet) * smoothstep(pudLo - 0.075, pudLo + 0.03, pud + (fine - 0.5) * 0.05 + (rnoise(vec2(rt, rs) * 7.0) - 0.5) * 0.02) * (1.0 - wetM);
         diffuseColor.rgb *= 1.0 - 0.8 * max(max(uWet * 0.88, wetM), pudRim * 0.42);`)   // [rp] wet tarmac is near black: under floodlights it must read as black with highlights, not chalk
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(mix(roughnessFactor * mix(1.0, 0.82, paint), 0.16 + 0.22 * roughnessFactor, uWet * 0.9), 0.3 + 0.2 * roughnessFactor, pudRim * 0.55), 0.045, wetM);\nroughnessFactor *= 1.0 - 0.62 * uGloss;\nroughnessFactor *= 1.0 - dWheel * 0.22;\nroughnessFactor = mix(mix(roughnessFactor, 0.2, rSlush * 0.8), 0.82, rSnow);')
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (ENV3_OFF ? 'float ENV3_PUD = 0.045;' : 'float ENV3_PUD = mix(0.035, 0.17, smoothstep(0.45, 0.85, rnoise(vAtW.xz * 0.9 + 4.7) * 0.6 + rnoise(vAtW.xz * 4.3) * 0.4)) * mix(1.0, 1.8, 1.0 - smoothstep(0.0, 0.5, wetM));') + '   /* [env3] a film of dust and oil on standing water: the mirror is mottled, sharp in places and hazed in others, and softer at the shallow edge (a uniform 0.045 mirror of the sunset sky read as flat orange paint) */\nroughnessFactor = mix(mix(mix(roughnessFactor * mix(1.0, 0.82, paint), 0.16 + 0.22 * roughnessFactor, uWet * 0.9), 0.3 + 0.2 * roughnessFactor, pudRim * 0.55), ENV3_PUD, wetM);\nroughnessFactor *= 1.0 - 0.62 * uGloss;\nroughnessFactor *= 1.0 - dWheel * 0.22;\nroughnessFactor = mix(mix(roughnessFactor, 0.2, rSlush * 0.8), 0.82, rSnow);')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, nonPerturbedNormal, max(smoothstep(0.0, 0.6, wetM), max(rSnow * 0.7, rSlush * 0.5))));')   // [water3] a puddle is a flat mirror: the asphalt normal map (two reads crossed at 37 deg, anti-tiling) showed through it as a crosshatch
         // [pud] the water field (fx/puddles.js): ripples and rings bend the puddles' mirror; a wet tire's track on the damp
         // tarmac after a puddle is darker and glossier (a film of water) and breaks up as it dries, the high stones first

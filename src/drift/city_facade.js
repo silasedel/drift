@@ -17,6 +17,7 @@
 //         5 Beaux-Arts / art-deco stone (Broadway, Spring St), 6 parking structure, 7 trim (cornice / belt course / coping),
 //         8 floodlit crown / spire
 // Far blocks (the second mesh) compile with FAR: no normal map, no recess parallax, no room tracing (sub-pixel out there).
+import { ENV3_OFF } from './env3.js';   // [env3] unlit offices' blinds dark behind the glass (lit grey slats on every dark floor read as flat pale window bands)
 import * as THREE from 'three';
 
 const ROOT = () => ((import.meta.env && import.meta.env.DEV) ? '/' : ((import.meta.env && import.meta.env.BASE_URL) || './'));
@@ -310,7 +311,7 @@ export function facadeMaterial2(arr, far = false) {
               float wy = clamp((gf.y - R.z) / max(R.w - R.z, 0.01), 0.0, 1.0), h5 = fh1(key + 11.3), h6 = fh1(key + 17.9);
               float cover = kind > 0.5 && kind < 2.5 ? step(st == 0 ? 0.8 : 0.35, h5) * step(1.0 - mix(0.12, 0.95, h6), wy) * (0.75 + 0.25 * step(0.45, fract(gf.y * 30.0)))
                           : kind < 0.5 ? max(step(0.4, h5) * smoothstep(mix(0.42, 0.1, h6), mix(0.42, 0.1, h6) + 0.03, abs(gf.x - 0.5)), step(0.8, h6) * step(1.0 - mix(0.2, 0.7, h5), wy)) : 0.0;
-              vec3 blindC = kind > 0.5 ? (st == 0 ? vec3(0.16, 0.16, 0.15) : vec3(0.42, 0.42, 0.4)) : mix(vec3(0.5, 0.38, 0.26), vec3(0.62, 0.6, 0.55), h5);
+              vec3 blindC = kind > 0.5 ? (st == 0 ? vec3(0.16, 0.16, 0.15) : vec3(0.42, 0.42, 0.4) * ${ENV3_OFF ? '1.0' : '(on > 0.5 ? 1.0 : 0.38)'}) : mix(vec3(0.5, 0.38, 0.26), vec3(0.62, 0.6, 0.55), h5);
               float board = (st == 2 ? step(0.968, fh1(key + 21.7)) : st == 4 ? step(0.985, fh1(key + 21.7)) : 0.0) * (1.0 - step(nFull - 0.5, cell.y + 0.0) * 0.0);
               if (board > 0.5) on = 0.0;
               vec3 lit = lc * rl * (1.0 - blind * 0.8) * (0.6 + 0.8 * hh.w) * tv;

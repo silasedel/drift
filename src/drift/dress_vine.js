@@ -5,6 +5,7 @@
 // and the cypress avenue, stone farmhouses (casali) with terracotta roofs, a wine estate with barrels, the walled hilltop
 // borgo with its towers and campanile inside the big sweeper, the stone bridge over the river ravine and an old aqueduct
 // that the road passes under.
+import { ENV3_OFF } from './env3.js';   // [env3] the 1024 px generated scale-leaf card (vine_cypress3, gen_cypress_card.py) for the 512 px blobs; the dark core broken up finely, not in 40 cm blobs
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { frame, hash, boxesMesh, instProp } from './dress_kit.js';
@@ -452,7 +453,7 @@ export async function dressVine(level, A) {
 
   // ================================================================ vines, olives, cypresses
   const leafTex = await loadTex('vine_leaf3_col.webp', true), leafN = await loadTex('vine_leaf3_nrm.jpg', false),   // [vine2] the user's ChatGPT grapevine sheet packed into the canopy band (dev/vine_atlas.py)
-     cypTex = await loadTex('vine_cypress2_col.png', true), cypN = await loadTex('vine_cypress2_nrm.jpg', false), olTex = await loadTex('vine_olive_col.png', true), olN = await loadTex('vine_olive_nrm.jpg', false);
+     cypTex = await loadTex(ENV3_OFF ? 'vine_cypress2_col.png' : 'vine_cypress3_col.png', true), cypN = await loadTex(ENV3_OFF ? 'vine_cypress2_nrm.jpg' : 'vine_cypress3_nrm.jpg', false), olTex = await loadTex('vine_olive_col.png', true), olN = await loadTex('vine_olive_nrm.jpg', false);
   const sunW = (level.def.env && level.def.env.sunDir) || new THREE.Vector3(0, 1, 0), sunC = (level.def.env && level.def.env.sunColor) || 0xffc890;
   const vNearR = (80 + 25 * q) * ((level.q && level.q.lodK) || 1), vFade = [vNearR * 0.45, vNearR * 0.75];   // [vine2] the near canopy dithers out over this band, the far slab in
   const vineMat = leafMaterial(leafTex, leafN, { color: 0xeeeedc, sunDir: sunW, sunColor: sunC, transl: 0.6, shiftV: 0.452, fade: [vFade[0], vFade[1], -1] });   // [vine2] shiftV 0.457 -> 0.452: the canopy's bottom vertices sit at v 0.457 and were left unshifted while the ones above them moved, smearing the lower band into horizontal streaks vineMat.name = 'vine:canopy';
@@ -578,8 +579,13 @@ export async function dressVine(level, A) {
     for (const o of oliveItems) o.y = Math.min(H(o.x, o.z), H(o.x + 0.5, o.z), H(o.x - 0.5, o.z), H(o.x, o.z + 0.5), H(o.x, o.z - 0.5)) - 0.1; }
   // geometry and materials
   const narrow = await loadTex('vine_narrowleaves.png', true);   // [vine3]
-  const cypMat = foliageMaterial(0x26321c, { spray: 2.6 }), barkMat = barkMaterial(0x5a4a3c), oliveMat = foliageMaterial(0x5a6450, { spray: 2.4 }), oliveBark = barkMaterial(0x7a7062);
+  const cypMat = ENV3_OFF ? foliageMaterial(0x26321c, { spray: 2.6 }) : foliageMaterial(0x1d2816, { spray: 8.5 }), barkMat = barkMaterial(0x5a4a3c), oliveMat = foliageMaterial(0x5a6450, { spray: 2.4 }), oliveBark = barkMaterial(0x7a7062);
   const cypCard = leafMaterial(cypTex, cypN, { color: 0x8a9a74, sunDir: sunW, sunColor: sunC, transl: 0.45, alphaTest: 0.34, rough: 0.72 }), olCard = leafMaterial(narrow || olTex, narrow ? null : olN, { under: 1.45, color: 0x8c9a80, sunDir: sunW, sunColor: sunC, transl: 0.4, alphaTest: 0.4, rough: 0.7 });
+  if (!ENV3_OFF) {   // [env3] the core behind the sprays is the crown's shaded interior: dark, only faintly mottled (the spotted noise read as a leopard-print column up close)
+    const ob = cypMat.onBeforeCompile;
+    cypMat.onBeforeCompile = (sh, r) => { ob(sh, r); sh.fragmentShader = sh.fragmentShader.replace('(0.55 + 0.7 * fo1 * fo2)', '(0.8 + 0.28 * fo1 * fo2)').replace('gN * 1.4', 'gN * 0.5'); };
+    cypMat.customProgramCacheKey = () => 'coastfol-env3-cypcore'; cypMat.color.setHex(0x172012);
+  }
   cypMat.name = 'vine:cypress'; oliveMat.name = 'vine:olive'; withAtmos(cypMat); withAtmos(oliveMat);   // [vine2] coast_rocks' foliage material sets its own hook: fog it like everything else
   const vn = vineSegmentGeo2(false), vt = vineSegmentGeo2(false, true), vf = vineSegmentGeo2(true);
   // [tells] the far rows' canopy keeps its height over the ground vertex by vertex (drapeLeaf), as their soil strip does: the

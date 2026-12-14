@@ -9,8 +9,12 @@
  "drop": "emiss:",
  "roles": [
   [
-   "Badge|ManufacturerPlate|LicensePlate",
+   "ManufacturerPlate|LicensePlate",
    "drop"
+  ],
+  [
+   "Badge",
+   "badge"
   ],
   [
    "red_glass",
@@ -40,5 +44,6 @@
   ]
  ],
  "id": "gr86",
- "wheelObj": "3DWheel|wheel|rim|tire|tyre|BBC"
+ "wheelObj": "3DWheel|wheel|rim|tire|tyre|BBC",
+ "car3": "logos kept: the badge / logo / decal parts the old drop rule removed now take role badge (prep.py [car3])"
 }

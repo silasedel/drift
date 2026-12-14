@@ -241,8 +241,8 @@
    "source": "User download, source-models/incoming/toyota-ae86-sprinter-trueno-zenki/source/AE86.fbx",
    "credit": "Sketchfab download 'Toyota AE86 Sprinter Trueno (Zenki)' (archive toyota-ae86-sprinter-trueno-zenki.zip); the archive carries no license file or author name",
    "resembles": "1983-85 Toyota Sprinter Trueno GT-APEX 3-door (AE86, 4A-GE 1.6 twin-cam)",
-   "tris": 284411,
-   "bytes": 9114428,
+   "tris": 284575,
+   "bytes": 9154140,
    "dims": {
     "length": 4.205,
     "width": 1.686,
@@ -485,8 +485,8 @@
    "source": "User download, source-models/incoming/nissan-180sx-free/source/180sx.zip -> NISSAN.FBX",
    "credit": "Sketchfab download 'Nissan 180SX (free)'; readme: converted and edited by AutoNGraphic (vk.com/autongraphic), parts from the LossTunes workshop; it credits GTAinside, ImVehFT, DK22Pac, MadDriver, Firemonkeys Studios and Need for Speed / Electronic Arts (game-derived parts). No license file. Livery removed, brand stickers dropped.",
    "resembles": "Nissan 180SX Type X (RPS13, SR20DET), stock street car",
-   "tris": 229874,
-   "bytes": 9708404,
+   "tris": 232190,
+   "bytes": 9902900,
    "dims": {
     "length": 4.54,
     "width": 1.811,
@@ -734,8 +734,8 @@
    "source": "User download, source-models/incoming/free-bmw-m3-e30/source/E30_Final01.blend",
    "credit": "Sketchfab download 'Free BMW M3 E30' (archive free-bmw-m3-e30.zip); the archive carries no license file or author name. Emblems and caliper logos removed.",
    "resembles": "1986-91 BMW M3 (E30, S14 2.3 16v four)",
-   "tris": 114455,
-   "bytes": 3735504,
+   "tris": 117261,
+   "bytes": 3919168,
    "dims": {
     "length": 4.36,
     "width": 1.699,
@@ -1193,7 +1193,7 @@
    "credit": "Sketchfab download '1993 Nissan Laurel Drift Custom' (archive 1993 Nissan Laurel Drift Custom.zip); an older low-poly game-style model; no license file or author name. The drift livery and its sponsor decals are replaced by solid paint.",
    "resembles": "1989-93 Nissan Laurel Medalist Club S (HCC33, RB20DET 2.0 turbo six) in a drift build",
    "tris": 15577,
-   "bytes": 2371656,
+   "bytes": 2035440,
    "dims": {
     "length": 4.69,
     "width": 1.871,
@@ -1437,8 +1437,8 @@
    "source": "User download, source-models/incoming/toyota-altezza-trd/source/Toyota_Altezza_TRD_2003.rar -> fbx/toyota_altezza.fbx",
    "credit": "Sketchfab download 'Toyota Altezza TRD' (archive Toyota_Altezza_TRD_2003.rar, FBX 6.1 converted with Blender's new FBX importer); no license file or author name. Interior emblems, wheel-cap logos and plates removed.",
    "resembles": "1998-2005 Toyota Altezza RS200 (SXE10, 3S-GE \"Beams\" 2.0) with TRD bumpers, skirts and wing; sold in the US as the Lexus IS",
-   "tris": 248283,
-   "bytes": 10317964,
+   "tris": 249405,
+   "bytes": 9515704,
    "dims": {
     "length": 4.43,
     "width": 1.685,
@@ -1662,8 +1662,8 @@
    "source": "User download, source-models/incoming/1972-nissan-fairlady-z-432-datsun-z432/source/FINAL_MODEL_432.zip -> FINAL_MODEL_432.fbx",
    "credit": null,
    "resembles": "1969-73 Nissan Fairlady Z432 (PS30, S20 2.0 DOHC 24-valve inline-6, triple Mikuni-Solex 40PHH)",
-   "tris": 56747,
-   "bytes": 2513816,
+   "tris": 57608,
+   "bytes": 2671356,
    "dims": {
     "length": 4.115,
     "width": 1.617,
@@ -1886,8 +1886,8 @@
    "source": "User download, source-models/incoming/2024-subaru-brz-ts/source/FINAL_MODEL_22.zip -> FINAL_MODEL_22.fbx",
    "credit": "Sketchfab download '2024 Subaru BRZ tS' (archive 2024-subaru-brz-ts.zip); game-derived model (material names follow a racing game's naming); no license file or author name. Badges and maker plates removed.",
    "resembles": "2024 Subaru BRZ tS (ZD8, FA24 2.4 flat-four)",
-   "tris": 275617,
-   "bytes": 9120684,
+   "tris": 275913,
+   "bytes": 9082588,
    "dims": {
     "length": 4.265,
     "width": 1.776,
@@ -2136,8 +2136,8 @@
    "source": "User download, source-models/incoming/2023-toyota-gr86-rz-xeno-gt-spec-aero-kit/source/FINAL_MODEL_Xeno3.zip -> FINAL_MODEL_Xeno3.fbx",
    "credit": "Sketchfab download '2023 Toyota GR86 RZ Xeno GT-Spec Aero Kit' (archive 2023-toyota-gr86-rz-xeno-gt-spec-aero-kit.zip); game-derived model (material names follow a racing game's naming); no license file or author name. Badges, maker plates and wheel logos removed.",
    "resembles": "2022+ Toyota GR86 RZ (ZN8, FA24 2.4 flat-four) with a GT-style wide aero kit",
-   "tris": 240963,
-   "bytes": 8620924,
+   "tris": 243823,
+   "bytes": 8712512,
    "dims": {
     "length": 4.34,
     "width": 1.934,
@@ -2386,8 +2386,8 @@
    "source": "User download, source-models/incoming/1998-nissan-silvia-ks-aero-s14/source/FINAL_MODEL_S14.zip -> FINAL_MODEL_S14.fbx",
    "credit": "Sketchfab download '1998 Nissan Silvia K's Aero (S14)' (archive 1998-nissan-silvia-ks-aero-s14.zip); game-derived model (material names follow a racing game's naming); no license file or author name. Badges, plates and wheel logos removed.",
    "resembles": "1996-98 Nissan Silvia K's Aero (S14 kouki, SR20DET)",
-   "tris": 93504,
-   "bytes": 5120992,
+   "tris": 94582,
+   "bytes": 4776016,
    "dims": {
     "length": 4.52,
     "width": 1.737,
@@ -2619,8 +2619,8 @@
    "source": "User download, source-models/incoming/2018-honda-s2000-pandem-widebody-kit/source/FINAL_MODEL_4.zip -> FINAL_MODEL_4.fbx",
    "credit": "Sketchfab download '2018 Honda S2000 Pandem Widebody Kit' (archive 2018-honda-s2000-pandem-widebody-kit.zip); game-derived model (material and texture names follow a racing game's naming); no license file or author name. Badges, plates and wheel badges removed.",
    "resembles": "1999-2003 Honda S2000 (AP1, F20C 2.0 VTEC) with a Pandem wide-body kit and hardtop",
-   "tris": 208417,
-   "bytes": 7579352,
+   "tris": 208427,
+   "bytes": 7351424,
    "dims": {
     "length": 4.17,
     "width": 1.762,
@@ -2849,8 +2849,8 @@
    "source": "User download, source-models/nissan-silvia-s15-custom/source/s15.fbx",
    "credit": "User-supplied model download (custom wide-body coupe, FBX); licensed by the user",
    "resembles": "Nissan Silvia S15 Spec-R (SR20DET) with a wide-body drift kit",
-   "tris": 138057,
-   "bytes": 4488892,
+   "tris": 147453,
+   "bytes": 4750932,
    "dims": {
     "length": 4.78,
     "width": 2.101,
@@ -3112,8 +3112,8 @@
    "source": "User download, source-models/incoming/2015-rocket-bunnys-nissan-silvia-s14-v2-boss/source/FINAL_MODEL_RB2.zip -> FINAL_MODEL_RB2.fbx",
    "credit": "Sketchfab download '2015 Rocket Bunny's Nissan Silvia S14 V2 Boss' (archive 2015-rocket-bunnys-nissan-silvia-s14-v2-boss.zip); game-derived model (material and texture names follow a racing game's naming); no license file or author name. Badges, plates and wheel badges removed.",
    "resembles": "1996-98 Nissan Silvia K's (S14 kouki, SR20DET) with a Rocket Bunny Boss wide-body kit (a body-kit variant of the S14)",
-   "tris": 110358,
-   "bytes": 5818640,
+   "tris": 111504,
+   "bytes": 5777828,
    "dims": {
     "length": 4.58,
     "width": 2.036,
@@ -3342,8 +3342,8 @@
    "source": "User download, source-models/incoming/toyota-chaser/source/Toyota_Chaser.blend",
    "credit": null,
    "resembles": "1996-2001 Toyota Chaser Tourer V (JZX100, 1JZ-GTE VVT-i 2.5 single-turbo inline-6, R154 5-speed, Torsen LSD, rear-wheel drive)",
-   "tris": 28050,
-   "bytes": 2365748,
+   "tris": 31500,
+   "bytes": 2458920,
    "dims": {
     "length": 4.715,
     "width": 1.774,
@@ -3571,7 +3571,7 @@
    "credit": null,
    "resembles": "1996-2000 Toyota Mark II Tourer V (JZX100) as a typical D1-style street drift build: 1JZ-GTE 2.5 on a big single turbo (~294 kW), R154 5-speed, shorter 4.1 final drive, stripped and caged (representative build, not one specific car)",
    "tris": 14638,
-   "bytes": 1836952,
+   "bytes": 1510776,
    "dims": {
     "length": 4.76,
     "width": 1.891,
@@ -3799,8 +3799,8 @@
    "source": "User download, source-models/incoming/nissan-350z/source/FINAL_MODEL.zip -> FINAL_MODEL.fbx",
    "credit": "Sketchfab download 'Nissan 350Z' (archive nissan-350z.zip); game-derived model (material names follow a racing game's naming); no license file or author name. Badges removed.",
    "resembles": "2003-05 Nissan 350Z (Z33, VQ35DE 3.5 V6)",
-   "tris": 45472,
-   "bytes": 1687576,
+   "tris": 46258,
+   "bytes": 1841428,
    "dims": {
     "length": 4.315,
     "width": 1.825,
@@ -4049,8 +4049,8 @@
    "source": "User download, source-models/incoming/1993-bmw-m3-coupe-e36/source/FINAL_MODEL_e36.zip -> FINAL_MODEL_e36.fbx",
    "credit": null,
    "resembles": "1992-95 BMW M3 coupe (E36, European S50B30 3.0 inline-6 with VANOS, 5-speed)",
-   "tris": 29904,
-   "bytes": 1385500,
+   "tris": 30098,
+   "bytes": 1654572,
    "dims": {
     "length": 4.433,
     "width": 1.711,
@@ -4278,8 +4278,8 @@
    "source": "User download, source-models/2010-r-magic-fd-armor-mazda-rx-7-fd3s/source/FINAL_MODEL_RMAGIC.fbx",
    "credit": "User-supplied model download (tuner wide-body rotary coupe, FBX with textures); licensed by the user",
    "resembles": "Mazda RX-7 Type RS (FD3S, 13B-REW sequential twin turbo) with an R Magic body kit",
-   "tris": 244234,
-   "bytes": 9394888,
+   "tris": 244242,
+   "bytes": 8058804,
    "dims": {
     "length": 4.36,
     "width": 1.883,
@@ -4510,8 +4510,8 @@
    "source": "User download, source-models/incoming/nissan-fairlady-z32-yamasita-inital-d-wangan/source/Car537201.zip -> Car537201.fbx",
    "credit": null,
    "resembles": "1989-2000 Nissan Fairlady Z Version S Twin Turbo 2-seater (Z32 / 300ZX, VG30DETT 3.0 twin-turbo V6, 5-speed, viscous LSD, Super HICAS)",
-   "tris": 8496,
-   "bytes": 596844,
+   "tris": 8510,
+   "bytes": 504524,
    "dims": {
     "length": 4.31,
     "width": 1.819,
@@ -5005,8 +5005,8 @@
    "source": "User download, source-models/incoming/2023-pandem-nissan-skyline-rocket-bunny-r33/source/FINAL_MODEL_P.zip -> FINAL_MODEL_P.fbx",
    "credit": "Sketchfab download '2023 Pandem Nissan Skyline Rocket Bunny R33' (archive 2023-pandem-nissan-skyline-rocket-bunny-r33.zip); game-derived model (material and texture names follow a racing game's naming); no license file or author name. Livery decals, badges and plates removed.",
    "resembles": "1995-98 Nissan Skyline GT-R V-spec (BCNR33, RB26DETT, ATTESA E-TS Pro) with a Pandem (Rocket Bunny) wide-body kit",
-   "tris": 204657,
-   "bytes": 7376088,
+   "tris": 205464,
+   "bytes": 7229260,
    "dims": {
     "length": 4.72,
     "width": 1.974,
@@ -5479,8 +5479,8 @@
    "source": "User download, source-models/2006-sunline-racing-nissan-skyline-gt-r-r34/source/FINAL_MODEL_R6.fbx",
    "credit": "User-supplied model download (tuner straight-six coupe, FBX with textures); licensed by the user",
    "resembles": "Nissan Skyline GT-R V-spec II (R34, RB26DETT, ATTESA E-TS Pro) in a Sunline Racing livery",
-   "tris": 228025,
-   "bytes": 7946452,
+   "tris": 228247,
+   "bytes": 7377028,
    "dims": {
     "length": 4.62,
     "width": 1.84,
@@ -5708,8 +5708,8 @@
    "source": "User download, source-models/incoming/2020-hks-gr-toyota-supra-a90/source/FINAL_MODEL_6.zip -> FINAL_MODEL_6.fbx",
    "credit": "Sketchfab download '2020 HKS GR Toyota Supra A90' (archive 2020-hks-gr-toyota-supra-a90.zip); game-derived model (material and texture names follow a racing game's naming); no license file or author name. Badges, plates and wheel badges removed.",
    "resembles": "2020 Toyota GR Supra 3.0 (A90, B58 3.0 turbo six, 8-speed automatic) with an HKS body kit",
-   "tris": 215087,
-   "bytes": 7441056,
+   "tris": 215449,
+   "bytes": 7320480,
    "dims": {
     "length": 4.42,
     "width": 1.922,
@@ -5945,8 +5945,8 @@
    "source": "User download, source-models/incoming/2021-bmw-m4-competition/source/BMW M4 2021 v1.fbx",
    "credit": null,
    "resembles": "2021 BMW M4 Competition coupe (G82, S58 3.0 twin-turbo inline-6, ZF 8HP 8-speed M Steptronic, Active M Differential, rear-wheel drive)",
-   "tris": 111343,
-   "bytes": 7980540,
+   "tris": 115599,
+   "bytes": 8448224,
    "dims": {
     "length": 4.794,
     "width": 1.962,
@@ -6235,8 +6235,8 @@
    "source": "User download, source-models/incoming/free-1975-porsche-911-930-turbo/source/911_scene.blend",
    "credit": null,
    "resembles": "1975-77 Porsche 911 Turbo 3.0 (930, single KKK turbo, no intercooler, 4-speed 930 gearbox)",
-   "tris": 133892,
-   "bytes": 4412388,
+   "tris": 195395,
+   "bytes": 5722928,
    "dims": {
     "length": 4.291,
     "width": 1.842,
@@ -6490,8 +6490,8 @@
    "source": "User download, source-models/incoming/2017-lexus-lc-500-artisan-spirits-black-label-gt/source/FINAL_MODEL_5.zip -> FINAL_MODEL_5.fbx",
    "credit": null,
    "resembles": "2017-2020 Lexus LC 500 (2UR-GSE 5.0 V8) with the Artisan Spirits Black Label GT body kit (a road-car tuner kit, not the Super GT race car)",
-   "tris": 257984,
-   "bytes": 8612296,
+   "tris": 258562,
+   "bytes": 8488716,
    "dims": {
     "length": 4.8,
     "width": 2.029,
@@ -6753,7 +6753,7 @@
    "credit": null,
    "resembles": "2006-07 Subaru Impreza WRX STI (GD, EJ257 2.5 turbo boxer four, DCCD all-wheel drive) with a rally-style wide-body kit",
    "tris": 109946,
-   "bytes": 3778816,
+   "bytes": 3779876,
    "dims": {
     "length": 4.5,
     "width": 2.023,
@@ -6987,8 +6987,8 @@
    "source": "User download, source-models/incoming/free-lancia-delta-hf-integrale-evo-2/source/Integrale HF.zip -> Integrale HF.fbx",
    "credit": null,
    "resembles": "1993-94 Lancia Delta HF Integrale Evoluzione II (2.0 16v turbo, permanent four-wheel drive)",
-   "tris": 147436,
-   "bytes": 4944096,
+   "tris": 149262,
+   "bytes": 5295560,
    "dims": {
     "length": 3.9,
     "width": 1.7,
@@ -7221,8 +7221,8 @@
    "source": "User download, source-models/incoming/2015-ford-mustang-rtr/source/FINAL_RTR.zip -> FINAL_RTR.fbx",
    "credit": "Sketchfab download '2015 Ford Mustang RTR' (archive 2015-ford-mustang-rtr.zip); game-derived model (material and texture names follow a racing game's naming); no license file or author name. Badges, plates and caliper badges removed.",
    "resembles": "2015 Ford Mustang RTR (S550 Mustang GT, 5.0 Coyote V8) with the RTR body kit; stock GT power (the RTR Spec 2 package is chassis and aero)",
-   "tris": 58501,
-   "bytes": 2549164,
+   "tris": 58515,
+   "bytes": 2509796,
    "dims": {
     "length": 4.8,
     "width": 1.908,
@@ -7451,8 +7451,8 @@
    "source": "User download, source-models/incoming/2020-ford-mustang-shelby-gt500/source/Final_Model.zip -> Final_Model.fbx",
    "credit": null,
    "resembles": "2020 Ford Mustang Shelby GT500 (S550, Predator 5.2 supercharged cross-plane V8, Tremec 7-speed DCT)",
-   "tris": 195744,
-   "bytes": 7233680,
+   "tris": 195836,
+   "bytes": 7224740,
    "dims": {
     "length": 4.818,
     "width": 1.949,
@@ -7693,8 +7693,8 @@
    "source": "User download, source-models/incoming/2012-chevrolet-corvette-c6-zr1/source/2012 Chevrolet Corvette C6 ZR1.glb",
    "credit": "Sketchfab download '2012 Chevrolet Corvette C6 ZR1' (GLB); game-derived model (material and texture names follow a racing game's naming); no license file or author name. Badges and plates removed; wheels and calipers come as one part (the calipers turn with the wheel).",
    "resembles": "2009-13 Chevrolet Corvette ZR1 (C6, LS9 6.2 supercharged V8)",
-   "tris": 144624,
-   "bytes": 9689776,
+   "tris": 148412,
+   "bytes": 9554932,
    "dims": {
     "length": 4.476,
     "width": 1.978,
@@ -7942,17 +7942,6 @@
    },
    "split": [
     [
-     "GrilleNoAlpha6A",
-     "paint:badge_fill",
-     {
-      "xAbsMin": 0.18,
-      "xAbsMax": 0.68,
-      "yMin": 0.4,
-      "yMax": 0.53,
-      "zMin": 2.0
-     }
-    ],
-    [
      "^lamp_tail:Chevrolet_CorvetteC6ZR1_2012LightA_Material$",
      "lamp_tail:C6RedLens",
      {
@@ -7985,8 +7974,8 @@
    "source": "User download, source-models/incoming/2009-dodge-viper-acr/source/2009 Dodge Viper ACR.glb",
    "credit": null,
    "resembles": "2008-10 Dodge Viper SRT-10 ACR (ZB II, 8.4 V10, Tremec 6-speed, aero package and two-way adjustable dampers)",
-   "tris": 151215,
-   "bytes": 10590444,
+   "tris": 151989,
+   "bytes": 10405000,
    "dims": {
     "length": 4.46,
     "width": 1.881,
@@ -8208,17 +8197,6 @@
    },
    "split": [
     [
-     "^interior:InteriorA$",
-     "paint:badge_fill",
-     {
-      "xAbsMin": 0.44,
-      "xAbsMax": 0.64,
-      "yMin": 0.49,
-      "yMax": 0.59,
-      "zMin": 2.1
-     }
-    ],
-    [
      "^coloured:Coloured$",
      "plastic:diffuser",
      {
@@ -8246,8 +8224,8 @@
    "source": "User download, source-models/incoming/hoonicorn-ken-block/source/hoonicorn-_a_tribute_to_ken_block_updated.glb",
    "credit": null,
    "resembles": "The 1965 Ford Mustang \"Hoonicorn\" V2 gymkhana car (410 cu in / 6.7 L twin-turbo methanol V8, all-wheel drive), here in a plain livery",
-   "tris": 274364,
-   "bytes": 7444960,
+   "tris": 287152,
+   "bytes": 8452076,
    "dims": {
     "length": 4.7,
     "width": 1.986,
@@ -8462,8 +8440,8 @@
    "source": "User download 'Old Ferrarri Lookin Drift Car.zip' -> source/lb-works_ferrari_f40_-__free.glb",
    "credit": "User-supplied model download (wide-body 1980s supercar, GLB export); the archive carries no license or readme and names no author",
    "resembles": "1987 Ferrari F40 with a Liberty Walk (LB-Works) wide-body kit (2.9 twin-turbo V8)",
-   "tris": 361917,
-   "bytes": 14907020,
+   "tris": 362490,
+   "bytes": 12462200,
    "dims": {
     "length": 4.515,
     "width": 2.127,
@@ -8711,8 +8689,8 @@
    "source": "User download, source-models/incoming/2015-lb-works-nissan-gt-r-r35-ver1-wing/source/FINAL_MODEL_15LB.zip -> FINAL_MODEL_15LB.fbx",
    "credit": "Sketchfab download '2015 LB-Works Nissan GT-R R35 Ver.1 Wing' (archive 2015-lb-works-nissan-gt-r-r35-ver1-wing.zip); game-derived model (material and texture names follow a racing game's naming); no license file or author name. Livery decals, badges and plates removed.",
    "resembles": "2015 Nissan GT-R Premium (R35, VR38DETT 3.8 twin-turbo V6, ATTESA E-TS) with a Liberty Walk LB-Works wide-body kit",
-   "tris": 139475,
-   "bytes": 5545408,
+   "tris": 140741,
+   "bytes": 5180968,
    "dims": {
     "length": 4.76,
     "width": 2.059,
@@ -8957,8 +8935,8 @@
    "source": "Southline library: Models/Cars/Supercars/Super Car 4 - Rear-Engine Track Coupe/Super Car 4.blend",
    "credit": "User's Southline model library, 'Super Car 4 - Rear-Engine Track Coupe'; author and license not recorded (Southline Models/catalog.csv: source unknown, license unknown; CREDITS.md has no per-model entry)",
    "resembles": "2023 Porsche 911 GT3 RS (992, 4.0 flat-six)",
-   "tris": 252830,
-   "bytes": 9864420,
+   "tris": 253762,
+   "bytes": 8836612,
    "dims": {
     "length": 4.57,
     "width": 1.9,
@@ -9173,8 +9151,8 @@
    "source": "Southline library: Models/Cars/Supercars/Super Car 1 - Italian V12 Roadster/Super Car 1.blend",
    "credit": "User's Southline model library, 'Super Car 1 - Italian V12 Roadster'; author not recorded, Southline Models/catalog.csv marks it 'looks extracted from a racing game; personal use only'",
    "resembles": "2019 Lamborghini Aventador SVJ 63 Roadster (6.5 V12, rear-biased AWD; the 63 livery)",
-   "tris": 212901,
-   "bytes": 8126576,
+   "tris": 213327,
+   "bytes": 7452424,
    "dims": {
     "length": 4.94,
     "width": 2.098,
@@ -9396,8 +9374,8 @@
    "source": "User download 'Jesko-Looking Hypercar.zip' -> source/FINAL_MODEL_AT.zip -> FINAL_MODEL_AT.fbx",
    "credit": "User-supplied model download (hypercar, FBX with textures); the archive carries no license or readme and names no author",
    "resembles": "Koenigsegg Jesko Attack (5.0 twin-turbo V8, 1600 hp on E85)",
-   "tris": 371950,
-   "bytes": 13732764,
+   "tris": 373492,
+   "bytes": 12682672,
    "dims": {
     "length": 4.61,
     "width": 2.056,
@@ -9624,8 +9602,8 @@
    "source": "User download, source-models/incoming/2024-hyundai-ioniq-5-n/source/FINAL_MODEL.zip -> FINAL_MODEL.fbx",
    "credit": null,
    "resembles": "2024 Hyundai Ioniq 5 N (dual-motor all-wheel drive, 448 kW with N Grin Boost, N e-shift, N Active Sound+, N Drift Optimizer)",
-   "tris": 247656,
-   "bytes": 9774584,
+   "tris": 248124,
+   "bytes": 9590456,
    "dims": {
     "length": 4.715,
     "width": 1.944,
@@ -9857,8 +9835,8 @@
    "source": "User download, source-models/incoming/2023-tesla-model-s-plaid/source/2023 Model S.glb",
    "credit": "Sketchfab download '2023 Tesla Model S Plaid' (GLB); no license file or author name. Badges, lettering and plates removed.",
    "resembles": "2023 Tesla Model S Plaid (tri-motor all-wheel drive, 19-inch wheels); traction and stability control off",
-   "tris": 173219,
-   "bytes": 5525516,
+   "tris": 174614,
+   "bytes": 5587424,
    "dims": {
     "length": 5.02,
     "width": 1.985,
@@ -10072,8 +10050,8 @@
    "source": "User download, source-models/incoming/2025-porsche-taycan-turbo-gt-weissach-package/source/FINAL_MODEL_25W.zip -> FINAL_MODEL_25W.fbx",
    "credit": null,
    "resembles": "2025 Porsche Taycan Turbo GT with Weissach package (dual-motor all-wheel drive, two-speed rear transmission, 760 kW overboost)",
-   "tris": 258435,
-   "bytes": 8197712,
+   "tris": 258869,
+   "bytes": 8383788,
    "dims": {
     "length": 4.963,
     "width": 1.996,
@@ -10306,8 +10284,8 @@
    "source": "User download, source-models/incoming/rimac-nevera-r-2025-wwwvecarzcom/source/2025_rimac_nevera_r.glb",
    "credit": null,
    "resembles": "2025 Rimac Nevera R (four-motor all-wheel drive with torque vectoring, 1571 kW)",
-   "tris": 248277,
-   "bytes": 7749808,
+   "tris": 249197,
+   "bytes": 7614056,
    "dims": {
     "length": 4.75,
     "width": 2.025,
@@ -10511,19 +10489,7 @@
      -0.209,
      0.0
     ]
-   },
-   "split": [
-    [
-     "Carbon1_Material1",
-     "paint:badge_fill",
-     {
-      "xAbsMax": 0.05,
-      "yMin": 0.43,
-      "yMax": 0.53,
-      "zMax": -2.3
-     }
-    ]
-   ]
+   }
   },
   {
    "id": "zgt4",
@@ -10533,8 +10499,8 @@
    "source": "User download, source-models/incoming/2023-nissan-z-gt4/source/FINAL_MODEL_GT4.zip -> FINAL_MODEL_GT4.fbx",
    "credit": null,
    "resembles": "2023 Nissan Z GT4 (VR30DDTT 3.0 twin-turbo V6), in a plain livery",
-   "tris": 83430,
-   "bytes": 3685372,
+   "tris": 84216,
+   "bytes": 3792776,
    "dims": {
     "length": 4.45,
     "width": 1.877,
@@ -10785,7 +10751,7 @@
    "credit": "User-supplied model download (silver and blue liveried V8 race coupe, FBX with textures); licensed by the user",
    "resembles": "BMW M3 GTR (E46, P60 4.0 V8) in the Need for Speed Most Wanted livery",
    "tris": 83754,
-   "bytes": 5138012,
+   "bytes": 3644000,
    "dims": {
     "length": 4.66,
     "width": 1.926,
@@ -10998,8 +10964,8 @@
    "source": "User download, source-models/incoming/2020-mercedes-benz-amg-gt3/source/FNIAL_MODEL_GT3.zip -> FNIAL_MODEL_GT3.fbx",
    "credit": null,
    "resembles": "2020 Mercedes-AMG GT3 Evo (M159 6.2 naturally aspirated V8, transaxle), in a plain livery",
-   "tris": 201927,
-   "bytes": 7471264,
+   "tris": 202369,
+   "bytes": 7605708,
    "dims": {
     "length": 4.746,
     "width": 2.054,
@@ -11224,8 +11190,8 @@
    "source": "User download, source-models/incoming/2025-bmw-m4-gt3-evo-g82/source/FINAL_MODEL_GT325.zip -> FINAL_MODEL_GT325.fbx",
    "credit": null,
    "resembles": "2025 BMW M4 GT3 EVO (G82, P58 3.0 twin-turbo straight six), in a plain livery",
-   "tris": 107943,
-   "bytes": 4322920,
+   "tris": 108073,
+   "bytes": 4391036,
    "dims": {
     "length": 5.02,
     "width": 2.048,
@@ -11431,7 +11397,7 @@
    "credit": null,
    "resembles": "2006 Courage LC70 LMP1 (Mugen V8, naturally aspirated), in a plain livery",
    "tris": 37837,
-   "bytes": 1913492,
+   "bytes": 2005932,
    "dims": {
     "length": 4.65,
     "width": 2.069,
@@ -11641,8 +11607,8 @@
    "source": "User download, source-models/incoming/2011-audi-r18-ultra/source/ts_audi_r18_2011.glb",
    "credit": null,
    "resembles": "2011 Audi R18 TDI LMP1 (3.7 L 120-degree V6 TDI, single VTG turbo); the 2012 R18 ultra is its lighter evolution. Plain livery",
-   "tris": 304863,
-   "bytes": 10781820,
+   "tris": 218718,
+   "bytes": 8193124,
    "dims": {
     "length": 4.65,
     "width": 2.006,
@@ -11891,7 +11857,7 @@
    "credit": null,
    "resembles": "2011-season Formula 1 car (2.4 L naturally aspirated V8, 18,000 rpm limit); the model is of that season's championship-winning car, shown without its livery",
    "tris": 55579,
-   "bytes": 9984720,
+   "bytes": 3482140,
    "dims": {
     "length": 4.95,
     "width": 1.788,
@@ -12046,6 +12012,17 @@
       "redLens": true,
       "color": "#c42a24"
      }
+    ],
+    [
+     "^paint:body",
+     {
+      "paintKey": {
+       "key": "#08082a",
+       "tol": 0.08,
+       "lumMin": 0.3,
+       "gain": 1.6
+      }
+     }
     ]
    ]
   },
@@ -12058,7 +12035,7 @@
    "credit": null,
    "resembles": "1990s Honda Acty Truck (HA4, kei class, midship 656 cc three-cylinder, rear-wheel drive)",
    "tris": 17232,
-   "bytes": 1457308,
+   "bytes": 1463436,
    "dims": {
     "length": 3.395,
     "width": 1.499,
@@ -12223,7 +12200,7 @@
    "credit": null,
    "resembles": "Club Car Onward 4 Passenger PTV (48 V electric, rear-wheel drive, non-lifted)",
    "tris": 94055,
-   "bytes": 6123292,
+   "bytes": 6456852,
    "dims": {
     "length": 2.96,
     "width": 1.341,
@@ -12357,7 +12334,7 @@
    "credit": null,
    "resembles": "Senior racing kart (125 cc TaG two-stroke, direct drive, solid rear axle)",
    "tris": 22060,
-   "bytes": 1295044,
+   "bytes": 1327572,
    "dims": {
     "length": 1.75,
     "width": 1.297,
@@ -12503,7 +12480,7 @@
    "credit": null,
    "resembles": "450 cc sport ATV (single-cylinder four-stroke, 5-speed, chain-driven solid rear axle)",
    "tris": 7796,
-   "bytes": 1655272,
+   "bytes": 1712964,
    "dims": {
     "length": 2.0,
     "width": 0.995,
@@ -12655,7 +12632,7 @@
    "credit": null,
    "resembles": "Tesla Cybertruck Cyberbeast (tri-motor all-wheel drive, 630 kW, stainless steel exoskeleton)",
    "tris": 47936,
-   "bytes": 2676676,
+   "bytes": 2670212,
    "dims": {
     "length": 5.683,
     "width": 2.074,
@@ -12997,8 +12974,8 @@
    "source": "User download, source-models/incoming/2018-polaris-slingshot-grand-touring-le/source/Slingshot_Grand_Touring_LE_2018.glb",
    "credit": null,
    "resembles": "2018 Polaris Slingshot Grand Touring LE (three-wheel autocycle, 2.4 L GM Ecotec I4, 5-speed manual, belt drive to the single rear wheel)",
-   "tris": 74894,
-   "bytes": 6810508,
+   "tris": 76451,
+   "bytes": 7170356,
    "dims": {
     "length": 3.834,
     "width": 1.933,
@@ -13128,8 +13105,8 @@
    "source": "User download, source-models/incoming/caterpillar-ct680/source/Caterpillar_CT680_HQ.glb",
    "credit": null,
    "resembles": "Caterpillar CT680 day cab 6x4 tractor (Cat C13 13 L turbodiesel inline-six, Eaton Fuller 18-speed manual, tandem drive axles)",
-   "tris": 78405,
-   "bytes": 7854860,
+   "tris": 78505,
+   "bytes": 7901928,
    "dims": {
     "length": 8.439,
     "width": 2.959,

@@ -365,3 +365,26 @@ The Southline library models of the earlier rebuild (destroyers, office blocks, 
 - `public/drift/props/pg_pickup.glb` (the marshal and recovery pickups): Southline model library, "Truck 9 - Off-Road Performance Pickup" (Models/Cars/Trucks/Truck 9; user-provided download, free to use per the user). Maker lettering, badges and logos removed (meshes deleted, lamp texture and tire sidewall lettering painted out), police gear removed, interior and hidden faces culled, simple tires, scaled to 5.88 m; 24k triangles.
 - `public/drift/props/pg_ambulance.glb` (the ambulance by race control): Southline model library, "Van 3 - Boxy Ambulance" (Models/Cars/Vans/Van 3; catalog: source and license unknown, used as part of the user's licensed library). A real fire department seal on the door painted over; generic markings kept. 4k triangles.
 - Masts, race control, timing gantry, pit garages, marshal posts and light bars are built in code (`src/drift/pg_kit.js`); textures are the project's own sets (concrete_wall, metal_rail, container).
+
+## HDRI skies (Dec 13) — `tools/sky/build_hdr_skies.py` [pr2]
+
+Poly Haven (https://polyhaven.com, CC0), 4K .hdr "pure sky" HDRIs, turned into a display sky (`public/drift/sky/<name>_4k.jpg` on
+high / ultra, `_2k.jpg` below), a log-encoded light map with the sun disc taken out (`_light.jpg`, the image-based light) and the
+measured sun (`<name>.json`, `src/drift/sky_hdr.json`). Per map: 2k + light 150-340 KB, 4k + light 350-650 KB. Assigned in
+`src/drift/looks_hdr.js`:
+- Heights: kloofendal_43d_clear_puresky — https://polyhaven.com/a/kloofendal_43d_clear_puresky
+- Red Rock: drakensberg_solitary_mountain_puresky — https://polyhaven.com/a/drakensberg_solitary_mountain_puresky
+- Circuit: kloofendal_48d_partly_cloudy_puresky — https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+- Proving Ground: kloofendal_48d_partly_cloudy_puresky (shared with the Circuit)
+- Harbor Yard: kloofendal_28d_misty_puresky — https://polyhaven.com/a/kloofendal_28d_misty_puresky
+- Outback: qwantani_late_afternoon_puresky — https://polyhaven.com/a/qwantani_late_afternoon_puresky
+- Karst Peaks: kloofendal_38d_partly_cloudy_puresky — https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky
+
+[env2] Clean road tarmac (`asphalt` set, every map that uses it): Poly Haven asphalt_pit_lane (https://polyhaven.com/a/asphalt_pit_lane, CC0),
+quilted from its 2 m scan into a 4 m tile and graded to the old set by `tools/env/scripts/build_env2_tex.py`.
+
+## Environment pass 3 [env3]
+
+- `vl_cliff3` (Valley Run cliffs and cuts): Poly Haven rock_face_04 (CC0, https://polyhaven.com/a/rock_face_04), graded to weathered grey, 1024 px (`tools/env/scripts/build_env3_tex.py`).
+- `vine_cypress3` (Vineyard Hills cypress foliage card): generated procedurally (`tools/env/scripts/gen_cypress_card.py`), no third-party source.
+- Near-camera grass blades (`src/drift/grassfield.js`): procedural geometry, colored from the existing terrain grass layers; no new assets.

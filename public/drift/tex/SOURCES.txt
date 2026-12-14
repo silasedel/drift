@@ -2,7 +2,7 @@ FULL LOCK environment textures. <name>_col.jpg albedo (sRGB), <name>_nrm.jpg Ope
 All derived from the user's Southline library (Models/ = the user's own downloads, public/assets/city/pbr = Poly Haven CC0)
 or generated in code; built by the env-asset pipeline (texlib.py / build_tex.py). tile = metres one repeat was authored for.
 
-asphalt        2048px  tile 4 m  <- Southline roads/asphalt <- Models/Roads/Road 6 (Asphalt Color/Normal/Roughness)  [clean dark race tarmac]
+asphalt        2048px  tile 4 m  <- [env2] Poly Haven asphalt_pit_lane (CC0, https://polyhaven.com/a/asphalt_pit_lane, 2 m scan): four shifted reads quilted into one 4 m tile, graded to the old set's albedo / roughness, normal x2 (tools/env/scripts/build_env2_tex.py)  [clean dark tarmac with real aggregate; was Road 6]
 asphalt_worn   2048px  tile 4 m  <- Poly Haven asphalt_02 (CC0) + Road 6 asphalt fine detail  [grey, cracked]
 asphalt_patch  2048px  tile 8 m  <- composite: asphalt_worn + fresh asphalt patches + tar-sealed cracks (generated)  [patched/repaired road; 8 m tile]
 asphalt_wet    2048px  tile 8 m  <- asphalt (Road 6) darkened + generated damp/puddle roughness mask  [rain-soaked night tarmac; puddles are mirror-smooth (rough 0.03)]
@@ -93,3 +93,6 @@ city_facade_alb / city_facade_nrm  [cityv2] Night City's procedural facades: ver
 Coastal Cliffs / all maps foliage [polishN] (Dec 5 2026, evening round):
 rr_sage, rr_sage_lo (props) leaf atlas and normal map raised from 512 px to 2048 px <- Poly Haven wild_rooibos_bush 2K diff / alpha / nor_gl (CC0, https://polyhaven.com/a/wild_rooibos_bush), the diffuse graded to the old sage tone (tools/env/scripts/glb_replace_images.py)
 Coastal Cliffs houses (src/drift/coast_house.js): procedural, textured with the existing vine_plaster, vine_roof and pier_plank sets
+Environment pass 3 [env3] (Dec 13 2026):
+vl_cliff3 (col / nrm / arm / h, 1024 px)  Valley Run cliffs and road cuts <- Poly Haven rock_face_04 2K diff / nor_gl / arm / disp (CC0, https://polyhaven.com/a/rock_face_04), graded to weathered grey, broad tone bands flattened (tools/env/scripts/build_env3_tex.py)
+vine_cypress3_col.png / vine_cypress3_nrm.jpg  Vineyard Hills cypress foliage card, 1024 px: generated, no source image (tools/env/scripts/gen_cypress_card.py)

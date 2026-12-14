@@ -27,6 +27,8 @@ import { CONE, looseCone, propCollider } from './hitbox.js';   // [hitbox]
 import { buildJapaneseClosures } from './closure_jp.js';   // [gapB]
 const JAPAN_MAPS = ['sakura'];   // [gapB] the maps set in Japan
 import { dressSigns, SIGN_STYLE } from './dress_signs.js';   // [sign]
+import { buildGrassField } from './grassfield.js';   // [env3]
+import { ENV3_OFF } from './env3.js';   // [env3]
 
 const _c = new THREE.Color();
 const BLED = new Map();
@@ -122,8 +124,8 @@ NATURE.coast = {
   standJitter: 0.2, spacing: { pine_a: 3.4, pine_b: 4.4, oak_big: 6, oak: 5 },
   forest: { base: 0.012, mask: 0.08, near: 0.1, farT: 440, minNy: 0.72, steepNy: 0.62 }, lodK: 0.9,
   leafTint: { oak_big: [0.36, 0.46, 0.27], oak: [0.42, 0.5, 0.3], pine_a: [0.4, 0.5, 0.34], pine_b: [0.38, 0.48, 0.32] },
-  bush: { rate: 2.6, tints: [[0.55, 0.62, 0.44], [0.28, 0.4, 0.2], [0.62, 0.66, 0.48], [0.32, 0.44, 0.22], [0.66, 0.52, 0.34], [0.5, 0.58, 0.4]], dry: 0.1, fern: 0 },
-  grass: { tint: [1.1, 1.0, 0.6], dry: [1.3, 1.1, 0.64], vary: 0.22, verge: 1.6, field: 0.55, band: 40, kinds: [['seed', 4], ['tuft', 3.5], ['tall', 0.9], ['weed', 0.8]] },
+  bush: { rate: 2.6, tints: [[0.55, 0.62, 0.44], [0.28, 0.4, 0.2], [0.62, 0.66, 0.48], [0.32, 0.44, 0.22], [0.66, 0.52, 0.34], [0.5, 0.58, 0.4]], dry: 0.1, fern: 0, far: [40, 150, 0.55] },   // [env3] far: scrub drifts on up the hillside 40-150 m off the road (the slope read bare)
+  grass: { tint: [0.98, 0.9, 0.56], dry: [1.08, 0.92, 0.58], vary: 0.22, verge: 1.6, field: 0.55, band: 40, kinds: [['seed', 4], ['tuft', 3.5], ['tall', 0.35], ['weed', 0.8]] },   // [env2] straw toned down (x1.3 read as glowing yellow cards against the sun) and fewer of the 2 m tall strips (lone flat blades standing out of the hillside)
   rocks: 0.16, rockSet: ['boulder_a', 'basalt_a', 'boulder_b'], rockRgb: [1.5, 1.38, 1.18], logs: 0,   // [cc] sandstone-pale, fewer; [edge2] not the mossy beach-boulder scan up the hillside (an open half shell: it read as a broken bush)
 };
 // [isl] Sakura Pass: cedar-dark pine forest up the slopes, cherry trees in bloom in stands along the road, mossy boulders.
@@ -560,6 +562,22 @@ export async function dressRoadside(level, A, progress) {
         await put(name, ss, p.x, p.z, rng.next() * 6.283, sc, { sink: (name.startsWith('pine') ? 1.0 : 0.2) * sc, tint: tv, sy: 0.85 + rng.next() * 0.3, tag: 'sap', range: 600, back: 600, maxInst: 1500, dist: [0, POP.sap + 2], fx: treeFxFor(POP.sap) });   // [polishN] saplings out to POP.sap (was the tree mesh range, <= 170 m, with no impostor behind it)
       }
     }
+    // [env3] B.far: scrub carried on up the open hillside past the roadside band (46 m), in drifts with grass between, from its
+    // own random sequence (everything planted after this, the boulders and their colliders included, is unchanged); no colliders
+    if (!ENV3_OFF && B && B.far) {
+      const r2 = new RNG(id.length * 977 + 31), [f0, f1, fr] = B.far;
+      for (let s = sA; s < sB; s += 3.2) for (const side of [-1, 1]) {
+        const off = f0 + r2.next() * (f1 - f0), ss = s + (r2.next() - 0.5) * 3.2, tt = side * (railT(ss) + off), u = r2.next(), sc0 = r2.next(), yw = r2.next() * 6.283, tk = r2.next(), sy = r2.next(), tvr = r2.next();
+        if (inRiver(ss, tt)) continue;
+        const p = at(ss, tt), cl = noise(p.x * 0.018 + 41, p.z * 0.018 - 9);
+        if (N.avoid && N.avoid(level, p.x, p.z)) continue;
+        if (u > fr * q * Math.max(0, cl + 0.15) * 1.6) continue;                       // drifts along the contour, open grass between
+        terrain.normal(p.x, p.z, _n, 2.5); if (_n.y < 0.7) continue; if (N.treeTop && terrain.height(p.x, p.z) > N.treeTop + 25) continue;
+        const sc = 0.6 + sc0 * sc0 * 1.4;
+        await put(B.kinds ? pick(B.kinds, tk) : B.dry && tk < B.dry ? 'bush_dry' : 'bush', ss, p.x, p.z, yw, sc,
+          { sink: 0.14 * sc, rgb: B.tints[Math.floor(tk * 997) % B.tints.length], tint: 0.82 + tvr * 0.32, sy: 0.8 + sy * 0.4, ...o, fx: fxB, clear: N.bushClear });
+      }
+    }
   }
   // ---- boulders, half buried, each with a couple of chips beside it (grass is planted around them in buildGrass)
   if (N && N.rocks) {
@@ -667,6 +685,7 @@ export async function dressRoadside(level, A, progress) {
   progress && progress(0.78, 'Dressing the roadside');
   if (N) await buildGrass(level, A, rng, N, noise, rockSpots);
   await buildCutouts(level, rng);
+  try { buildGrassField(level); } catch (e) { console.warn('[env3] grass field skipped', e); }   // [env3] dense 3D blades round the camera (grassfield.js)
 
   if (id === 'redrock') {
     for (let s = s0 - 60; s < s1 + 80; s += 6) {

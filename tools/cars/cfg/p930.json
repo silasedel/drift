@@ -16,8 +16,12 @@
  },
  "roles": [
   [
-   "930_stickers|plate|coat|wunderbaum",
+   "plate|coat",
    "drop"
+  ],
+  [
+   "930_stickers|wunderbaum",
+   "badge"
   ],
   [
    "kind=\\w+\\|paint",
@@ -74,5 +78,6 @@
   "python3 -P tools/cars/scripts/glbkill.py out/p930/car.glb --kill -0.1,0.55,1.95,0.1,0.7,2.12 --max 0.2 --mat \"^plastic:\"",
   "python3 -P tools/cars/scripts/glbtexedit.py tools/cars/cfg/texedits_ca.json out  (the 'p930' entry; image indices of the prepared GLB)",
   "python3 -P tools/cars/scripts/glbtex.py out/p930/car.glb --max 1024 --max-normal 1024"
- ]
+ ],
+ "car3": "stickers and the air freshener kept (badge); the loose coat prop on the seat (87k tris, not part of the car) still dropped"
 }

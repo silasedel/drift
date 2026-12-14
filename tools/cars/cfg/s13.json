@@ -18,7 +18,7 @@
  "roles": [
   [
    "symbols|ssrgartmaierlogo|pioneer|apexi__",
-   "drop"
+   "badge"
   ],
   [
    "remap180",
@@ -95,5 +95,6 @@
    0.3
   ]
  ],
- "id": "s13"
+ "id": "s13",
+ "car3": "logos kept: the badge / logo / decal parts the old drop rule removed now take role badge (prep.py [car3])"
 }

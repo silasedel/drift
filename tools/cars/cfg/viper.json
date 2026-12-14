@@ -8,8 +8,12 @@
  "fwd": "-y",
  "roles": [
   [
-   "Badge|ManufacturerPlate|LicensePlate|GlassLivery",
+   "ManufacturerPlate|LicensePlate",
    "drop"
+  ],
+  [
+   "Badge|GlassLivery",
+   "badge"
   ],
   [
    "OEMPaint",
@@ -39,5 +43,6 @@
   "python3 -P tools/cars/scripts/glbkill.py out/viper/car.glb --kill -0.01,0.5,-1.92,0.01,0.57,-1.8 --max 0.11 --mat coloured",
   "python3 -P tools/cars/scripts/glbtexedit.py tools/cars/cfg/texedits_ca.json out  (the 'viper' entry; image indices of the prepared GLB)",
   "python3 -P tools/cars/scripts/glbtex.py out/viper/car.glb --max 1024 --max-normal 1024"
- ]
+ ],
+ "car3": "logos kept: the badge / logo / decal parts the old drop rule removed now take role badge (prep.py [car3])"
 }

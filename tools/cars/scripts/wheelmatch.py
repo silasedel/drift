@@ -5,6 +5,7 @@
 # Run with python3 -P (this folder has an inspect.py that shadows the stdlib module).
 import os, sys
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+import re
 import glbimg as glbtex
 
 # id: parts to copy from the front wheels to the rear ones: a node name suffix (after wheelmesh_<corner>_) that both axles
@@ -16,6 +17,9 @@ MATCH = {
         'L': [('rim', 'rim3'), ('rim2', 'rim2'), ('tire1', 'tire'), ('tire3', 'rim1')],
         'R': [('rim', 'rim'), ('rim2', 'rim3'), ('tire1', 'tire1'), ('tire3', 'rim2')]},
 }
+
+# [car3] rear-wheel parts that belong to the rear design only (its center logo): hidden once the front design is copied over
+HIDE = {'s13': ['badge']}   # the Gartmaier center logo of the old rear wheels
 
 def width(j, mi):
     a = j['accessors'][j['meshes'][mi]['primitives'][0]['attributes']['POSITION']]
@@ -29,11 +33,16 @@ for cid, parts in MATCH.items():
     for side in ('L', 'R'):
         pairs = parts[side] if isinstance(parts, dict) else [(p, p) for p in parts]
         for rpart, part in pairs:
-            f, r = byname['wheelmesh_F%s_%s' % (side, part)], byname['wheelmesh_R%s_%s' % (side, rpart)]
+            f = byname['wheelmesh_F%s_%s' % (side, part)]
+            r = byname.get('wheelmesh_R%s_%s' % (side, rpart)) or next(n for k, n in byname.items() if k and re.match(r'wheelmesh_R%s_%s\d*$' % (side, rpart), k))   # [car3] a re-prep may number the part
             r.setdefault('extras', {}).setdefault('origMesh', r['mesh'])
             wr = width(j, r['extras']['origMesh']); wf = width(j, f['mesh'])
             r['mesh'] = f['mesh']; k = round(wr / wf, 4) if not isinstance(parts, dict) else 1.0   # explicit pairs: parts differ, keep size
             if abs(k - 1) > 0.01: r['scale'] = [k, 1, 1]
             else: r.pop('scale', None)
             print(cid, 'R%s %s <- F%s %s mesh %d, x scale %.3f' % (side, rpart, side, part, f['mesh'], k))
+        for h in HIDE.get(cid, []):
+            for k, n in byname.items():
+                if k and re.match(r'wheelmesh_R%s_%s\d*$' % (side, h), k) and 'mesh' in n:
+                    n.setdefault('extras', {})['origMesh'] = n.pop('mesh'); print(cid, 'hid', k)
     glbtex.write(path, j, binc)

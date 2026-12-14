@@ -10,7 +10,7 @@
  "roles": [
   [
    "Sticker|Back_Logo|Tire_Logo|Window_Sticker",
-   "drop"
+   "badge"
   ],
   [
    "/Object_(84|100|116|132)\\|",
@@ -58,5 +58,6 @@
    "Glossy_Black",
    0.6
   ]
- ]
+ ],
+ "car3": "logos kept: the badge / logo / decal parts the old drop rule removed now take role badge (prep.py [car3])"
 }

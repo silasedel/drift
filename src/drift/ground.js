@@ -4,6 +4,7 @@
 //                 3 patches (bare earth / cracked clay / ...)   4 road shoulder   5 cover (snow / leaf litter / drift sand)
 //                 plus the knobs that drive where each one appears and the car-scale rock shaping of the bake.
 //   LAYERS, REAL_PAL, REAL_BIOME : the older three-layer photo mode, kept as the fallback when a layer set fails to load.
+import { ENV3_OFF } from './env3.js';   // [env3]
 export const LAYERS = {
   lot: { rock: 'concrete', ground: 'concrete', cover: 'concrete' },
   valley: { rock: 'rock', ground: 'grass', cover: 'grass' },
@@ -182,7 +183,13 @@ LAYERS.highland = LAYERS.valley; REAL_PAL.highland = REAL_PAL.valley;
 // even grey cliff photo that read as a flat sheet in the sunset), angular grey talus below (gray_rocks), and the Highland
 // pass's feathered, slope-streaked patch edges between meadow, bare earth and leaf litter
 GROUND.valley = { ...GROUND.valley, sets: ['vl_cliff', 'vl_scree', 'grass', 'verge', 'gravel_pale', 'forest_floor'], tile: [8.5, 4.4, 2.6, 3.4, 2.2, 3.0],
-  tint: [[0.96, 0.95, 0.9], [0.92, 0.9, 0.86], ...GROUND.valley.tint.slice(2)], feather: true, normal: 1.5, rockVar: true };   // [polishN] pass 2: deeper relief in the walls (1.25 -> 1.5), Glacier Pass's tone drift, beds and seeps on the faces
+  tint: [[0.96, 0.95, 0.9], [0.92, 0.9, 0.86], ...GROUND.valley.tint.slice(2)], feather: true, normal: 1.5, rockVar: true };
+// [env3] the walls and cuts: a real vertical rock-face scan (Poly Haven rock_face_04: fractured, jointed; graded weathered grey)
+// at its real scale instead of the aerial boulder-field photo (aerial_rocks_02 stood on edge read as smeared, stretched blobs);
+// the scree projected three ways on the steep cuts (a top-down projection streaked it down the faces) and the run-off streaks
+// (noise stretched 15x down the fall line) toned down to a hint
+if (!ENV3_OFF) GROUND.valley = { ...GROUND.valley, sets: ['vl_cliff3', ...GROUND.valley.sets.slice(1)], tile: [5.0, ...GROUND.valley.tile.slice(1)],
+  tint: [[0.94, 0.93, 0.9], ...GROUND.valley.tint.slice(1)], scree3: true, streak: 0.18 };   // [polishN] pass 2: deeper relief in the walls (1.25 -> 1.5), Glacier Pass's tone drift, beds and seeps on the faces
 // Glacier Pass: the snow cover keeps its clean albedo but carries the relief of a real wind-packed snow scan (gp_snow: Poly Haven
 // snow_02 normal / height; the generated set read as a flat white sheet in the low sun), a step more normal detail overall
 GROUND.heights = { ...GROUND.heights, sets: ['rock', 'scree', 'grass_dry', 'verge', 'snow_dirty', 'gp_snow'], tile: [7.5, 3.2, 2.8, 3.4, 3.2, 3.6], normal: 1.4 };
@@ -195,6 +202,8 @@ GROUND.coast = { ...GROUND.coast, feather: true };
 GROUND.circuit = { ...GROUND.circuit, mow: true, feather: true, rockLo: 0.52, rockHi: 0.68,
   tint: [GROUND.circuit.tint[0], GROUND.circuit.tint[1], [0.78, 0.92, 0.6], ...GROUND.circuit.tint.slice(3)], varA: [1.06, 1.02, 0.84], varB: [0.86, 0.94, 0.86] };
 GROUND.cota = { ...GROUND.cota, mow: 0.3, feather: true, rockLo: 0.52, rockHi: 0.68, varA: [1.08, 1.02, 0.86], varB: [0.86, 0.9, 0.82] };
+// [env3] the mower's passes as strong as at a real venue under a high sun (+-10% read as flat, uniform turf)
+if (!ENV3_OFF) { GROUND.circuit = { ...GROUND.circuit, mow: 0.42 }; GROUND.cota = { ...GROUND.cota, mow: 0.4 }; }
 // Red Rock: the desert floor drifts further between pale buff and dark crusted ground (biological soil crust, varnish), a
 // shade less saturated, so the flats stop reading as one orange sheet
 GROUND.redrock = { ...GROUND.redrock, varA: [1.1, 1.04, 0.98], varB: [0.76, 0.69, 0.67], tint: [GROUND.redrock.tint[0], GROUND.redrock.tint[1], [0.95, 0.9, 0.9], ...GROUND.redrock.tint.slice(3)] };

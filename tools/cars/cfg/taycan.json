@@ -9,8 +9,12 @@
  "maxTex": 2048,
  "roles": [
   [
-   "Badge|LicensePlate|ManufacturerPlate|swatch|swaatch",
+   "LicensePlate|ManufacturerPlate|swatch|swaatch",
    "drop"
+  ],
+  [
+   "Badge",
+   "badge"
   ]
  ],
  "decimate": [
@@ -18,5 +22,6 @@
    "Interior_Geo",
    0.6
   ]
- ]
+ ],
+ "car3": "logos kept: the badge / logo / decal parts the old drop rule removed now take role badge (prep.py [car3])"
 }

@@ -1,0 +1,25 @@
+{
+ "default": {
+  "samples": 384,
+  "margin": 220,
+  "roadAlong": 1.0,
+  "roadAcross": 16,
+  "probeStep": 6,
+  "probeUp": 0.9
+ },
+ "sakura": {
+  "litTunnels": 0.35
+ },
+ "island": {
+  "litTunnels": 0.35
+ },
+ "harbor": {
+  "litTunnels": 0.35
+ },
+ "city": {
+  "litTunnels": 0.35
+ },
+ "ring": {
+  "litTunnels": 0.5
+ }
+}

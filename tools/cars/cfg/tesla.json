@@ -14,8 +14,12 @@
  },
  "roles": [
   [
-   "Logo|Body_Plate|Trunk_Body_Plate|CarShadow",
+   "Body_Plate|Trunk_Body_Plate|CarShadow",
    "drop"
+  ],
+  [
+   "Logo",
+   "badge"
   ],
   [
    "Caliper",
@@ -80,8 +84,9 @@
    0.25
   ],
   [
-   "\u7f51\u683c050",
+   "网格050",
    0.3
   ]
- ]
+ ],
+ "car3": "logos kept: the badge / logo / decal parts the old drop rule removed now take role badge (prep.py [car3])"
 }

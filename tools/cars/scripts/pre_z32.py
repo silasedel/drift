@@ -28,7 +28,9 @@ for o in sc.objects:
     if o.type == 'MESH':
         for v in o.data.vertices: w = o.matrix_world @ v.co; ys.append(w.y); zs.append(w.z)
 ymax, zmin, zmax = max(ys), min(zs), max(zs); H = zmax - zmin
-for o in sc.objects:
+# [car3] the rear emblem / lettering cards and the nose marks stay (real badges wanted); Z32_DROP_EMBLEMS=1 drops them again
+import os as _os
+for o in (sc.objects if _os.environ.get('Z32_DROP_EMBLEMS') else []):
     if o.type == 'MESH' and 'Alphaita' in o.name:
         n = kill_faces(o, lambda c: c.y > ymax - 0.12 * (max(ys) - min(ys)) and c.z - zmin > 0.55 * H)
         print('EMBLEM faces dropped', n)

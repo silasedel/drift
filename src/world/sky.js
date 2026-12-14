@@ -35,7 +35,8 @@ export class Sky {
       uGrade: { value: new THREE.Vector4(1, 1, 1, 1) },   // [cine] tint rgb + saturation; only set while the environment map is captured (level.buildEnvironmentMap)
       uPanoGrade: { value: new THREE.Vector4(1, 1, 0, 0) },   // [atmo] panorama gain, saturation, Mie aureole strength around the light, its width (deg)
       tHz: { value: null }, uHz: { value: new THREE.Vector4(0, 0.035, 0, 0) },   // [sak] horizon haze: on (set by level.js with the strip), band height (rad)
-      tPanoSoft: { value: null }, uPanoSoft: { value: 0 },   // [clouds] the photo's own clouds softened away above the horizon (env.panoSoft 0..1): the volumetric layer draws them
+      tPanoSoft: { value: null }, uPanoSoft: { value: 0 }, uHdrSky: { value: 0 },   // [pr2] uHdrSky: a seamless HDRI photo (no edge crossfade, the zenith kept)
+        // [clouds] the photo's own clouds softened away above the horizon (env.panoSoft 0..1): the volumetric layer draws them
     };
     const mat = new THREE.ShaderMaterial({
       uniforms: this.uniforms,
@@ -48,7 +49,7 @@ export class Sky {
         uniform vec3 uTop, uHorizon, uBottom, uSunDir, uSunColor, uNebulaA, uNebulaB;
         uniform float uSunSize, uSunDisc, uSunGlow, uStars, uNebula, uHorizonSharp, uTime, uBands;
         uniform sampler2D uNoise; uniform float uCloud, uCloudScale; uniform vec3 uCloudLit, uCloudDark;
-        uniform sampler2D uPano; uniform float uPanoMix, uPanoRot, uPanoLift; uniform sampler2D tHz; uniform vec4 uHz; uniform vec4 uOver; uniform vec4 uGrade; uniform vec4 uSunOver; uniform vec4 uPanoGrade; uniform sampler2D tPanoSoft; uniform float uPanoSoft;
+        uniform sampler2D uPano; uniform float uPanoMix, uPanoRot, uPanoLift; uniform sampler2D tHz; uniform vec4 uHz; uniform vec4 uOver; uniform vec4 uGrade; uniform vec4 uSunOver; uniform vec4 uPanoGrade; uniform sampler2D tPanoSoft; uniform float uPanoSoft; uniform float uHdrSky;
         float cn(vec2 p){ return texture2D(uNoise, p).r; }
         float cfbm(vec2 p){ float s = 0.0, a = 0.55; for (int i = 0; i < 5; i++){ s += a * cn(p); p = p * 2.03 + vec2(0.31, 0.17); a *= 0.42; } return s / 0.93; }
         varying vec3 vDir;
@@ -94,18 +95,34 @@ export class Sky {
           if (uPanoMix > 0.0) {
             float az = atan(d.x, -d.z) - uPanoRot;
             vec2 puv = vec2(fract(az / 6.2831853 + 0.5), clamp(0.5 + (asin(clamp(d.y, -1.0, 1.0)) + uPanoLift) / 3.14159265, 0.002, 0.998));
+            // [pr2] a tilted HDRI: the photo's elevation is e + lift * cos(e), the full lift at the horizon fading to none at the
+            // zenith, so its pole stays on the true zenith (a plain shift pushed it off-axis: a swirl, and the clamped top row
+            // stretched into vertical streaks past it); exact at the sun (looks_hdr.js sets the lift for that)
+            if (uHdrSky > 0.5) { float e = asin(clamp(d.y, -1.0, 1.0)), pe = e + uPanoLift * cos(e);
+              puv = vec2(puv.x, clamp(0.5 + pe / 3.14159265, 0.0005, 0.9995)); }
             // [cine] the photos are not seamless left to right: the last 4% crossfade into a mirrored copy of the first edge (no hard
             // seam), and the edge columns themselves are never read (they are not clean). The panorama has no mipmaps.
-            float sw = smoothstep(0.96, 1.0, puv.x); puv.x = clamp(puv.x, 0.0012, 0.9988);
+            // [pr2] a photo tilted down (panoLift < 0) leaves a band above the true horizon that the photo's sky does not reach: it
+            // takes the blurred horizon strip of the photo's own horizon (tHz), not its last row stretched upward (vertical streaks)
+            float hzFill = uHdrSky > 0.5 && h >= 0.0 ? smoothstep(0.5017 + 0.02, 0.5017, puv.y) : 0.0;
+            if (uHdrSky > 0.5) puv.y = max(puv.y, 0.5017);
+            float sw = smoothstep(0.96, 1.0, puv.x) * (1.0 - uHdrSky); if (uHdrSky < 0.5) puv.x = clamp(puv.x, 0.0012, 0.9988);
             vec3 pc = texture2D(uPano, puv).rgb;
+            // [pr2] deband the 8-bit HDRI photo: its smooth misty gradients round the sun step in 1-code rings; 6 taps on a
+            // turning ring (TAA integrates) averaged where they lie within ~2 codes of the pixel (edges and clouds stay sharp)
+            if (uHdrSky > 0.5) { float ra = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)) + uTime * 3.7) * 43758.5453) * 6.2831853; vec3 acc = pc; float wn = 1.0;
+              for (int i = 0; i < 6; i++) { float a = ra + float(i) * 2.3999632; vec2 o = vec2(cos(a), sin(a)) * vec2(0.5, 1.0) * (0.004 * float(i / 2 + 1));
+                vec3 q = texture2D(uPano, vec2(puv.x + o.x, clamp(puv.y + o.y, 0.0005, 0.9995))).rgb; float w = step(max(max(abs(q.r - pc.r), abs(q.g - pc.g)), abs(q.b - pc.b)), 3.5 / 255.0); acc += q * w; wn += w; }
+              pc = acc / wn; }
             if (sw > 0.0) pc = mix(pc, texture2D(uPano, vec2(1.0 - puv.x, puv.y)).rgb, sw);
             if (uPanoSoft > 0.0) pc = mix(pc, texture2D(tPanoSoft, puv).rgb, uPanoSoft * smoothstep(0.02, 0.14, h) * (1.0 - smoothstep(0.9965, 0.9993, sd)));   // [clouds] the photo's sun stays
             // [coll] the photo's top rows all converge on the zenith (a pinch of radial streaks, a visible ring where the image ends):
             // from ~55 degrees up it dissolves into the mean colour of its own upper rows, so the dome has no seam or point anywhere
-            float zk = smoothstep(0.80, 0.985, d.y);
+            float zk = smoothstep(0.80, 0.985, d.y) * (1.0 - uHdrSky);
             if (zk > 0.0) { vec3 zc = vec3(0.0); for (int i = 0; i < 12; i++) { float u = (float(i) + 0.5) / 12.0; zc += texture2D(uPano, vec2(u, min(puv.y, 0.9))).rgb + texture2D(uPano, vec2(u, min(puv.y, 0.9) - 0.03)).rgb; } pc = mix(pc, zc / 24.0, zk * zk * (3.0 - 2.0 * zk)); }
             pc = pow(pc, vec3(2.2)) * 1.6 * uPanoGrade.x; // sRGB → linear, lifted for HDR
             pc = max(mix(vec3(dot(pc, vec3(0.2126, 0.7152, 0.0722))), pc, uPanoGrade.y), vec3(0.0));   // [atmo] per-map gain / saturation of the photo
+            if (hzFill > 0.0 && uHz.x > 0.0) pc = mix(pc, pow(texture2D(tHz, vec2(fract(az / 6.2831853 + 0.5), 0.5)).rgb, vec3(2.2)) * 1.6 * uPanoGrade.x, hzFill);
             col = mix(col, pc + uSunColor * pow(sd, 400.0) * 3.0, uPanoMix * max(smoothstep(-0.25, 0.02, h), uSunOver.w));   // [ring5] uSunOver.w (env.panoFull): the photo all round, no procedural lower sky (space seen from inside a station)
             // [sak] the photo dissolves into the haze colour of the far fog (the same blurred horizon strip) over the last degrees
             // above the horizon, and below it the sky is that colour: the land / sea / far clip meet the sky without a line
@@ -178,9 +195,11 @@ export class Sky {
     u.uPanoLift.value = (env.panoLift ?? 0) * Math.PI / 180; this.panoYaw = (env.panoYaw ?? 0) * Math.PI / 180; this.panoDrift = env.panoDrift ?? 0;   // [isl] rad/s: the photo turns very slowly so its clouds drift
     u.uOver.value.set(env.cloudOver ?? 0, env.cloudOverScale ?? 1, env.cloudOverSpeed ?? 0.004, 0);
     u.uPanoSoft.value = env.panoSoft ?? 0;   // [clouds]
+    u.uHdrSky.value = env.hdrSky ? 1 : 0;   // [pr2]
     u.uHz.value.y = (env.skyHazeBand ?? 2) * Math.PI / 180;
     u.uPanoGrade.value.set(env.panoGain ?? 1, env.panoSat ?? 1, env.skyAureole ?? 0, env.skyAureoleW ?? 6);   // [atmo]
     u.uSunOver.value.set(env.sunOverPano ?? 0, env.sunOverGlow ?? (env.sunOverPano ?? 0), env.sunOverSize ?? 0.55, env.panoFull ? 1 : 0);   // [cc] off unless a map asks
+    this.hdr = env.hdrSky || null;   // [pr2] a real HDRI sky (drift/looks_hdr.js): loadPanorama takes its display photo and light map
     if (env.nebulaA !== undefined) u.uNebulaA.value.set(env.nebulaA);
     if (env.nebulaB !== undefined) u.uNebulaB.value.set(env.nebulaB);
   }
@@ -190,18 +209,36 @@ export class Sky {
     const u = this.uniforms;
     u.uPanoMix.value = 0;
     const token = (this._panoToken = (this._panoToken || 0) + 1);
-    const tryExt = (exts) => {
-      if (!exts.length) return;
-      new THREE.TextureLoader().load(`./sky/${zoneId}.${exts[0]}`, (tex) => {
+    // [pr2] HDRI sky: the display photo at 4k on the tiers that can hold it (this.hiRes, set by the level), else 2k; the light
+    // map (log-encoded, sun removed) for the environment map. onPano / onHdrLight: the level uploads / rebuilds its IBL.
+    if (this.hdr) {
+      const H = this.hdr, base = './drift/sky/' + H.name;
+      if (this.hdrLight) { this.hdrLight.dispose(); this.hdrLight = null; }
+      new THREE.TextureLoader().load(base + '_light.jpg', (t) => {
+        if (token !== this._panoToken) { t.dispose(); return; }
+        t.colorSpace = THREE.NoColorSpace; t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false;
+        this.hdrLight = t; this.onHdrLight && this.onHdrLight(t);
+      });
+      this._panoAt(token, base + (this.hiRes ? '_4k.jpg' : '_2k.jpg'), sunDir, null);
+      return;
+    }
+
+    const tryExt = (exts) => { if (exts.length) this._panoAt(token, `./sky/${zoneId}.${exts[0]}`, sunDir, () => tryExt(exts.slice(1))); };
+    tryExt(['jpg', 'png', 'webp']);
+  }
+  _panoAt(token, url, sunDir, onFail) {
+    const u = this.uniforms;
+    {
+      new THREE.TextureLoader().load(url, (tex) => {
         if (token !== this._panoToken) return;
         tex.colorSpace = THREE.NoColorSpace; tex.wrapS = THREE.RepeatWrapping; tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false;
         const old = u.uPano.value; u.uPano.value = tex; u.uPanoMix.value = 1;
-        { const os = u.tPanoSoft.value; u.tPanoSoft.value = softPano(tex) || os; if (os && os !== u.tPanoSoft.value) os.dispose(); }   // [clouds]
+        if (!this.hdr) { const os = u.tPanoSoft.value; u.tPanoSoft.value = softPano(tex) || os; if (os && os !== u.tPanoSoft.value) os.dispose(); }   // [clouds]
         if (old && old !== tex && old.isTexture && old.image && old.image.width > 4) old.dispose();   // the previous map's panorama
         u.uPanoRot.value = Math.atan2(sunDir.x, -sunDir.z) + (this.panoYaw || 0); this._panoRot0 = u.uPanoRot.value;   // panoYaw: where the photo's sun sits off its centre
-      }, undefined, () => tryExt(exts.slice(1)));
-    };
-    tryExt(['jpg', 'png', 'webp']);
+        this.onPano && this.onPano(tex);   // [pr2]
+      }, undefined, () => onFail && onFail());
+    }
   }
 }
 

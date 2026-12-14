@@ -116,3 +116,5 @@ Highland Pass: Eilean Donan castle scan, Highland cattle and sheep models (Sketc
 Proving Ground support vehicles: Southline model library, Truck 9 - Off-Road Performance Pickup and Van 3 - Boxy Ambulance (the user's licensed library), logos removed.
 
 Volcano Island glass tube sea life: Southline model library (the user's library; source and license unknown in Models/catalog.csv): Fish 1 - Silver-Brown Freshwater Fish, Fish 2 - Striped Silver Mullet, Fish 3 - Slim Spotted Goby, Crab 1 - Mangrove Crab With Raised Claws, Sea Turtle 1 - Barnacled Sea Turtle (decimated and baked for the game).
+Road tarmac (clean asphalt set): Poly Haven asphalt_pit_lane (polyhaven.com), CC0.
+Valley Run cliffs and road cuts: Poly Haven rock_face_04 (CC0). Vineyard Hills cypress foliage card and the near grass blades: generated for the game.

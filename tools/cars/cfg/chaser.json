@@ -4,7 +4,7 @@
  "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/toyota-chaser/textures",
  "L": 4.715,
  "fwd": "-y",
- "drop": "/logos$|Plane\\.01[12]$",
+ "drop": "Plane\\.01[12]$",
  "roleOn": "mat",
  "noDefaultRoles": true,
  "wheelObj": "Circle\\.00[123]|Circle\\.014",
@@ -16,8 +16,12 @@
  },
  "roles": [
   [
-   "plate|Dots",
+   "plate",
    "drop"
+  ],
+  [
+   "Dots|/logos\\|",
+   "badge"
   ],
   [
    "\\|paint",
@@ -72,5 +76,6 @@
   "python3 -P tools/cars/scripts/glbgraft.py out/chaser/car.glb public/drift/cars/altezza/car.glb --mat '^interior:' --skip 'TRD' --box -0.66,0.2,-0.95,0.66,1.12,1.5 --offset 0,-0.03,-0.06 --name cabin  (the source has no cabin: the Altezza's interior, moved to the Chaser's B-pillar)",
   "python3 -P tools/cars/scripts/glbtexedit.py tools/cars/cfg/texedits_c3.json out  (the 'chaser' entry: the ALTEZZA gauge lettering and the steering-wheel maker's logo; image indices of the grafted GLB)",
   "python3 -P tools/cars/scripts/glbtex.py out/chaser/car.glb --max 1024 --max-normal 1024"
- ]
+ ],
+ "car3": "logos kept: the badge / logo / decal parts the old drop rule removed now take role badge (prep.py [car3])"
 }

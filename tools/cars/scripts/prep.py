@@ -276,7 +276,10 @@ if have_wheels and not CFG.get('noDiscSplit'):
 
 # ---------------------------------------------------------------- roles
 DEF_ROLES = [
-    [r'badge|logo|emblem|manufacturer|maker.?plate|licen[sc]e', 'drop'],
+    # [car3] maker badges, logos, emblems and decals stay on the car (role 'badge': the source texture with its alpha cut-out);
+    # only the license / dealer plates go (the game mounts its own plates). cfg logoDrop: true puts the old rule back.
+    [r'licen[sc]e|manufacturer.?plate|maker.?plate', 'drop'],
+    [r'badge|logo|emblem|decal|sticker', 'badge'],
     [r'red.?glass|glass.?red|GlassRed', 'glass_red'], [r'amber|orange.?glass', 'glass_amber'],
     [r'window|glass', 'glass'],
     [r'trim_chrome|chrome', 'chrome'], [r'trim_carbon|carbon', 'carbon'],
@@ -286,6 +289,7 @@ DEF_ROLES = [
     [r'light|lamp', 'lamp'], [r'grill|grid', 'grille'], [r'base|chassis|under', 'under'],
     [r'textured', 'textured'], [r'plastic|rubber', 'plastic'], [r'mirror', 'mirror'],
 ]
+if CFG.get('logoDrop'): DEF_ROLES[0] = [r'badge|logo|emblem|manufacturer|maker.?plate|licen[sc]e', 'drop']
 ROLES = [(rx(a), b) for a, b in (CFG.get('roles') or []) + ([] if CFG.get('noDefaultRoles') else DEF_ROLES)]
 def role_of(tag, matname, kind):
     s = ('kind=' + kind + '|' + matname) if CFG.get('roleOn') == 'mat' else (tag + '|' + matname)
@@ -383,6 +387,7 @@ ROLE_PBR = {   # metallic, roughness, keep base texture, default colour (linear)
     'plastic': (0.0, 0.55, True, None), 'mirror': (1.0, 0.03, False, (0.9, 0.9, 0.9, 1)), 'misc': (0.0, 0.5, True, None),
     'glass': (0.0, 0.05, False, (0.02, 0.025, 0.03, 1)), 'lens': (0.0, 0.05, False, (1, 1, 1, 1)),
     'glass_red': (0.0, 0.1, False, (0.5, 0.0, 0.0, 1)), 'glass_amber': (0.0, 0.1, False, (0.8, 0.3, 0.0, 1)),
+    'badge': (0.6, 0.3, True, None),   # [car3]
 }
 _newmats = {}
 GLOWUV = CFG.get('glowUV', 0)
@@ -417,6 +422,34 @@ def role_mat(role, m, uvn=None):
     elif keeptex and img is not None:
         t = nt.nodes.new('ShaderNodeTexImage'); t.image = img; nt.links.new(t.outputs['Color'], b.inputs['Base Color'])
         b.inputs['Base Color'].default_value = (1, 1, 1, 1)
+        # [car3] the source's alpha cut-out (badges, decals, stickers, grille meshes): the base image's own alpha, or a separate
+        # opacity map (Forza-style *_MaterialOpacity) baked into a copy of the base image's alpha. The material is flagged so
+        # the GLB gets alphaMode MASK after export (glbmask in prep_post.py), and glbtex keeps the alpha.
+        if role in (CFG.get('alphaRoles') or ('badge', 'grille')) and ob is not None and ob.inputs['Alpha'].links:
+            aimg = linked_image(ob.inputs['Alpha']); src_img = linked_image(ob.inputs['Base Color'])
+            same = aimg is not None and src_img is not None and (aimg == src_img or bpy.path.abspath(aimg.filepath) == bpy.path.abspath(src_img.filepath))
+            try:
+                def px(im_):
+                    w_, h_ = im_.size; P = np.empty(w_ * h_ * 4, dtype=np.float32); im_.pixels.foreach_get(P); return P.reshape(h_, w_, 4)
+                av = None
+                if aimg is not None:
+                    A = px(aimg)
+                    if A[..., 3].min() < 0.98: av = A[..., 3]                                   # the opacity in an alpha channel
+                    elif not same and np.abs(A[..., 0] - A[..., 1]).max() < 0.02 and np.abs(A[..., 1] - A[..., 2]).max() < 0.02 and A[..., 0].min() < 0.5:
+                        av = A[..., 0]                                                               # a grey opacity map
+                if av is not None:
+                    P = px(img); h_, w_ = P.shape[:2]; ah, aw = av.shape
+                    if (aw, ah) != (w_, h_): av = av[(np.arange(h_) * ah // h_)][:, (np.arange(w_) * aw // w_)]
+                    if same and img.size[0] * img.size[1] == aw * ah and P[..., 3].min() < 0.98: av = P[..., 3]
+                    P[..., 3] = av
+                    nm0 = img.name; img.name = nm0 + '_rgb'
+                    ni = bpy.data.images.new(nm0, w_, h_, alpha=True); ni.pixels.foreach_set(P.reshape(-1))
+                    pth = os.path.join(OUT, '_tex_a_' + re.sub(r'[^A-Za-z0-9]+', '_', nm0) + '.png')
+                    ni.filepath_raw = pth; ni.file_format = 'PNG'; ni.save(); ni.colorspace_settings.name = img.colorspace_settings.name
+                    t.image = ni; nt.links.new(t.outputs['Alpha'], b.inputs['Alpha']); nm['car3_mask'] = 1
+                    _fitted[nm0] = ni
+                    log('alpha kept', role, nm0, '<-', aimg.name, 'cut', round(float((av < 0.5).mean()), 3))
+            except Exception as e: log('alpha keep failed', nm.name, e)
     else:
         col = defcol if (defcol is not None and (role in ('glass', 'lens', 'mirror') or base[:3] == (1.0, 1.0, 1.0))) else base
         b.inputs['Base Color'].default_value = (col[0], col[1], col[2], 1)
@@ -663,6 +696,8 @@ def _swap_image(old, pixels, tag):
     return new
 def retex_sidewall(wme, Rw):
     cfg = CFG.get('sidewall', {})
+    # [car3] the source's own sidewall lettering stays: the fictional mark is printed only where a config asks (sidewallMark)
+    if not CFG.get('sidewallMark'): return
     if cfg is False or not len(wme.uv_layers): return
     names = [m.name for m in wme.materials]; ts = [i for i, n in enumerate(names) if n.split(':', 1)[0] == 'tire']
     if not ts: return
@@ -904,6 +939,8 @@ log('tris', total, 'wheels+hubs', wheel_tris)
 
 # ---------------------------------------------------------------- export
 glb = os.path.join(OUT, 'car.glb')
+# [car3] materials that keep the source's alpha cut-out: glbmask.py sets them to alphaMode MASK in the GLB
+json.dump(sorted({m_.name for o_ in sc.objects if o_.type == 'MESH' for m_ in o_.data.materials if m_ and m_.get('car3_mask')}), open(os.path.join(OUT, 'masks.json'), 'w'), indent=0)
 bpy.ops.object.select_all(action='SELECT')
 kw = dict(filepath=glb, export_format='GLB', use_selection=False, export_yup=True, export_apply=False, export_texcoords=True, export_normals=True,
           export_tangents=False, export_materials='EXPORT', export_image_format='AUTO', export_draco_mesh_compression_enable=False,

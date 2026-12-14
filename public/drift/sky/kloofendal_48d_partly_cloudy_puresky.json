@@ -1,0 +1,30 @@
+{
+ "name": "kloofendal_48d_partly_cloudy_puresky",
+ "source": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",
+ "license": "CC0",
+ "sunEl": 47.872,
+ "sunAz": 0.067,
+ "sunRadius": 3.1,
+ "Esun": [
+  4.47315,
+  4.51236,
+  4.11494
+ ],
+ "EskyH": [
+  1.27333,
+  1.46279,
+  2.12248
+ ],
+ "keyFill": 2.258,
+ "light": {
+  "w": 2048,
+  "h": 546,
+  "lo": -4.75,
+  "hi": 5.75,
+  "elMin": -6
+ },
+ "display": {
+  "gain": 0.121982,
+  "gamma": 2.2
+ }
+}

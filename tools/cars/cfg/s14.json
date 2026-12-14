@@ -11,8 +11,12 @@
    "lamp"
   ],
   [
-   "M_Badge|M_RimBadge|LicensePlate",
+   "LicensePlate",
    "drop"
+  ],
+  [
+   "M_Badge|M_RimBadge",
+   "badge"
   ],
   [
    "phong9SG1$",
@@ -49,5 +53,6 @@
    0.3
   ]
  ],
- "id": "s14"
+ "id": "s14",
+ "car3": "logos kept: the badge / logo / decal parts the old drop rule removed now take role badge (prep.py [car3])"
 }

@@ -16,7 +16,7 @@
  "roles": [
   [
    "badges",
-   "drop"
+   "badge"
   ],
   [
    "MIRROR_GLASS",
@@ -74,5 +74,6 @@
  "post": [
   "python3 -P tools/cars/scripts/glbtexedit.py tools/cars/cfg/texedits_ca.json out  (the 'z432' entry; image indices of the prepared GLB)",
   "python3 -P tools/cars/scripts/glbtex.py out/z432/car.glb --max 1024 --max-normal 1024"
- ]
+ ],
+ "car3": "logos kept: the badge / logo / decal parts the old drop rule removed now take role badge (prep.py [car3])"
 }

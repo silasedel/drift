@@ -15,8 +15,12 @@
  },
  "roles": [
   [
-   "logo|numberplate|nothing\\.",
+   "numberplate|nothing\\.",
    "drop"
+  ],
+  [
+   "logo",
+   "badge"
   ],
   [
    "car_paint",
@@ -70,5 +74,6 @@
    "plastic|misc",
    "plastic"
   ]
- ]
+ ],
+ "car3": "logos kept: the badge / logo / decal parts the old drop rule removed now take role badge (prep.py [car3])"
 }

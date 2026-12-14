@@ -7,8 +7,12 @@
  "fwd": "-y",
  "roles": [
   [
-   "Badge|RimBadge|LicensePlate|ManufacturerPlate",
+   "LicensePlate|ManufacturerPlate",
    "drop"
+  ],
+  [
+   "Badge|RimBadge",
+   "badge"
   ]
  ],
  "decimate": [
@@ -17,5 +21,6 @@
    0.3
   ]
  ],
- "id": "r33"
+ "id": "r33",
+ "car3": "logos kept: the badge / logo / decal parts the old drop rule removed now take role badge (prep.py [car3])"
 }

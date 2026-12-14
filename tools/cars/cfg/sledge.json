@@ -13,7 +13,7 @@
  "roles": [
   [
    "emble|bumperRa_text",
-   "drop"
+   "badge"
   ],
   [
    "\\|CarPaint$",
@@ -86,5 +86,6 @@
    0.3,
    0.8
   ]
- }
+ },
+ "car3": "logos kept: the badge / logo / decal parts the old drop rule removed now take role badge (prep.py [car3])"
 }

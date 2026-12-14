@@ -18,8 +18,12 @@
  },
  "roles": [
   [
-   "Interior_Emblems|EXT_PLATE|Material #19[89]|Digital_Screen|Defrost",
+   "EXT_PLATE",
    "drop"
+  ],
+  [
+   "Interior_Emblems|Material #19[89]",
+   "badge"
   ],
   [
    "Body_Main_2|supra_exterior_metal",
@@ -128,5 +132,6 @@
    0.4
   ]
  ],
- "note": "source/altezza.blend = unz/Toyota Altezza TRD 2003/fbx/toyota_altezza.fbx (FBX 6.1) converted with tools/cars/scripts/fbx2blend.py (Blender's new wm.fbx_import); after prep: glbtex.py --max 512 --max-normal 512"
+ "note": "source/altezza.blend = unz/Toyota Altezza TRD 2003/fbx/toyota_altezza.fbx (FBX 6.1) converted with tools/cars/scripts/fbx2blend.py (Blender's new wm.fbx_import); after prep: glbtex.py --max 512 --max-normal 512",
+ "car3": "logos kept: the badge / logo / decal parts the old drop rule removed now take role badge (prep.py [car3])"
 }

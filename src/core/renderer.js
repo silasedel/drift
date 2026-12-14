@@ -157,9 +157,9 @@ export const QUALITY = {
   mhigh:  { pixelRatio: 1.25, bloom: true,  antialias: false, bloomScale: 0.4,  drawDistance: 0.9, particles: 0.85, shadows: true, shadowSize: 2048, shadowExtent: 360, rays: 16,
             photo: { taa: true, msaa: 0, fxaa: true, ao: 6, haze: 6, rays: 8, mb: 16, dof: 20, bloomMips: 5, probe: 1, probeSize: 256, probeEvery: 2, farStep: 64, reflectSmall: false, planar: 0.4, planarEvery: 2, farShadow: 1024, lampShadow: 512, ahUp: 1, aoSun: 1, shadowAhead: 0.45, contact: 8, upscale: 1 } },
   high:   { pixelRatio: 1.75, bloom: true,  antialias: true,  bloomScale: 0.5,  drawDistance: 1.0, particles: 1.0, shadows: true, shadowSize: 2048, shadowExtent: 520, rays: 24,
-            photo: { taa: true, msaa: 4, fxaa: true, ao: 8, haze: 10, rays: 14, mb: 20, dof: 24, bloomMips: 6, probe: 1, probeSize: 256, planar: 0.5, farShadow: 2048, lampShadow: 1024, ahUp: 1, aoSun: 1, shadowAhead: 0.45, contact: 10, upscale: 1 } },
+            photo: { taa: true, msaa: 4, fxaa: true, ao: 8, haze: 10, rays: 14, mb: 20, dof: 24, bloomMips: 6, probe: 1, probeSize: 256, planar: 0.5, farShadow: 2048, lampShadow: 1024, ahUp: 1, aoSun: 1, shadowAhead: 0.45, contact: 10, upscale: 1, pcss: 1, gtao: 1 } },   // [pr2] pcss: contact-hardening sun shadows (atmos.js); gtao: ground-truth AO (photoreal.js)
   ultra:  { pixelRatio: 2.0,  bloom: true,  antialias: true,  bloomScale: 0.5,  drawDistance: 1.0, particles: 1.0, shadows: true, shadowSize: 4096, shadowExtent: 700, rays: 32,
-            photo: { taa: true, msaa: 4, fxaa: true, ao: 12, haze: 16, rays: 20, mb: 24, dof: 40, bloomMips: 7, probe: 2, probeSize: 512, planar: 0.6, farShadow: 2048, lampShadow: 1024, ahUp: 1, aoSun: 1, shadowAhead: 0.45, contact: 12, upscale: 1 } },
+            photo: { taa: true, msaa: 4, fxaa: true, ao: 12, haze: 16, rays: 20, mb: 24, dof: 40, bloomMips: 7, probe: 2, probeSize: 512, planar: 0.6, farShadow: 2048, lampShadow: 1024, ahUp: 1, aoSun: 1, shadowAhead: 0.45, contact: 12, upscale: 1, pcss: 1, gtao: 1 } },
 };
 // [tier] the tiers from cheapest to richest (onSlow walks down this list; 'auto' clamps within it)
 export const TIERS = ['low', 'medium', 'mhigh', 'high', 'ultra'];
@@ -324,7 +324,7 @@ export class Renderer {
     const wb = env.whiteBalance || [1, 1, 1]; fx.uWhite.value.setRGB(wb[0], wb[1], wb[2]);
     fx.uGrain.value = Math.min(env.grain ?? 0.007, 0.01);   // [aa] film grain is added after TAA, so it read as live noise: keep it a whisper
     fx.uLook.value.set(1 + ((env.lookPower ?? 1.0) - 1) * 0.7, env.lookSat ?? 1.0, env.vibrance ?? 0, (env.toe ?? 0) * 0.5);   // [lead] brighter shadows: softer toe and midtone power on every map   // [cine] tone 'cine': AgX look power / saturation; vibrance and toe apply to every curve
-    if (env.vignette !== undefined) fx.uVignette.value = env.vignette;
+    fx.uVignette.value = env.vignette ?? 0.75;   // [pr2] a very slight lens falloff by default (0.9 was -0.66 EV in the corners, now -0.4 EV)
     this.pipe.clouds && this.pipe.clouds.set(env);   // [clouds] the map's cloud layer (env.clouds)
   }
   setAtmosphere(atmos, glsl) { if (this.photoreal) this.pipe.setAtmosphere(atmos, glsl); }

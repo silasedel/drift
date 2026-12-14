@@ -11,6 +11,7 @@
 // the hub. Material names are "<role>:<source name>"; the role picks the runtime material (see ROLE below).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { CarFX, premeasureWheel } from './carfx.js';
 import { prepareDriver, releaseDriver } from './driver.js';
 
@@ -23,6 +24,29 @@ export function setCarsBase(url) { CARS_BASE = url.endsWith('/') ? url : url + '
 let manifestP = null;
 const gltfCache = new Map();       // url -> Promise<{ scene, mats: Map<srcMaterial, upgraded> }>
 const loader = new GLTFLoader();
+// [car3] car textures may be KTX2 (Basis UASTC, tools/cars/scripts/glbktx.py): they stay block-compressed on the GPU (about a
+// quarter of the memory of a decoded JPEG). The transcoder is the game's (public/drift/basis/). Support is probed once on a
+// throwaway WebGL2 context (the same GPU and driver as the game's), so this module needs no renderer handed to it; three
+// enables the compressed-texture extension on the real context when it uploads.
+{
+  const ktx = new KTX2Loader().setTranscoderPath(((import.meta.env && import.meta.env.DEV) ? '/' : './') + 'drift/basis/');
+  let probed = false;
+  const probe = () => {
+    if (probed) return; probed = true;
+    try {
+      const gl = document.createElement('canvas').getContext('webgl2');
+      const has = (n) => !!(gl && gl.getExtension(n));
+      ktx.detectSupport({ extensions: { has, get: (n) => gl && gl.getExtension(n) } });
+      const lose = gl && gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
+    } catch (e) { ktx.workerConfig = { astcSupported: false, astcHDRSupported: false, etc1Supported: false, etc2Supported: false, dxtSupported: false, bptcSupported: false, pvrtcSupported: false }; }
+  };
+  if (typeof document !== 'undefined') {
+    const load0 = ktx.load.bind(ktx), parse0 = ktx.parse ? ktx.parse.bind(ktx) : null;
+    ktx.load = (...a) => { probe(); return load0(...a); };
+    if (parse0) ktx.parse = (...a) => { probe(); return parse0(...a); };
+    loader.setKTX2Loader(ktx);
+  }
+}
 
 // [preload] car GLB bytes come through prefetch.js when the game wires it in (memory cache, joins a background download
 // in flight); without it, the loader fetches as before
@@ -61,7 +85,7 @@ function srcOf(g) {
       seen.add(t); t.anisotropy = k === 'map' || k === 'emissiveMap' ? 16 : 8;
     }
   });
-  let texB = 0; for (const t of seen) { const im = t.image; if (im && im.width) texB += im.width * im.height * 4 * 1.33; }   // [preload] RGBA8 + mips, for cacheStats()
+  let texB = 0; for (const t of seen) { const im = t.image; if (im && im.width) texB += im.width * im.height * (t.isCompressedTexture ? 1 : 4) * 1.33; }   // [car3] KTX2: ~1 byte per texel (BC7 / ASTC 4x4)   // [preload] RGBA8 + mips, for cacheStats()
   const src = { scene: g.scene, mats: new Map(), fx: newFx(), spots: null, texMB: texB / 1048576 };
   live.add(src); return src;
 }
@@ -368,6 +392,25 @@ float pkMask = 1.0; float pkL = 1.0;`)
     .replace('diffuseColor.rgb = mix(uSweepOld.rgb, diffuseColor.rgb, k);', 'diffuseColor.rgb = mix(mix(diffuseColor.rgb, uSweepOld.rgb * pkL, pkMask), diffuseColor.rgb, k);')
     .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n  #ifdef USE_CLEARCOAT\n  material.clearcoat *= pkMask;\n  #endif');
 }
+// [car3] Brake discs: the friction face is turned on a lathe, so its fine grooves run round the disc and a highlight on it
+// is drawn out across them, along the radius (the radial streak every real disc shows behind the spokes). Anisotropic GGX
+// with the rough axis (three's anisotropyT) along the radius, taken in the wheel's own frame (prep: axle along X, the mesh
+// origin on the wheel center), so it needs no tangents or UV layout. Spins with the wheel like the grooves do.
+function patchDisc(mat) {
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDiscR;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvDiscR = normalMatrix * vec3(0.0, position.y, position.z);');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vDiscR;')
+      .replace('material.anisotropyB = tbn[ 1 ] * anisotropyV.x - tbn[ 0 ] * anisotropyV.y;', `material.anisotropyB = tbn[ 1 ] * anisotropyV.x - tbn[ 0 ] * anisotropyV.y;
+        {
+          vec3 rr = vDiscR - dot(vDiscR, normal) * normal; float lr = length(rr);
+          if (lr > 1.0e-5) { material.anisotropyT = rr / lr; material.anisotropyB = cross(normal, material.anisotropyT); }
+          else material.anisotropy = 0.0;   // the hat's rim and the disc's edge (faces along the radius): plain metal
+        }`);
+  };
+  mat.customProgramCacheKey = () => 'car3-disc';
+  return mat;
+}
 // [wheels] an untextured tire (a model that came with bare rubber): black sidewall rubber with a molded bead ring and fine
 // radial ribbing, and a tread with circumferential grooves and cross sipes, all procedural in the wheel's own frame (axle
 // along X, the mesh origin on the wheel center), so it needs no UVs. No lettering or branding.
@@ -425,7 +468,7 @@ function patchTireWear(mat) {
 function patchGrime(mat, fx) {
   fx = fx || FX0;
   const prev = mat.onBeforeCompile, prevKey = mat.customProgramCacheKey;   // [carlook] keeps a role patch (carbon weave) under the dust
-  const own = mat.hasOwnProperty('onBeforeCompile') ? prev : null, ownKey = mat.hasOwnProperty('customProgramCacheKey') ? prevKey.call(mat) : '';
+  const own = mat.hasOwnProperty('onBeforeCompile') ? prev : null, ownKeyFn = mat.hasOwnProperty('customProgramCacheKey') ? prevKey : null;
   mat.onBeforeCompile = (sh, r) => {
     if (own) own(sh, r);
     Object.assign(sh.uniforms, { uGrime: fx.uGrime, uDust: fx.uDust });
@@ -437,7 +480,9 @@ function patchGrime(mat, fx) {
           material.clearcoat *= 1.0 - flG;
         #endif`);
   };
-  mat.customProgramCacheKey = () => 'fl-grime' + ownKey;
+  // [car3] the role patch's key is asked at compile time, not when the grime is chained: a paint whose atlas key (setPaintKey)
+  // is set afterwards compiles a different shader and must not share a cached program with a plain textured paint
+  mat.customProgramCacheKey = () => 'fl-grime' + (ownKeyFn ? ownKeyFn.call(mat) : '');
   return mat;
 }
 // [carlook] Carbon fiber without a texture (most sources model carbon parts as a flat dark gray): a 2x2 twill weave of 3 mm
@@ -548,6 +593,13 @@ const RIM = (r, g, b, mx, sat) => {
   if (sat < 0.18) return [0.32, 0.85];                                                     // silver / gunmetal wheel paint
   if (r >= g && g >= b && mx > 0.3) return [0.3, 0.85];                                    // gold, bronze
   return [0.32, 0.25];                                                                     // colored paint
+};
+// [car3] a badge's texture -> its finish: chrome lettering and rims, colored enamel / printed decals, black plastic backing
+const BADGE = (r, g, b, mx, sat) => {
+  if (sat < 0.14 && mx > 0.55) return [0.1, 1];                                           // chrome / polished
+  if (sat < 0.14 && mx > 0.28) return [0.22, 0.9];                                         // satin aluminum, darker chrome
+  if (mx < 0.1) return [0.35, 0];                                                          // black plastic / paint
+  return [0.3, 0];                                                                         // enamel, printed color
 };
 function swatchORM(map, classify = SWATCH) {
   const img = map?.image; if (!img || !img.width || typeof document === 'undefined') return null;
@@ -710,7 +762,7 @@ function make(role, m, entry, fx) {
       return r;
     }
     case 'wheel': return std({ metalness: 0.55, roughness: 0.42 });
-    case 'disc': return std({ metalness: 1, roughness: 0.38 });
+    case 'disc': return patchDisc(phys({ metalness: 1, roughness: 0.34, anisotropy: 0.7 }));   // [car3] machined iron: see patchDisc
     case 'caliper': return cut(phys({ metalness: 0.2, roughness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.15 }), 0.35);
     case 'interior': {
       const i = cut(std({ metalness: 0, roughness: 0.72, envMapIntensity: 0.6 }), 0.35);
@@ -737,6 +789,15 @@ function make(role, m, entry, fx) {
       return l;
     }
     case 'textured': return cut(std({ metalness: 0.1, roughness: 0.55 }), 0.35);
+    // [car3] maker badges, lettering, emblems and decals (prep.py role 'badge': the source texture with its alpha cut-out).
+    // Finish per texel from the badge's own colors: bright neutral = chrome, saturated = enamel / printed color under a
+    // lacquer, dark = black plastic. Pulled a hair toward the camera so a badge laid flush on a panel never z-fights it.
+    case 'badge': {
+      const sw = m.roughnessMap ? null : swatchORM(P.map, BADGE);
+      const b = cut(phys(sw ? { metalness: 1, roughness: 1, metalnessMap: sw, roughnessMap: sw, clearcoat: 0.6, clearcoatRoughness: 0.05 } : { metalness: 0.8, roughness: 0.2, clearcoat: 0.6, clearcoatRoughness: 0.05 }), 0.5);
+      b.polygonOffset = true; b.polygonOffsetFactor = -1; b.polygonOffsetUnits = -4;
+      return b;
+    }
     // [trim] exhaust tips (see splitParts): brushed steel gone a little warm with heat, never mirror chrome or body paint
     case 'tip': return std({ map: null, normalMap: null, color: new THREE.Color(0.5, 0.47, 0.44), metalness: 1, roughness: 0.38, envMapIntensity: 0.9 });
     default: {

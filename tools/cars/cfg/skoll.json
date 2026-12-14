@@ -1,6 +1,6 @@
 {
- "src": "/private/tmp/claude-501/-Users-silasedel-Library-Application-Support-Claude-scratch-workspaces-a2432c3f-704a-48a2-8201-54e53d82f100-f0a1068f-9464-4c58-b7e3-43eb8e799611-scratch-2026-12-01-8f04da/1ef082b9-bdab-4045-ac87-7d1af7d6f60a/scratchpad/cars-work/jesko-src/FINAL_MODEL_AT.fbx",
- "texdir": "/private/tmp/claude-501/-Users-silasedel-Library-Application-Support-Claude-scratch-workspaces-a2432c3f-704a-48a2-8201-54e53d82f100-f0a1068f-9464-4c58-b7e3-43eb8e799611-scratch-2026-12-01-8f04da/1ef082b9-bdab-4045-ac87-7d1af7d6f60a/scratchpad/cars-work/jesko-src",
+ "src": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/_car3/jesko/source/FINAL_MODEL_AT.fbx",
+ "texdir": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/_car3/jesko/source",
  "L": 4.61,
  "fwd": "-y",
  "id": "skoll",
@@ -12,7 +12,7 @@
  "roles": [
   [
    "MI_Logo",
-   "drop"
+   "badge"
   ],
   [
    "MI_1361040001",
@@ -132,5 +132,6 @@
     0
    ]
   }
- }
+ },
+ "car3": "logos kept: the badge / logo / decal parts the old drop rule removed now take role badge (prep.py [car3])"
 }

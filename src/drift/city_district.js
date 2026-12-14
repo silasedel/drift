@@ -15,6 +15,7 @@
 // Cost: everything here is a handful of instanced draws (streets, pads, overlays, paint, facades, roof plant, dots, trees and
 // cars through dress_kit.instProp near / far bands); the procedural buildings are 12-triangle boxes with the facade drawn in
 // the shader, so the far blocks are nearly free.
+import { ENV3_OFF } from './env3.js';   // [env3]
 import * as THREE from 'three';
 import { hash, instProp } from './dress_kit.js';
 import { dressBridgeJump } from './city_jump.js';   // [cjump]
@@ -957,7 +958,49 @@ export async function dressDistrict(level, A, ctx) {
   }
   // the hill's terraces (board-formed concrete walls) and the planted lid over the tunnel
   const Tcw = await tex('concrete_wall');
-  slabs(hillI, worldUV(pbr(Tcw, { color: 0x6e6a64, envMapIntensity: 0.3 }), 'hill', 3), 'hill', 1);
+  const hillM = worldUV(pbr(Tcw, { color: 0x6e6a64, envMapIntensity: 0.3 }), 'hill', 3);
+  if (!ENV3_OFF) {   // [env3] the terrace walls were blank grey boxes: a real cast-in-place retaining wall has a lighter coping, form-tie
+    // holes in a grid, board-form lifts, weep holes with rust and lime running down from them, dark rain streaks hanging from the
+    // coping and from the soil above, and grime splashed up from the ground
+    const ob = hillM.onBeforeCompile;
+    hillM.onBeforeCompile = (sh, r) => {
+      ob(sh, r);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHw; varying vec3 vHn; varying vec2 vHt;')
+        .replace('#include <uv_vertex>', `#include <uv_vertex>
+          { vec4 hw = modelMatrix * instanceMatrix * vec4(position, 1.0); vHw = hw.xyz; vHn = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
+            vec4 t0 = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0), b0 = modelMatrix * instanceMatrix * vec4(0.0, -1.0, 0.0, 1.0); vHt = vec2(t0.y, b0.y); }`);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+          varying vec3 vHw; varying vec3 vHn; varying vec2 vHt;
+          float hwH(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+          float hwN(vec2 x){ vec2 i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f); return mix(mix(hwH(i), hwH(i+vec2(1,0)), f.x), mix(hwH(i+vec2(0,1)), hwH(i+vec2(1,1)), f.x), f.y); }`)
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          if (abs(vHn.y) < 0.5) {
+            vec2 hz = normalize(vHn.xz); float u = dot(vHw.xz, vec2(-hz.y, hz.x)), dT = vHt.x - vHw.y, dB = vHw.y - vHt.y;
+            float fw = fwidth(u) + fwidth(vHw.y);
+            float cap = 1.0 - smoothstep(0.32, 0.36, dT);                                                         // the coping
+            float lift = 1.0 - smoothstep(0.0, 0.012 + fw, abs(fract(dB / 1.22) - 0.5) * 1.22 - 0.6);              // form lifts every 1.22 m
+            vec2 tg = vec2(u / 0.61, dB / 0.61 + 0.5); vec2 tf = abs(fract(tg) - 0.5) * 0.61;
+            float tie = (1.0 - smoothstep(0.012, 0.02 + fw, length(tf))) * step(0.5, dT);                          // form-tie holes
+            float wx = abs(fract(u / 3.05 + 0.3) - 0.5) * 3.05, wy = dB - 0.45;
+            float weep = (1.0 - smoothstep(0.045, 0.055 + fw, max(wx, abs(wy)))) * step(1.6, vHt.x - vHt.y);       // weep holes 0.45 m up, every 3 m
+            float run = (1.0 - smoothstep(0.03, 0.1, wx)) * step(wy, 0.0) * smoothstep(-1.6, 0.0, wy) * step(1.6, vHt.x - vHt.y) * (0.5 + 0.5 * hwN(vec2(u * 9.0, dB * 3.0)));
+            float st = hwN(vec2(u * 1.7, dT * 0.09)) * 0.65 + hwN(vec2(u * 5.3, dT * 0.25)) * 0.35;               // rain streaks off the coping
+            float streak = smoothstep(0.52, 0.8, st) * (1.0 - smoothstep(0.4, 2.0 + 3.0 * hwN(vec2(u * 0.7, 3.1)), dT - 0.36)) * (1.0 - cap);
+            float soil = (1.0 - smoothstep(0.0, 1.4, dT - 0.36)) * (1.0 - cap) * (0.5 + 0.5 * hwN(vec2(u * 2.3, dT * 4.0)));
+            float splash = (1.0 - smoothstep(0.0, 0.9 + 0.5 * hwN(vec2(u * 0.9, 7.0)), dB)) * (0.6 + 0.4 * hwN(vec2(u * 6.0, dB * 8.0)));
+            float tone = 0.86 + 0.28 * hwN(vec2(u * 0.11, vHw.y * 0.05 + 2.0));                                    // pour to pour
+            vec3 c = diffuseColor.rgb * tone;
+            c = mix(c, c * 1.28 + 0.02, cap);
+            c *= 1.0 - 0.22 * lift - 0.65 * tie;
+            c *= 1.0 - 0.35 * streak - 0.3 * soil * vec3(1.0, 0.95, 0.9) - 0.3 * splash;
+            c = mix(c, vec3(0.03), weep);
+            c = mix(c, mix(vec3(0.42, 0.25, 0.12), vec3(0.75, 0.74, 0.7), step(0.5, hwH(vec2(floor(u / 3.05 + 0.8), 3.0)))) * 0.55, run * 0.55);
+            diffuseColor.rgb = c;
+          }`);
+    };
+    hillM.customProgramCacheKey = () => 'city2-hill-env3';
+  }
+  slabs(hillI, hillM, 'hill', 1);
   const sweep = (rows, mat, name) => {   // rows: [[x, y, z, u, v] per profile point] per sample, consecutive rows joined
     const pos = [], uv = [], idx = []; let n0 = -1;
     for (const row of rows) { if (!row) { n0 = -1; continue; } const b = pos.length / 3; for (const p of row) { pos.push(p[0], p[1], p[2]); uv.push(p[3], p[4]); } if (n0 >= 0) for (let k = 0; k < row.length - 1; k++) { const a0 = n0 + k, a1 = a0 + 1, c0 = b + k, c1 = c0 + 1; idx.push(a0, c0, a1, a1, c0, c1); } n0 = b; }

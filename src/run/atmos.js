@@ -35,6 +35,10 @@ export const ATMOS = {
     // [isl-tube] under the sea (Volcano Island's glass tube): x on 0..1, y sea level, z time (s), w caustic strength. The tube the
     // camera is in (uAtUWa: a point on its axis, its radius; uAtUWd: the axis direction) is air: only the part of a view ray
     // beyond its glass is water. Off (x = 0) everywhere else.
+    // [pr2] contact-hardening sun shadows (PCSS) in the sharp sun map, high / ultra (PCSS_GLSL below): on, depth units per metre
+    // along the light, shadow-map uv per metre, the map's size (only that map is filtered this way); x: tan of the sun's
+    // effective angular diameter, y: the smallest filter radius (texels), z: the largest (texels), w: filter taps
+    uAtPcss: { value: new THREE.Vector4(0, 0, 0, 0) }, uAtPcss2: { value: new THREE.Vector4(0.012, 1.0, 14, 8) },
     uAtUW: { value: new THREE.Vector4(0, 0, 0, 0) }, uAtUWa: { value: new THREE.Vector4(0, -1e5, 0, 1) }, uAtUWd: { value: new THREE.Vector4(0, 0, 1, 0) },   // uAtUWd.w: the depth the sun's own colour is set for (the map dims and tints the sun to it; deeper is darker from there)
   },
 };
@@ -139,6 +143,8 @@ export const ATMOS_GLSL = /* glsl */`
 
 // Material-only part: the two extra shadow maps (hardware-filtered depth compare, 4 taps).
 const ATMOS_SHADOW_GLSL = /* glsl */`
+  #define AT_PCSS 1
+  uniform vec4 uAtPcss, uAtPcss2;
   #ifndef DW_FLAT
   #define DW_FLAT(w) (w)
   #endif
@@ -175,6 +181,44 @@ const LIGHTS = THREE.ShaderChunk.lights_fragment_begin.replace(
   'getPointLightInfo( pointLight, geometryPosition, directLight );',
   'getPointLightInfo( pointLight, geometryPosition, directLight );\n\t\tdirectLight.color *= atLampVis( pointLight.position, vAtW );'
 );
+
+// [pr2] PCSS with compare samplers. three's PCF reads the shadow map through a sampler2DShadow (hardware 2x2 compare), so the
+// blocker depth cannot be read directly: instead each search tap is compared at a few reference depths short of the receiver
+// (0.3 / 2 / 7 / 20 m along the light) and the first one that still sees a blocker brackets how far the blocker is. The
+// penumbra then follows the sun's real angular size (env.sunSoft deg, its glare included): crisp where a tire, a post or a
+// kerb meets the ground, wide under a tall tree or a building. Lit pixels (no blocker in the search disc) leave after the
+// 6 search taps. Only the sun's sharp map (uAtPcss.w = its size); everything else keeps three's 5-tap PCF.
+const PCSS_GLSL = /* glsl */`
+  #ifdef AT_PCSS
+  if (uAtPcss.x > 0.5 && abs(shadowMapSize.x - uAtPcss.w) < 0.5) {
+    vec2 texelSize = vec2( 1.0 ) / shadowMapSize;
+    float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;
+    float tpm = uAtPcss.z * shadowMapSize.x, sr = min(20.0 * uAtPcss2.x * tpm, uAtPcss2.z * 1.6) + 1.0;   // search radius (texels): a blocker 20 m up
+    float dsum = 0.0, nb = 0.0;
+    for (int i = 0; i < 6; i++) {
+      vec2 uv = shadowCoord.xy + vogelDiskSample( i, 6, phi + 1.3 ) * sr * texelSize;
+      if (texture( shadowMap, vec3( uv, shadowCoord.z ) ) > 0.5) continue;
+      float dd = 0.15;
+      if (texture( shadowMap, vec3( uv, shadowCoord.z - 0.3 * uAtPcss.y ) ) < 0.5) { dd = 1.0;
+        if (texture( shadowMap, vec3( uv, shadowCoord.z - 2.0 * uAtPcss.y ) ) < 0.5) { dd = 4.0;
+          if (texture( shadowMap, vec3( uv, shadowCoord.z - 7.0 * uAtPcss.y ) ) < 0.5) { dd = 12.0;
+            if (texture( shadowMap, vec3( uv, shadowCoord.z - 20.0 * uAtPcss.y ) ) < 0.5) dd = 28.0; } } }
+      dsum += dd; nb += 1.0;
+    }
+    if (nb < 0.5) shadow = 1.0;
+    else {
+      float rad = clamp(dsum / nb * uAtPcss2.x * tpm * 0.5, uAtPcss2.y, uAtPcss2.z);
+      float acc = 0.0;
+      for (int i = 0; i < 12; i++) { if (float(i) >= uAtPcss2.w) break; acc += texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( i, int(uAtPcss2.w), phi ) * rad * texelSize, shadowCoord.z ) ); }
+      shadow = acc / uAtPcss2.w;
+    }
+  } else
+  #endif
+`;
+{ const C = THREE.ShaderChunk, src = C.shadowmap_pars_fragment, g = src.indexOf('float getShadow( sampler2DShadow');
+  const i = g < 0 ? -1 : src.indexOf('vec2 texelSize = vec2( 1.0 ) / shadowMapSize;', g), j = i < 0 ? -1 : src.indexOf(') * 0.2;', i);
+  if (i >= 0 && j > i) C.shadowmap_pars_fragment = src.slice(0, i) + PCSS_GLSL + '\t\t\t\t{\n' + src.slice(i, j + 8) + '\n\t\t\t\t}' + src.slice(j + 8);
+  else console.warn('[pr2] PCSS: shadow chunk not recognized, plain PCF kept'); }
 
 export function atmosInject(sh) {
   if (sh.fragmentShader.includes('uAtSunDir')) return;     // already injected (chained materials)

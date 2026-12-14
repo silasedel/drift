@@ -51,7 +51,9 @@ export const MAPS = {
     env: { ...LEVELS.gorge.env, weather: 'none', sunDir: sun(-8, 31), sunIntensity: 4.4, ambient: 2.9, hemiSky: 0xcdd3e4, hemiGround: 0x9c8e7c, envIntensity: 0.34, sunColor: 0xffcf9e, rays: 0.3, sunGlow: 0.4, bloom: [0.14, 0.5, 1.05], contrast: 1.06 },
     biome: { ...LEVELS.gorge.biome, ...common, warp: 0.14, wallRough: 9, terraceH: 16, mtnAmp: 420, rimFar: 120, tree: { thresh: 0.3, slopeMax: 0.5, line: 220 } },
     terrain, shadowExtent: 75, riverSide: 1,
-    road: { closureProps: false, barrier: 'guardrail', railOffset: 2.5, shoulder: 'grass', centre: 'dash', kerbs: false, ...ends(PRE.valley, POST.valley), tex: { asphalt: 'asphalt', rail: 'metal_rail', concrete: 'concrete' } },
+    road: { closureProps: false, barrier: 'guardrail', railOffset: 2.5, shoulder: 'grass', centre: 'dash', kerbs: false, ...ends(PRE.valley, POST.valley), tex: { asphalt: 'asphalt', rail: 'metal_rail', concrete: 'concrete' },
+      detail: 2, dust: [0.33, 0.31, 0.28],   // [env2] anti-tiled asphalt + macro wear (cracks, wheel paths, resurfaced runs, edge dust in the local soil's colour, no altitude ash): the plain tile read as smooth CG plastic / its cracks repeated in rows
+    },
     track: { stats: { km: 3.29, corners: 17 }, ds: 2, smooth: 16, lead: 40, tail: 60, start: { x: 0, z: 0, y: 130, heading: 0 }, riverSide: 1, defaults: { w: 13, rw: 6.5, rim: 70, run: 110, river: 10, mamp: 0.5, rough: 0.8, meander: 0.05, terrace: 0.3 },
       // [td] EASY, 3.3 km, 18 corners. Every corner is long, constant-radius and readable from its entry; nothing under 60 m
       // radius, 13-15 m of road, 2.5 m of grass before the rail. Gently downhill all the way (46 m).
@@ -82,7 +84,9 @@ export const MAPS = {
     env: { ...LEVELS.heights.env, weather: 'none', sunDir: sun(40, 46), ambient: 2.2 },
     biome: { ...LEVELS.heights.biome, ...common, warp: 0.12, wallRough: 10, terraceH: 18, mtnAmp: 620, rimFar: 160, coverAlt: 250, coverSoft: 30, tree: { thresh: 0.34, slopeMax: 0.5, line: 160 }, flora: { ...LEVELS.heights.biome.flora, snowAbove: 250 } },
     terrain, shadowExtent: 70,
-    road: { closureProps: false, barrier: 'guardrail', railOffset: 1.1, shoulder: 'snow', centre: 'double', lineColor: 0xe8c860, kerbs: false, ...ends(PRE.heights, POST.heights), tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' } },
+    road: { closureProps: false, barrier: 'guardrail', railOffset: 1.1, shoulder: 'snow', centre: 'double', lineColor: 0xe8c860, kerbs: false, ...ends(PRE.heights, POST.heights), tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' },
+      detail: 2, dust: [0.4, 0.4, 0.41],   // [env2] anti-tiled asphalt + macro wear (cracks, wheel paths, resurfaced runs, edge dust in the local soil's colour, no altitude ash): the plain tile read as smooth CG plastic / its cracks repeated in rows
+    },
     track: { stats: { km: 2.93, corners: 18 }, ds: 2, smooth: 12, lead: 40, tail: 60, start: { x: 0, z: 0, y: 480, heading: 20 }, defaults: { w: 11, rw: 5.2, rim: 64, run: 140, river: 0, mamp: 0.7, rough: 0.6, terrace: 0 },
       // [td] MEDIUM, 2.9 km, 18 corners, 187 m of descent at up to 10 %. Fast esses off the summit, a ladder of three hairpins
       // (25 m radius, widened to 14 m, flatter than the legs between them), a cambered balcony sweeper; then the lower half:
@@ -115,7 +119,9 @@ export const MAPS = {
     env: { ...LEVELS.wastes.env, weather: 'none', sunDir: sun(-60, 58), ambient: 2.4 },
     biome: { ...LEVELS.wastes.biome, ...common, warp: 0.1, wallRough: 7, terraceH: 34, terraceLedge: 0.72, mtnAmp: 180, rimFar: 110, tree: { thresh: 0.5, slopeMax: 0.3, line: 30 } },   // [rr] terraceH / Ledge: mesa steps (flat treads, ~35 m escarpments)
     terrain, shadowExtent: 65,
-    road: { closureProps: false, barrier: 'concrete', railOffset: 0.7, shoulder: 'sand', centre: 'double', lineColor: 0xe8c860, kerbs: false, ...ends(PRE.redrock, POST.redrock), tex: { asphalt: 'asphalt_worn', concrete: 'concrete' } },
+    road: { closureProps: false, barrier: 'concrete', railOffset: 0.7, shoulder: 'sand', centre: 'double', lineColor: 0xe8c860, kerbs: false, ...ends(PRE.redrock, POST.redrock), tex: { asphalt: 'asphalt_worn', concrete: 'concrete' },
+      detail: 2, dust: [0.46, 0.27, 0.17],   // [env2] anti-tiled asphalt + macro wear (cracks, wheel paths, resurfaced runs, edge dust in the local soil's colour, no altitude ash): the plain tile read as smooth CG plastic / its cracks repeated in rows
+    },
     track: { stats: { km: 3.67, corners: 29 }, ds: 2, smooth: 10, lead: 40, tail: 60, start: { x: 0, z: 0, y: 150, heading: -40 }, defaults: { w: 15, rw: 4.7, rim: 50, run: 92, river: 0, mamp: 1, rough: 0.45, terrace: 0.85 },
       // [td] HARD, 3.7 km, 29 corners. Rolling ground (+8 .. -7 %), 9.4 m of road, concrete at the edge. Corners tighten (2, 27),
       // hide behind crests (3, 23-25) or sit between slot-canyon walls (4-7, 12-13, 26); the banked Mesa Bowl and the Wash
@@ -423,7 +429,9 @@ MAPS.coast = {
   terrain: { ...terrain, fieldR: 800, margin: 520 }, shadowExtent: 75, riverSide: -1,   // a wide path field: the drop to the sea carries on to the edge of the map
   road: { closureProps: false, barrier: 'guardrail', railOffset: 1.1, shoulder: 'grass', centre: 'double', lineColor: 0xe8c860, kerbs: false, cornerMaxR: 130,   // [cc] no circuit kerbs on a highway
     railMode: coastRail, railTidy: { minRun: 36, fillGap: 22, end: 7 },   // [gapE] gaps at the vistas and along the cut bank; free ends turn down into the ground
-    ...ends(COAST_PRE, COAST_POST), tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' } },
+    ...ends(COAST_PRE, COAST_POST), tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' },
+      detail: 2, dust: [0.4, 0.35, 0.27],   // [env2] anti-tiled asphalt + macro wear (cracks, wheel paths, resurfaced runs, edge dust in the local soil's colour, no altitude ash): the plain tile read as smooth CG plastic / its cracks repeated in rows
+    },
   track: { stats: { km: 3.02, corners: 17 }, ds: 2, smooth: 13, lead: 40, tail: 60, start: { x: 0, z: 0, y: 9, heading: 0 }, riverSide: -1, defaults: { w: 16, rw: 5.2, rim: 46, run: 240, river: 0, mamp: 0.25, rough: 0.3, meander: 0, terrace: 0, dropL: 31, cliffW: 24 },   // [isl] grassy hills roll up on the land side
     // MEDIUM, 3.0 km, on a cliff top 30 m above the sea (dropL), the bridge over a flooded canyon (gap), 14 m of road. Medium-radius
     // corners that link in pairs, then [cc2] the run down to the beach: Devil's Slide (a tightening left over a 46 m drop), the

@@ -5,7 +5,6 @@
  "L": 8.44,
  "fwd": "-x",
  "maxTex": 1024,
- "drop": "hp_cab_decal|cab_dec",
  "wheelObj": "tire_|rim_",
  "twinObj": "(tire|rim)_back\\.00[45]",
  "wheelMaxZ": 1.25,
@@ -31,22 +30,5 @@
    "truck_|hp_cab|cat_ct680_(exhaust|horn|snorkel|fender)|saddle",
    0.5
   ]
- ],
- "killBoxes": [
-  {
-   "mat": "^textured:cat_ct680_mat",
-   "min": [
-    -0.3,
-    1.35,
-    -3.7
-   ],
-   "max": [
-    0.3,
-    1.75,
-    -3.3
-   ],
-   "maxSize": 0.2,
-   "mirror": false
-  }
  ]
 }

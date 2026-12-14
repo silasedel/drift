@@ -9,8 +9,12 @@
  "maxTex": 2048,
  "roles": [
   [
-   "Badge|LicensePlate|ManufacturerPlate|swatch|MAT_Alpha_01",
+   "LicensePlate|ManufacturerPlate|swatch",
    "drop"
+  ],
+  [
+   "Badge|MAT_Alpha_01",
+   "badge"
   ],
   [
    "Tire_Brake",
@@ -24,5 +28,6 @@
    "Tire_Hub",
    "wheel"
   ]
- ]
+ ],
+ "car3": "logos kept: the badge / logo / decal parts the old drop rule removed now take role badge (prep.py [car3])"
 }

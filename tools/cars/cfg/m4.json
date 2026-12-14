@@ -17,8 +17,12 @@
  },
  "roles": [
   [
-   "/(Frontlogo|rear_logo|sidelogos|Plate|platebolts|Cylinder001|Cylinder002)\\|",
+   "/(Plate|platebolts|Cylinder001|Cylinder002)\\|",
    "drop"
+  ],
+  [
+   "/(Frontlogo|rear_logo|sidelogos)\\|",
+   "badge"
   ],
   [
    "/tire0(7|09|11|13)\\|",
@@ -110,5 +114,6 @@
   "python3 -P tools/cars/scripts/glbtexedit.py tools/cars/cfg/texedits_c3.json out  (the 'm4' entry: the roundel sheet on the wheel caps / steering wheel, the instrument and centre screens made plain)",
   "python3 -P tools/cars/scripts/glbtex.py out/m4/car.glb --max 1024 --max-normal 1024",
   "after mkmanifest: manifest `materials` (tools/cars/cfg/extra_c3.json) for the black trim, the carbon roof and the dark cabin (the source's materials are white placeholders)"
- ]
+ ],
+ "car3": "logos kept: the badge / logo / decal parts the old drop rule removed now take role badge (prep.py [car3])"
 }

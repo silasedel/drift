@@ -9,7 +9,7 @@
  "roles": [
   [
    "Badge",
-   "drop"
+   "badge"
   ],
   [
    "CarPaint",
@@ -82,5 +82,6 @@
  ],
  "wheelObj": "Wheel|TYRE|ROTOR",
  "hubObj": "CALIPER",
- "id": "z33"
+ "id": "z33",
+ "car3": "logos kept: the badge / logo / decal parts the old drop rule removed now take role badge (prep.py [car3])"
 }

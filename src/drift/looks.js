@@ -15,6 +15,7 @@ import { karstLook } from './looks_karst.js';   // [karst]
 import { VINE_LOOK } from './maps_vine.js';   // [vine]
 import { PG_LOOK } from './maps_pg.js';   // [pg]
 import { cloudLooks } from './looks_clouds.js';   // [clouds]
+import { hdrLooks } from './looks_hdr.js';   // [pr2]
 const sun = (az, el) => { const a = az * Math.PI / 180, e = el * Math.PI / 180; return new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)); };
 // [cine] every map goes through AgX with a look (deeper midtones, the colour the base curve drains brought back), vibrance
 // and a soft shadow toe; the exposure is scaled at the bottom of this file to keep the brightness each map was tuned for.
@@ -310,5 +311,6 @@ if (!legacy) karstLook(LOOKS, sun);   // [karst] Karst Peaks: misty overcast (lo
 if (!legacy) LOOKS.pg = { ...NEUTRAL, ...PG_LOOK, sunDir: sun(40, 50) };   // [pg] Proving Ground (maps_pg.js)
 if (!legacy) LOOKS.vine = { ...NEUTRAL, ...VINE_LOOK, sunDir: sun(-62, 17) };   // [vine] Vineyard Hills (maps_vine.js)
 if (!legacy) cloudLooks(LOOKS);   // [clouds] volumetric clouds in place of the flat layer over the sky photo
+if (!legacy) hdrLooks(LOOKS, sun);   // [pr2] real HDRI skies: the visible sky, the image-based light and the sun's elevation / colour (looks_hdr.js)
 // [cine] the look curve darkens the midtones: lift each map's exposure so its tuned brightness holds
 for (const k in LOOKS) if (LOOKS[k].tone === 'cine') LOOKS[k].exposure = (LOOKS[k].exposure ?? 1) * (LOOKS[k].cineGain ?? 1.18);

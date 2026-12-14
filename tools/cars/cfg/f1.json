@@ -11,30 +11,89 @@
  "notWheel": "steering|suspension",
  "sidewall": false,
  "maxTex": 2048,
- "glow": {"lamp": null, "interior": null},
+ "glow": {
+  "lamp": null,
+  "interior": null
+ },
  "roles": [
-  ["CALIPER_", "caliper"],
-  ["DISK_|\\|BRAKE$", "disc"],
-  ["Tyre_thread|tyre_side", "tire"],
-  ["rb_rims", "wheel"],
-  ["RAINLIGHT|FER_BLGLOWA", "lamp_tail"],
-  ["\\|mirrors$", "mirror"],
-  ["\\|glass$", "glass"],
-  ["carbon_fiber|cockpit_cf|steering_carbon|carbon_body", "carbon"],
-  ["\\|metal_body", "textured"],
-  ["CLEARLED|sw_decals|digi_speed|generic_lcd|int_digi_inds|int_infopod|steeringwheel|\\|cockpit$", "interior"],
-  ["\\|body(_0)?$", "paint"],
-  ["\\|Metal$", "chrome"],
-  ["generic_main", "textured"]
+  [
+   "CALIPER_",
+   "caliper"
+  ],
+  [
+   "DISK_|\\|BRAKE$",
+   "disc"
+  ],
+  [
+   "Tyre_thread|tyre_side",
+   "tire"
+  ],
+  [
+   "rb_rims",
+   "wheel"
+  ],
+  [
+   "RAINLIGHT|FER_BLGLOWA",
+   "lamp_tail"
+  ],
+  [
+   "\\|mirrors$",
+   "mirror"
+  ],
+  [
+   "\\|glass$",
+   "glass"
+  ],
+  [
+   "carbon_fiber|cockpit_cf|steering_carbon|carbon_body",
+   "carbon"
+  ],
+  [
+   "\\|metal_body",
+   "textured"
+  ],
+  [
+   "CLEARLED|sw_decals|digi_speed|generic_lcd|int_digi_inds|int_infopod|steeringwheel|\\|cockpit$",
+   "interior"
+  ],
+  [
+   "\\|body(_0)?$",
+   "paint"
+  ],
+  [
+   "\\|Metal$",
+   "chrome"
+  ],
+  [
+   "generic_main",
+   "textured"
+  ]
  ],
  "tex": {
-  "^paint:body": {"base": "f1_body_mask"},
-  "^tire:": {"base": "f1_tire"},
-  "^(wheel|rim):rb_rims": {"base": "f1_rims"},
-  "^textured:generic_main": {"base": "f1_generic"},
-  "^carbon:carbon_body": {"base": "f1_body_carbon"},
-  "^textured:metal_body": {"base": "f1_body_carbon"},
-  "^disc:BRAKE": {"base": "f1_generic"},
-  "^interior:cockpit$": {"base": "f1_cockpit"}
- }
+  "^paint:body": {
+   "base": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2011-redbull-rb7/orig/f1o_body.png"
+  },
+  "^tire:": {
+   "base": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2011-redbull-rb7/orig/f1o_tire.png"
+  },
+  "^(wheel|rim):rb_rims": {
+   "base": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2011-redbull-rb7/orig/f1o_rims.png"
+  },
+  "^textured:generic_main": {
+   "base": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2011-redbull-rb7/orig/f1o_generic.png"
+  },
+  "^carbon:carbon_body": {
+   "base": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2011-redbull-rb7/orig/f1o_body.png"
+  },
+  "^textured:metal_body": {
+   "base": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2011-redbull-rb7/orig/f1o_body.png"
+  },
+  "^disc:BRAKE": {
+   "base": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2011-redbull-rb7/orig/f1o_generic.png"
+  },
+  "^interior:cockpit$": {
+   "base": "/Users/silasedel/Downloads/Apps_Games/Drift World/source-models/incoming/2011-redbull-rb7/orig/f1o_cockpit.png"
+  }
+ },
+ "car3": "the RB7's own livery and lettering (tools/cars/scripts/f1_orig.py -> orig/): the body atlas whole; the painted panels take the garage color through the manifest paintKey on the team navy (#08082a), the logos keep their colors"
 }

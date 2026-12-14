@@ -111,6 +111,7 @@ const AOHAZE_FS = (atmosGlsl) => /* glsl */`
       vec3 N = normalize(cross(dx, dy));
       vec2 rUV = min(uAo.x * 0.5 / (z * uProj.xy), vec2(0.1 * uProj.y / uProj.x, 0.1));
       float phi = fract(ign(gl_FragCoord.xy + vec2(uAo.w * 5.588238, uAo.w * 3.141593)) + uAo.w * 0.618034) * 6.2831853, R2 = uAo.x * uAo.x, sum = 0.0;   // [aa] the noise moves each frame: TAA averages it out instead of a fixed diagonal lattice
+      #ifndef AO_GT
       for (int i = 0; i < AO_N; i++) {
         float a = (float(i) + 0.5) / float(AO_N), ang = a * 43.9822971 + phi;       // 7 turns
         vec2 suv = (floor((uv0 + vec2(cos(ang), sin(ang)) * a * rUV) / uTexel) + 0.5) * uTexel;
@@ -121,6 +122,36 @@ const AOHAZE_FS = (atmosGlsl) => /* glsl */`
         sum += f * f * f * max((vn - 0.17 * sqrt(vv) - 0.004 - 0.001 * z) / (vv + 0.008), 0.0);
       }
       ao = max(0.0, 1.0 - sum * 5.0 / (R2 * R2 * R2 * float(AO_N)) * uAo.y);
+      #else
+      // [pr2] high / ultra: ground-truth AO (Jimenez et al. 2016): in 2 screen slices per pixel (turned every frame, TAA integrates)
+      // the highest horizon each side within the radius, and the cosine-weighted visible arc between them against the
+      // normal projected into the slice. Unlike the point-sampling estimate above it does not saturate in wide concave
+      // shapes (the ground under the car, a kerb's foot, a wall's base) and does not darken flat ground at all.
+      { vec3 V = normalize(-P); float vis = 0.0; const int GS = AO_N / 4 + 1;
+        float jt = fract(ign(gl_FragCoord.xy * 1.37 + uAo.w * 7.13));
+        for (int sl = 0; sl < 2; sl++) {
+          float ang = phi * 0.5 + float(sl) * 1.5707963; vec2 dir = vec2(cos(ang), sin(ang));
+          vec3 d3 = vec3(dir, 0.0), ortho = d3 - dot(d3, V) * V, axis = normalize(cross(d3, V));
+          vec3 pn = N - axis * dot(N, axis); float pl = max(length(pn), 1e-4);
+          float cn = clamp(dot(pn, V) / pl, -1.0, 1.0), n = sign(dot(ortho, pn)) * acos(cn);
+          float h0 = -1.0, h1 = -1.0;
+          for (int j = 0; j < GS; j++) {
+            float t = (float(j) + jt) / float(GS); t = t * t * 0.95 + 0.05;
+            vec2 o = dir * rUV * t;
+            vec2 ua = (floor((uv0 + o) / uTexel) + 0.5) * uTexel, ub = (floor((uv0 - o) / uTexel) + 0.5) * uTexel;
+            vec3 sa = vPos(ua, linD(rawD(ua))) - P, sb = vPos(ub, linD(rawD(ub))) - P;
+            float la = dot(sa, sa), lb = dot(sb, sb);
+            float fa = clamp(1.0 - la / R2, 0.0, 1.0), fb = clamp(1.0 - lb / R2, 0.0, 1.0);
+            h0 = max(h0, mix(-1.0, dot(sa, V) * inversesqrt(la + 1e-6), fa * fa));
+            h1 = max(h1, mix(-1.0, dot(sb, V) * inversesqrt(lb + 1e-6), fb * fb));
+          }
+          float a0 = n + max(-acos(clamp(h1, -1.0, 1.0)) - n, -1.5707963), a1 = n + min(acos(clamp(h0, -1.0, 1.0)) - n, 1.5707963);
+          vis += pl * 0.25 * ((-cos(2.0 * a0 - n) + cn + 2.0 * a0 * sin(n)) + (-cos(2.0 * a1 - n) + cn + 2.0 * a1 * sin(n)));
+        }
+        vis = clamp(vis * 0.5, 0.0, 1.0);
+        ao = pow(vis, 0.75 * uAo.y);   // aoPower ~1.6: a touch deeper than the bare integral (no indirect bounce is added back)
+      }
+      #endif
       ao = mix(ao, 1.0, smoothstep(uAo.z * 0.55, uAo.z, z));
       // [aa] on the car's own panels the depth-rebuilt normal of a smooth curve is stair-stepped: the sample pattern showed as a
       // cross-hatch on the doors. The car keeps a light touch of it (sills, arches); the ground round it keeps all of it.
@@ -701,6 +732,7 @@ const COMPOSITE_FS = /* glsl */`
   uniform float uTime, uVignette, uAberration, uGrain, uFlash, uDamage, uRadial, uFade, uAspect;
   uniform vec3 uFlashColor;
   uniform float uBloomStr, uAoStr, uContrast, uSaturation, uLift; uniform int uTone;
+  uniform vec4 uBloomPre;                                     // [pr2] the bloom prefilter's threshold, knee, clamp: what a pixel gives away to its glow
   uniform vec3 uShadowTint, uHighTint, uWhite;
   uniform vec2 uSunPos; uniform float uSunVis; uniform vec3 uRayColor; uniform vec4 uFlare;   // flare: sun strength, streak, ghosts, lamp strength
   uniform vec4 uLampF[2]; uniform vec3 uLampFC[2];             // lamp uv (xy), on (w); colour
@@ -778,7 +810,12 @@ const COMPOSITE_FS = /* glsl */`
     if (uDebug == 2) col = texture2D(tAH, uv).rgb;
     col *= vExp * uWhite;
     #ifdef USE_BLOOM
-      if (uDebug == 3) col = texture2D(tBloom, uv).rgb; else if (uDebug == 0) col += texture2D(tBloom, uv).rgb * uBloomStr;
+      // [pr2] energy-conserving: each pixel loses the share of its light that the glow spreads around (the prefilter's own
+      // response to it), so a highlight's glow is its light redistributed, not light added on top
+      if (uDebug == 3) col = texture2D(tBloom, uv).rgb;
+      else if (uDebug == 0) { vec3 c = col; float br = max(c.r, max(c.g, c.b)); c *= min(1.0, uBloomPre.z / max(br, 1e-4)); br = min(br, uBloomPre.z);
+        float soft = clamp(br - uBloomPre.x + uBloomPre.y, 0.0, 2.0 * uBloomPre.y); soft = soft * soft / (4.0 * uBloomPre.y + 1e-4);
+        col = max(col - c * max(soft, br - uBloomPre.x) / max(br, 1e-4) * uBloomStr, vec3(0.0)) + texture2D(tBloom, uv).rgb * uBloomStr; }
     #endif
     if (uDebug == 0) col += flare(uv);
     // natural lens falloff (in scene light, before the film curve)
@@ -933,7 +970,7 @@ export class PhotoPipeline {
       uTime: { value: 0 }, uVignette: { value: 0.9 }, uAberration: { value: 0 }, uGrain: { value: 0.022 }, uFlash: { value: 0 },
       uFlashColor: { value: new THREE.Color(0.6, 0.95, 1.0) }, uDamage: { value: 0 }, uRadial: { value: 0 }, uFade: { value: 0 }, uAspect: { value: 1 },
       uSunPos: { value: new THREE.Vector2(0.5, 0.5) }, uSunVis: { value: 0 }, uRayColor: { value: new THREE.Color(1, 0.85, 0.6) }, uRayStr: { value: 0 }, uRayThr: { value: 3 },
-      uExposure: { value: 1 }, uAe: { value: new THREE.Vector4(0.2, 0, 1, 1) }, uBloomStr: { value: 0.1 }, uAoStr: { value: 1 }, uTone: { value: TONE.agx }, uWhite: { value: new THREE.Color(1, 1, 1) },
+      uExposure: { value: 1 }, uAe: { value: new THREE.Vector4(0.2, 0, 1, 1) }, uBloomStr: { value: 0.1 }, uBloomPre: { value: new THREE.Vector4(1, 0.5, 12, 0) }, uAoStr: { value: 1 }, uTone: { value: TONE.agx }, uWhite: { value: new THREE.Color(1, 1, 1) },
       uFlare: { value: new THREE.Vector4(0.6, 0.6, 1, 0.5) }, uLampF: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uLampFC: { value: [new THREE.Color(0, 0, 0), new THREE.Color(0, 0, 0)] },
       uDebug: { value: 0 }, uLook: { value: new THREE.Vector4(1, 1, 0, 0) }, uContrast: { value: 1 }, uSaturation: { value: 1 }, uLift: { value: 0 }, uShadowTint: { value: new THREE.Color(0, 0, 0) }, uHighTint: { value: new THREE.Color(0, 0, 0) },
     };
@@ -1096,7 +1133,7 @@ export class PhotoPipeline {
   configure() {
     const q = this.r.q, P = q.photo || {};
     const taa = !!P.taa, msaa = taa ? 0 : P.msaa | 0;
-    const key = [msaa, P.ao | 0, P.haze | 0, P.rays | 0, !!P.fxaa, taa, P.mb | 0, P.dof | 0, !!q.bloom, P.bloomMips | 0, !!this.atmos, P.packed !== false, !!P.ahUp, !!P.aoSun, P.contact | 0].join();
+    const key = [msaa, P.ao | 0, P.haze | 0, P.rays | 0, !!P.fxaa, taa, P.mb | 0, P.dof | 0, !!q.bloom, P.bloomMips | 0, !!this.atmos, P.packed !== false, !!P.ahUp, !!P.aoSun, P.contact | 0, !!P.gtao].join();
     if (this.cfg === key) return false;
     this.cfg = key; this.P = P; this.taaOn = taa; this.msaa = msaa;
     const A = this.atmos;
@@ -1107,6 +1144,7 @@ export class PhotoPipeline {
     if (A && (P.haze | 0) > 0 && A.uniforms.uAtMist) def.HZ_MIST = 1;
     if (A && (P.haze | 0) >= 8) def.HZ_NOISE = 1;                 // [atmo] drifting fog density: high / ultra only
     if (A && (P.haze | 0) >= 3 && A.uniforms.tAtFar) { def.SHAFTS = 1; for (const k of ['tAtFar', 'uAtFarMat', 'uAtFar']) this.ahU[k] = A.uniforms[k]; }
+    if (def.AO_N > 0 && P.gtao) def.AO_GT = 1;   // [pr2]
     if (def.SHAFTS && def.AO_N > 0 && P.aoSun) { def.AO_SUN = 1; def.CS_N = P.contact | 0; }   // [render] AO spares sunlit surfaces, contact shadows (both need the shadow samplers of the shaft march)
     else def.CS_N = 0;
     this.mAH = mk(AOHAZE_FS(A ? this.atmosGlsl : null), this.ahU, def);
@@ -1419,7 +1457,7 @@ export class PhotoPipeline {
       const U = this.upU; U.uScatter.value = L.bloom[1];
       let s = T.down[n - 1];
       for (let i = n - 2; i >= 0; i--) { U.tSrc.value = s.texture; U.tCur.value = T.down[i].texture; U.uTexel.value.set(1 / s.width, 1 / s.height); this.pass(this.mUp, T.up[i]); s = T.up[i]; }
-      fx.tBloom.value = s.texture; fx.uBloomStr.value = L.bloom[0];
+      fx.tBloom.value = s.texture; fx.uBloomStr.value = L.bloom[0]; fx.uBloomPre.value.set(L.bloom[2], L.bloomKnee, L.bloomClamp, 0);   // [pr2]
     }
     this.mark('composite');
     // ---- composite, then sharpen (TAA) or FXAA to the screen

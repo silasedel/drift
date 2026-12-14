@@ -9,8 +9,12 @@
  "maxTex": 2048,
  "roles": [
   [
-   "Logo|Shield|Number|Red Suns|Legion|Legend|Alpha mask",
+   "Alpha mask|Number",
    "drop"
+  ],
+  [
+   "Logo|Shield|Red Suns|Legion|Legend",
+   "badge"
   ],
   [
    "Light Rear|LightBump rear",
@@ -25,5 +29,6 @@
    "wheel"
   ]
  ],
- "splitQuad": "rim F\\.001"
+ "splitQuad": "rim F\\.001",
+ "car3": "logos kept: the badge / logo / decal parts the old drop rule removed now take role badge (prep.py [car3]); Number (the source plate registration) still dropped: the game fits its own plates"
 }
