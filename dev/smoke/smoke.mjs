@@ -29,7 +29,7 @@ for (const id of argv.length ? argv : ids) {
     // [smoke] wait for the run itself: a start() made while the game still boots waits for the boot (state 'boot' / 'title'
     // meanwhile), and a map that fails to load goes back to the menu ('menu' after 'loading' is reported as such)
     await p.waitForFunction(() => { const g = window.__game, s = g.state; if (s === 'loading') g._smokeSawLoad = true;
-      return ['countdown', 'play', 'paused', 'results'].includes(s) || (g._smokeSawLoad && s === 'menu'); }, null, { timeout: 180000 });
+      return ['countdown', 'play', 'paused', 'results'].includes(s) || (g._smokeSawLoad && s === 'menu'); }, null, { timeout: 300000 });   // 5 min: this Mac also runs other heavy jobs (load ~40); a fresh island load is ~1 min
     await p.evaluate(() => { window.__game._smokeSawLoad = false; });
     await p.waitForTimeout(1500);
     const st = await p.evaluate(() => window.__game.state);

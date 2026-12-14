@@ -175,6 +175,7 @@ const VS_PARS = /* glsl */`
 function material(terrain, cfg, ring, last, fade) {
   const T = terrain.uniforms, G = terrain.biome.ground, arr = terrain.layerArr;
   const m = new THREE.MeshStandardMaterial({ roughness: 0.82, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 0.55 });
+  m.userData.poolSkip = true;   // [env3] the street-lamp pool patch (dress_kit poolLit) would take it past 16 texture units with the 7 vertex samplers
   m.name = 'grassfield';
   const U = {
     gfH: { value: terrain.hRT.texture }, gfN: { value: terrain.nRT.texture }, gfG: { value: terrain.gRT.texture }, gfM: { value: terrain.mRT.texture },

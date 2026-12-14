@@ -111,6 +111,8 @@ if (LOOKS.circuit) LOOKS.sakura = { ...LOOKS.circuit, sunDir: sun(-110, 8.5), cl
 // the fog thins with height far less, so ridge behind ridge fades into blue-grey), the sun lower in strength, colder shade
 if (LOOKS.sakura) Object.assign(LOOKS.sakura, { fogColor: 0x98a4b6, fogSun: 0xf4c49a, fogDensity: 0.00009, fogFalloff: 0.0016, fogUniform: 0.00007, fogSunAmt: 1.1, fogMax: 0.9,
   sunIntensity: 5.0, ambient: 1.0, haze: 1.8, saturation: 0.98, contrast: 1.1, envTint: [0.88, 1.0, 1.12], shadowTint: [-0.01, 0.0, 0.016], highTint: [0.022, 0.008, -0.01] });
+// [sak2] the user: "too much orange, it looks fake". The sunset photo regraded to a natural dusk (sky_sakura.jpg: blue-grey overhead, warm only at the horizon), a paler sun and sun-side fog, neutral highlights
+if (LOOKS.sakura) Object.assign(LOOKS.sakura, { panoSat: 1.0, panoGain: 1.05, sunColor: 0xffdcc0, fogSun: 0xe6d2c2, skyHorizon: 0xe8d0b8, skyCloudLit: 0xf0dccc, highTint: [0.008, 0.004, -0.002] });
 // [td] Night City: a clear, dry night after midnight. No moon; a few stars over the light-polluted dome (sky_city.jpg); the
 // streets lit by the lamps, the shop windows and the office floors still burning. Dry tarmac with a faint sheen, no mirror.
 // [cine] deep blue night air and shade, warm sodium / LED pools under the lamps with a soft glow in the air around each head,

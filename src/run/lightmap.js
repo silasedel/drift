@@ -326,7 +326,7 @@ function carAmbient(level, ps) {
   return () => {
     const R = level.renderer, scn = level.scene, hemi = level.hemi, dyn = !!(R && R.q && R.q.photo && R.q.photo.probe > 0);
     let want = 1;
-    if (!dyn && ps && level.gi.on && level.focusS != null) {
+    if (!dyn && ps && level.gi && level.gi.on && level.focusS != null) {   // [gi] level.gi is null while a reload re-applies the bake
       const f = (level.focusS - ps.s0) / ps.step, i = Math.max(0, Math.min(ps.n - 2, Math.floor(f))), u = Math.max(0, Math.min(1, f - i));
       const c0 = ps.data[i * 54 + 1] * (1 - u) + ps.data[(i + 1) * 54 + 1] * u;   // L0, green
       want = Math.max(0.08, Math.min(1, c0 * 0.282095 / (0.5 + 0.5 * rho)));
