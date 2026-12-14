@@ -517,14 +517,16 @@ export async function dressCity(level, A) {
     if (r < 0.46) { const p = P(s, side * (e + 3.6)); put(r < 0.43 ? 'fu_bench' : 'fu_bench2', p.x, y, p.z, r < 0.43 ? h : face); continue; }
     if (r < 0.5) { const p = P(s, side * (e + 0.7)); put('fu_mailbox', p.x, y, p.z, face); continue; }
     if (r < 0.52) { const p = P(s, side * (e + 3.4)); put(r < 0.51 ? 'fu_kiosk' : 'fu_parking', p.x, y, p.z, face); continue; }
-    if (r < 0.62) { const p = P(s, side * (road.rw[i] + 0.12)); put('fu_stormdrain', p.x, tr.py[i] - 0.025, p.z, h); }   // curb inlet in the gutter
+    if (r < 0.62 && !X.some((x) => s > x.s0 - 10 && s < x.s1 + 10)) { const p = P(s, side * (road.rw[i] + 0.12)); put('fu_stormdrain', p.x, tr.py[i] - 0.025, p.z, h); }   // curb inlet in the gutter
     if (r > 0.985) { const p = P(s, side * (e + 2.4)); put('st_shelter', p.x, y, p.z, h + (side < 0 ? Math.PI : 0)); const t2 = P(s + 6, side * (e + 0.7)); put('fu_trashcan', t2.x, y, t2.z, 0); const b2 = P(s - 6.5, side * (e + 3.6)); put('fu_bench', b2.x, y, b2.z, h); }
     else if (r > 0.95) { const p = P(s, side * (e + 0.45)); put(r > 0.975 ? 'sg_speed' : 'sg_noparking', p.x, y, p.z, h + (side < 0 ? 0 : Math.PI) + (hash(m) - 0.5) * 0.2); }
   }
   const manholes = [];   // [polishU]
   for (let s = sA + 40, m = 0; s < sB; s += 38 + hash(m * 3.3) * 40, m++) {
-    if (inTag('viaduct', s, 0)) continue;
-    const i = Math.round(s / ds), t = (hash(m * 7.7) - 0.5) * road.rw[i] * 1.4, p = P(s, t); put('st_manhole', p.x, tr.py[i] + road.lift[i] - 0.06, p.z, hash(m) * 6.28); manholes.push([p.x, tr.py[i] + road.lift[i], p.z]);   // [polishU] steam
+    if (inTag('viaduct', s, 0) || X.some((x) => s > x.s0 - 12 && s < x.s1 + 12)) continue;   // [mark] none on the crosswalks / stop bars
+    // [mark] in the middle of a lane (the shader's lane dividers at multiples of rw / lanes, the double centre line at 0):
+    // never under a painted line
+    const i = Math.round(s / ds), L = road.opts.lanes || 1, lw = road.rw[i] / L, t = (hash(m * 7.7) < 0.5 ? -1 : 1) * lw * (Math.floor(hash(m * 5.1) * L) + 0.5 + (hash(m * 2.9) - 0.5) * 0.3), p = P(s, t); put('st_manhole', p.x, tr.py[i] + road.lift[i] - 0.06, p.z, hash(m) * 6.28); manholes.push([p.x, tr.py[i] + road.lift[i], p.z]);   // [polishU] steam
   }
   // [assets] intersection lighting: a cobra head on three corners of every intersection, arm toward the middle, and a pool of
   // light over the crossing (the corner where the route turns in keeps its plaza, lit by the pole beside it)

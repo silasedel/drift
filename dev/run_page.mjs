@@ -10,7 +10,7 @@ try {
   const errs = [];
   p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 400)); if (m.text().startsWith('[run]')) console.log(m.text()); });
   p.on('pageerror', (e) => errs.push('PAGEERR ' + String(e.stack || e).slice(0, 600)));
-  await p.goto(`http://localhost:${port}/?mute&dev`, { waitUntil: 'load' });
+  await p.goto(`http://localhost:${port}/?mute&dev${process.env.QS || ""}`, { waitUntil: 'load' });
   await p.waitForFunction(() => window.__game, null, { timeout: 90000 });
   await p.evaluate((id) => window.__game.start(id), mapId);
   await p.waitForFunction(() => !['loading', 'menu', 'boot', 'title'].includes(window.__game.state), null, { timeout: 180000 });

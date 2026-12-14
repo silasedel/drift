@@ -30,8 +30,12 @@ export async function roadWear(level, A, o) {
   };
   for (let k = 0; k < (o.patches || 0); k++) {
     const s = s0 + hash(seed * 7 + k * 3.1) * (s1 - s0), rw = rwAt(s), tm = o.tMax ?? rw, lane = hash(k * 5.7 + seed);
-    const t = o.tMax ? (hash(k * 2.3 + seed) - 0.5) * 2 * tm : (lane < 0.3 ? -1 : lane < 0.6 ? 1 : (hash(k) - 0.5) * 0.6) * (rw - 1.6);
-    const ps = o.patchScale || 1; fan(patch, s, t, (0.8 + hash(k * 1.9) * 3.5) * ps, (0.5 + hash(k * 4.1) * 1.4) * ps, (hash(k * 6.7) - 0.5) * 0.2, k * 31);
+    // [mark] on a marked road a patch stays inside one lane, in a wheel track: never over the centre or the edge line
+    const t = o.tMax ? (hash(k * 2.3 + seed) - 0.5) * 2 * tm : (lane < 0.5 ? -1 : 1) * Math.max(rw * 0.5, rw - 1.6);
+    const ps = o.patchScale || 1, room = o.tMax ? 9 : Math.min(rw - 0.45 - Math.abs(t), Math.abs(t) - 0.25) / 1.1;
+    const ls = (0.8 + hash(k * 1.9) * 3.5) * ps, rot = o.tMax ? (hash(k * 6.7) - 0.5) * 0.2 : (hash(k * 6.7) - 0.5) * 0.04, lt = Math.min(room - ls * Math.abs(Math.sin(rot)), (0.5 + hash(k * 4.1) * 1.4) * ps);
+    if (!(lt > 0.3)) continue;
+    fan(patch, s, t, ls, lt, rot, k * 31);
   }
   // ---- tar snakes: sealant poured along cracks, a few centimetres wide, meandering, some branching
   const snake = (s, t, len, dir, k0) => {

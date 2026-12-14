@@ -755,7 +755,7 @@ function cattleGrid(level) {
   const tr = level.track, road = level.road, T = level.terrain, sm0 = (tr.tags || []).find((g) => g.tag === 'summit'); if (!sm0) return 0;
   const s = sm0.s1 + 175, rw = road.rw[Math.round(s / tr.ds)], hd = tr.heading(s), bars = [], pit = [];
   for (let k = -9; k <= 9; k++) { const c = road.pose(s + k * 0.14, 0, {}), y = road.surface(c.x, c.z, s, {}).y; bars.push([c.x, y + 0.012, c.z, (rw + 0.3) * 2, 0.05, 0.07, hd]); }
-  { const c = road.pose(s, 0, {}), y = road.surface(c.x, c.z, s, {}).y; pit.push([c.x, y - 0.01, c.z, (rw + 0.3) * 2, 0.02, 2.7, hd]); }
+  { const c = road.pose(s, 0, {}), y = road.surface(c.x, c.z, s, {}).y; pit.push([c.x, y + 0.006, c.z, (rw + 0.3) * 2, 0.02, 2.7, hd]); }   // [mark] the pit over the tarmac (it was under it: the edge and centre lines ran on between the rails)
   boxSet(level, pit, new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 1 }), 'highland:grid-pit');
   boxSet(level, bars, new THREE.MeshStandardMaterial({ color: 0x5b5e60, roughness: 0.45, metalness: 0.8 }), 'highland:grid');
   const posts = [], spans = [], railOff = level.def.road.railOffset ?? 1.1;

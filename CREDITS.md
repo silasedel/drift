@@ -245,9 +245,11 @@ Poly Haven (https://polyhaven.com, CC0), 2K JPG sets (diffuse, normal GL, ARM, d
     atlas (`public/drift/tex/vine_narrowleaves.png`, also on the procedural olives' cards); exported by `tools/vine/bl_vine_pack.py`.
   - `stone-castle-wall-material-02.zip`: the 4K stone wall PBR (base color, normal, roughness) at 2K as `vine_castlestone_*`
     (the road walls, the stone farmhouses, the aqueduct).
+  - [cyp5] `cypress-tree.zip` (Models/Cypress Tree 3 - Narrow Italian Cypress Tree, user download, no license file): every
+    cypress on Vineyard Hills. ASCII FBX converted with assimp, then `tools/vine/bl_cypress5.py` (LOD0 / LOD1 /
+    impostor renders) and `tools/vine/cypress5_imp.py`: `public/drift/props/vine_cypress5*.glb`, `public/drift/tex/vine_cypress5_*`.
   - Evaluated, not used: `stone-wall.zip` (a baked, non-tiling fragment atlas), `stone-wall-nr2.zip`, `damaged-stone-railing.zip`
-    (.rar source), `birch-trees.zip` and `scots-pine-trees-set.zip` (not Tuscan species), `cypress-tree.zip` (ASCII FBX, still
-    not importable by Blender; the pack's cypress replaces it), `cypress.zip` (400 px stylized textures), `african-olive.zip`
+    (.rar source), `birch-trees.zip` and `scots-pine-trees-set.zip` (not Tuscan species), `cypress.zip` (400 px stylized textures), `african-olive.zip`
     (935k tris), `snail-vine-free-download.zip` (a creeper, not a grapevine), the Scottish castle zips (no Tuscan material).
 - [vine2] Evaluated and not used (Dec 5, user downloads, no license files in any archive): `cypress-tree.zip` (good 2K
   sprig atlas, but an ASCII FBX Blender cannot import; its sprig as a card texture read as coarse scales, reverted), `cypress.zip` (kiparis, 31.7k

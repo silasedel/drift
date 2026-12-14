@@ -630,7 +630,7 @@ export async function dressVine(level, A) {
   // [vine3] Cupressus sempervirens 'Stricta' is a tight column: every vertex pulled inside an even taper (radius 6.2 % of the
   // height at the base, a point at the top), the wavy outline compressed (tanh), darker and denser
   const column = (g) => { const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), rr = Math.hypot(x, z) || 1e-6, R = 0.062 * Math.pow(Math.max(0, 1 - y), 0.75) * Math.min(1, 0.55 + y * 4) + 0.004, k = R * Math.tanh(rr / R) / rr; P.setX(i, x * k); P.setZ(i, z * k); } g.computeBoundingSphere(); };
-  const cypP = await pack('vine_cypress.glb', 11.09, 1.0, null, { color: 0x4c5a3c, transl: 0.35, vtx: true, bark: 0x5a4a3c }, column);   // [vine3] darker, fuller (the pack's summer cypress is a lighter, airier conifer)
+  const cypPack = () => pack('vine_cypress.glb', 11.09, 1.0, null, { color: 0x4c5a3c, transl: 0.35, vtx: true, bark: 0x5a4a3c }, column);   // [vine3] darker, fuller (the pack's summer cypress is a lighter, airier conifer)
   const olP = null;   // [vine3] the pack's fruit tree read as a generic deciduous tree: the olives are the procedural gnarled ones (thicker, twisted bole, denser crown) on the 2K narrow-leaf atlas, silver undersides
   if (olP) {
     stats.olivesNear = lodInstances(level, 'olives-near', oliveItems, [0, 1, 2].map(() => ({ near: olP, far: null })), { chunk: 60, near: 52, far: 53, castNear: true }).count;
@@ -645,7 +645,40 @@ export async function dressVine(level, A) {
     const mk = (seg) => { const g = new THREE.CylinderGeometry(0.75, 0.75, 1.25, seg, 1, false); g.rotateZ(Math.PI / 2); const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i); if (y < -0.5) P.setY(i, -0.5 - (y + 0.5) * 0.4); } g.computeVertexNormals(); return g; };   // a little flattened where it sits
     stats.bales = lodInstances(level, 'bales', bales, [{ near: [{ geometry: mk(18), material: bm }], far: [{ geometry: mk(8), material: side }] }], { chunk: 120, near: 150, far: reach + 300, castNear: true, castFar: false }).count;
   }
-  if (cypP) { cypV.forEach((V, k) => { V.near = [...cypP, { geometry: (() => { const cg = cypressGeo2(k + 1, true).core.clone(); cg.applyMatrix4(new THREE.Matrix4().makeScale(0.7, 1, 0.7)); return cg; })(), material: cypMat }]; }); stats.cypress = lodInstances(level, 'cypress', cypItems, cypV, { chunk: 100, near: 85 + 15 * q, far: 2500, castNear: true, castFar: true }); }   // [vine3] the modelled cypress near (a dark column inside it: an Italian cypress is dense to the core)   // [vine3] the modelled cypress near
+  // [cyp5] the user's own Narrow Italian Cypress (Models/Cypress Tree 3: 29k tris, a 2K juniper-spray atlas; converted from its
+  // ASCII FBX, cm -> m, kept as modelled: no squeeze, no simplified stand-in). LOD0 every foliage card (branches decimated to
+  // 3.3k, hidden in the crown) within ~70 m; LOD1 a third of the cards scaled up to keep the mass, trunk only, to ~300 m;
+  // beyond that three crossed cards of the same tree rendered from three sides (albedo + a rounded crown normal). The old
+  // pack cypress and the procedural columns are the fallback if the files fail to load.
+  const cyp5 = /[?&]nocyp5\b/.test(typeof location !== 'undefined' ? location.search : '') ? null : await (async () => { try {   // ?nocyp5: the old trees (A/B)
+    const [g0, g1] = await Promise.all(['vine_cypress5.glb', 'vine_cypress5_lod.glb'].map((f) => new GLTFLoader().loadAsync(ROOT() + 'drift/props/' + f)));
+    const [lt, ln, bt, bn, it, inr] = await Promise.all([['vine_cypress5_leaf.webp', 1], ['vine_cypress5_leaf_nrm.jpg', 0], ['vine_cypress5_bark.jpg', 1], ['vine_cypress5_bark_nrm.jpg', 0], ['vine_cypress5_imp.webp', 1], ['vine_cypress5_imp_nrm.jpg', 0]].map(([f, c]) => loadTex(f, !!c)));
+    if (!lt || !it) return null;
+    for (const t of [lt, ln, bt, bn, it, inr]) if (t) { t.flipY = false; t.needsUpdate = true; }   // glTF uv convention (and the impostor's, below)
+    for (const t of [lt, ln, it, inr]) if (t) t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+    const leafO = { sunDir: sunW, sunColor: sunC, alphaTest: 0.42, transl: 0.4, vtx: false, color: 0xe4ecd8 };   // a touch warmer than the source's blue-green (Tuscan light)
+    const leafM = leafMaterial(lt, ln, leafO); leafM.normalScale.set(1, -1); leafM.name = 'vine:cypress5';
+    const barkM = new THREE.MeshStandardMaterial({ map: bt, normalMap: bn, roughness: 0.92, metalness: 0 }); barkM.normalScale.set(1, -1); barkM.name = 'vine:cypress5-bark';
+    const U = 1 / 11.432, parts = (gl) => { gl.scene.updateMatrixWorld(true); const out = [];
+      gl.scene.traverse((o) => { if (!o.isMesh) return; const g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld); g.applyMatrix4(new THREE.Matrix4().makeScale(U, U, U)); g.computeBoundingSphere();
+        out.push({ geometry: g, material: /leaves/.test(o.material.name || '') ? leafM : barkM }); });
+      return out; };
+    // the impostor: 3 vertical cards 60 deg apart, each mapped to its third of the atlas (rendered with the camera's right =
+    // R, looking along -N), unit height, 0.373 wide
+    const R = [[-1, 0, 0], [-0.5, 0, 0.866], [0.5, 0, 0.866]], N = [[0, 0, -1], [-0.866, 0, -0.5], [-0.866, 0, 0.5]], w = 0.3728, pos = [], nrm = [], uv = [], idx = [];
+    R.forEach((r, k) => { const b = pos.length / 3;
+      for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { pos.push(r[0] * (u - 0.5) * w, v, r[2] * (u - 0.5) * w); nrm.push(...N[k]); uv.push((k + u) / 3, 1 - v); }
+      idx.push(b, b + 1, b + 2, b, b + 2, b + 3); });
+    const ig = new THREE.BufferGeometry(); ig.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); ig.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); ig.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); ig.setIndex(idx); ig.computeBoundingSphere();
+    const impM = leafMaterial(it, inr, { ...leafO, alphaTest: 0.5, transl: 0.25 }); impM.normalScale.set(1, -1); impM.name = 'vine:cypress5-far';
+    return { lod0: parts(g0), lod1: parts(g1), far: [{ geometry: ig, material: impM }] };
+  } catch (e) { console.warn('[vine] cypress5', e); return null; } })();
+  stats.cypress5 = !!cyp5; let cypP = null;
+  if (cyp5) {
+    const items = cypItems.map((it) => ({ ...it, v: 0 })), n0 = 55 + 15 * q;
+    stats.cypressNear = lodInstances(level, 'cypress-near', items, [{ near: cyp5.lod0, far: null }], { chunk: 60, near: n0, far: n0 + 1, castNear: true }).count;
+    stats.cypress = lodInstances(level, 'cypress', items, [{ near: cyp5.lod1, far: cyp5.far }], { chunk: 60, near: 230 + 70 * q, far: 2500, castNear: true, castFar: false, hideBelow: n0 });
+  } else if (cypP = await cypPack()) { cypV.forEach((V, k) => { V.near = [...cypP, { geometry: (() => { const cg = cypressGeo2(k + 1, true).core.clone(); cg.applyMatrix4(new THREE.Matrix4().makeScale(0.7, 1, 0.7)); return cg; })(), material: cypMat }]; }); stats.cypress = lodInstances(level, 'cypress', cypItems, cypV, { chunk: 100, near: 85 + 15 * q, far: 2500, castNear: true, castFar: true }); }
   else stats.cypress = lodInstances(level, 'cypress', cypItems, cypV, { chunk: 200, near: 160 + 60 * q, far: 2500, castNear: true, castFar: true });
 
   // ================================================================ life: wildflowers on the verges, farm tracks, poles and wires, farm details

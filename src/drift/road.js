@@ -916,10 +916,22 @@ export class Road {
     // --- drain covers on the low edge every ~46 m (iron grate in a concrete frame, flush with the tarmac)
     let seed = 1234567 + this.n; const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
     const s0 = this.loop ? this.sLine + 2 : this.iMin * ds, s1 = this.loop ? this.sLine + this.lapLength - 4 : this.iMax * ds;
-    for (let s = s0 + 20; s < s1 && this.opts.drains !== false; s += 40 + rnd() * 14) {   // [karst] opts.drains: false (the gutter at the cut wall drains a narrow road)
-      const i = Math.round(s / ds); if (this.rw[i] < 3) continue;
+    // [mark] where painted markings run across the road (start / finish lines, the grid boxes, under the gantries): no grate,
+    // no patch within a few metres of them, so no line is ever painted over an iron grate or a repair
+    const lap = this.loop ? this.lapLength : 0, near = (s, pad) => {
+      const d = (a) => { let x = s - a; if (lap) x -= Math.round(x / lap) * lap; return Math.abs(x); };
+      if (d(this.sLine) < pad || d(this.sLine + 8) < pad || d(this.sFinish) < pad) return true;
+      const g0 = this.sStart + 3.5, g1 = this.sStart - 8 * (this.opts.gridSlots ?? 6) - 2;   // the grid boxes behind the line
+      let x = s; if (lap) x = g0 - ((((g0 - s) % lap) + lap) % lap); return x <= g0 + pad && x >= g1 - pad;
+    };
+    // [mark] gully grates only on paved, kerbed roads (a yard, a street). A country road, a mountain pass or a circuit drains
+    // over its edge into the verge / ditch: an iron grate in its lane, inside the edge line, is something no real one has
+    const drainsOn = this.opts.drains ?? /^(road|concrete)$/.test(this.opts.shoulder || '');
+    for (let s = s0 + 20; s < s1 && drainsOn; s += 40 + rnd() * 14) {   // [karst] opts.drains: false (the gutter at the cut wall drains a narrow road)
+      const i = Math.round(s / ds); if (this.rw[i] < 3 || near(s, 6)) continue;
       const k = this.curvAt(i), side = Math.abs(this.bank[i]) > 0.01 ? Math.sign(this.bank[i]) : Math.abs(k) > 1 / 300 ? (k > 0 ? -1 : 1) : (rnd() < 0.5 ? -1 : 1);
       if (this.kerbW[side < 0 ? 0 : 1][i] > 0) continue;
+      (this.drainAt || (this.drainAt = [])).push({ s, side });   // (dev shots / checks)
       this.pt(i, side * (this.rw[i] - 0.74), 0, p); const roll = -this.bank[i], pitch = -Math.atan(tr.grade(i * ds));
       B.box(p.x, p.y - 0.02, p.z, 0.26, 0.026, 0.5, tr.head[i], cCon, pitch, -roll); B.box(p.x, p.y - 0.018, p.z, 0.2, 0.026, 0.44, tr.head[i], cIron, pitch, -roll);
       for (let b = -3; b <= 3; b++) B.box(p.x + Math.sin(tr.head[i]) * b * 0.12, p.y - 0.014 + tr.grade(i * ds) * b * 0.12, p.z + Math.cos(tr.head[i]) * b * 0.12, 0.2, 0.026, 0.022, tr.head[i], [0.16, 0.16, 0.17], pitch, -roll);
@@ -941,7 +953,10 @@ export class Road {
     const pos = [], idx = [];
     for (let s = s0 + 30; s < s1; s += 45 + rnd() * 60) {
       const i = Math.round(s / ds), len = 2 + Math.floor(rnd() * 4), rw = this.rw[i]; if (rw < 3 || i + len >= this.n - 2) continue;
-      const wid = 1.2 + rnd() * 1.8, tc = (rnd() * 2 - 1) * Math.max(0, rw - wid / 2 - 0.7);
+      // [mark] a patch is cut inside one lane: never across the centre line or the edge line (a real one is repainted, and the
+      // film here would dim the paint), and clear of the start / finish markings
+      const wid = 1.2 + rnd() * 1.8, sd = rnd() < 0.5 ? -1 : 1, lo = wid / 2 + 0.2, hi = rw - 0.5 - wid / 2; if (hi < lo || near(s, 4) || near(s + len * ds, 4)) continue;
+      const tc = sd * (lo + rnd() * (hi - lo));
       if (this.holes) { let o = false; for (let k = -1; k <= len + 1; k++) o = o || this.holeAt(i + k); if (o) continue; }   // [cjump] no patch film over a break in the road
       for (let k = 0; k <= len; k++) {
         const a = pos.length / 3;
