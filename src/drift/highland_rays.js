@@ -9,11 +9,15 @@ import { hash } from './dress_kit.js';
 
 function shaftTexture() {
   const W = 128, H = 256, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), im = g.createImageData(W, H);
-  const streak = (u) => { let s = 0; for (let k = 0; k < 6; k++) { const f = 3 + k * 2.3, ph = hash(k * 7.1) * 6.28; s += (0.5 + 0.5 * Math.sin(u * f * 6.283 + ph)) / (1 + k * 0.6); } return s / 3.2; };
+  // [gi2] soft volumes, not a bar code: the profile across a beam was six sines up to 14 cycles, so each beam drew a dozen
+  // thin hard lines (the 'vertical streaks' over the loch and the far hills), and its top was cut off at 35 % in mid-air
+  // (short streaks hanging in the sky). Now two broad swells across it, and it fades in from nothing under the cloud base.
+  const streak = (u) => 0.5 + 0.3 * Math.sin(u * 1.3 * 6.283 + 0.7) + 0.2 * Math.sin(u * 2.1 * 6.283 + 2.9);
+  const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const u = x / (W - 1), v = y / (H - 1);   // v 0 = top (the cloud gap) .. 1 = the ground
-    const edge = Math.exp(-Math.pow((u - 0.5) / 0.26, 2)), along = Math.pow(1 - v, 0.6) * (0.35 + 0.65 * Math.min(1, v * 9)) * (1 - Math.pow(v, 3) * 0.6);
-    const a = edge * along * (0.55 + 0.6 * streak(u + v * 0.04));
+    const edge = Math.exp(-Math.pow((u - 0.5) / 0.24, 2)) * ss(0, 0.12, Math.min(u, 1 - u)), along = ss(0.0, 0.35, v) * (1 - ss(0.55, 1.0, v) * 0.65);
+    const a = edge * along * (0.7 + 0.45 * streak(u + v * 0.04));
     const o = (y * W + x) * 4; im.data[o] = im.data[o + 1] = im.data[o + 2] = 255; im.data[o + 3] = Math.max(0, Math.min(255, a * 255));
   }
   g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
@@ -28,7 +32,7 @@ export function sunShafts(level, o = {}) {
   for (let k = 0; k < n; k++) {
     const a = az + (hash(k * 3.1 + 0.4) - 0.5) * 1.9, d = 900 + hash(k * 5.7) * 2600, x = c0.x + Math.sin(a) * d, z = c0.z + Math.cos(a) * d;
     let gy = T ? T.height(x, z) : lochY; if (!Number.isFinite(gy) || gy < lochY) gy = lochY;
-    beams.push({ x, y: gy, z, w: 110 + hash(k * 9.3) * 220, top: lochY + 700 + hash(k * 2.2) * 400, ph: hash(k * 4.4) * 6.28, k: 0.6 + hash(k * 6.6) * 0.5 });
+    beams.push({ x, y: gy, z, w: 200 + hash(k * 9.3) * 300, top: lochY + 700 + hash(k * 2.2) * 400, ph: hash(k * 4.4) * 6.28, k: 0.6 + hash(k * 6.6) * 0.5 });   // [gi2] w 200-500 m (110-330 m read as lines at 1-3 km)
   }
   const pos = [], uv = [], aB = [], aT = [], idx = [];
   beams.forEach((b, i) => {
@@ -39,7 +43,7 @@ export function sunShafts(level, o = {}) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aB', new THREE.Float32BufferAttribute(aB, 4)); g.setIndex(idx);
   const col = new THREE.Color(env.fogSun ?? 0xfff0d8).lerp(new THREE.Color(env.sunColor ?? 0xffe4c0), 0.5);
   const mat = new THREE.ShaderMaterial({
-    uniforms: { map: { value: shaftTexture() }, uSun: { value: sun }, uCol: { value: col }, uT: { value: 0 }, uK: { value: o.strength ?? 0.34 } },
+    uniforms: { map: { value: shaftTexture() }, uSun: { value: sun }, uCol: { value: col }, uT: { value: 0 }, uK: { value: o.strength ?? 0.27 } },   // [gi2] 0.34: the broader beams carry more light
     vertexShader: /* glsl */`
       attribute vec4 aB; uniform vec3 uSun; varying vec2 vUv; varying float vK; varying vec3 vW;
       void main(){

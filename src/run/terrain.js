@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { getTexture } from '../core/texgen.js';
 import { noiseTexture } from '../world/sky.js';
 import { ATMOS, atmosInject } from './atmos.js';
+import { ENV4_OFF } from '../drift/env4.js';   // [env4]
 
 export const BIOME_DEFAULTS = {
   wallK: 2.2, wallRough: 15, micro: 1.5, floorBump: 5, riverDepth: 5,
@@ -1445,6 +1446,7 @@ const TERRAIN_PBR_COLOR = /* glsl */`
   float tAO = tn.b; float macro = tn.a; float tMetal = 0.0; vec3 cityEm = vec3(0.0);
   float camD = length(vAtW - cameraPosition);
   vec3 dPx = dFdx(vAtW), dPy = dFdy(vAtW);
+  ${ENV4_OFF ? '' : 'vec3 e4T = vec3(1.0);   // [env4] a tint over the turf layers together (base, patches, scree), not the base layer alone: applied before the cover'}
   float nzA = texture2D(tNoise, vAtW.xz * 0.0031).r, nzB = texture2D(tNoise, vAtW.xz * 0.023).g, nzC = texture2D(tNoise, vAtW.xz * 0.17).r;
   // where layers go is decided on a wider footprint than the shading normal: borders follow the land, not the height grid
   vec2 tnS = texture2D(tTN, tuv, 1.6).rg * 2.0 - 1.0;
@@ -1475,7 +1477,17 @@ const TERRAIN_PBR_COLOR = /* glsl */`
   // run-off grass, fading out past ~20 m and before the shoulder; softened with distance so they never shimmer
   { float mw = (1.0 - smoothstep(16.0, 22.0, roadD)) * smoothstep(uGB.x + 0.6, uGB.x + 2.2, roadD) * flatW * (1.0 - tgFar);
     float st = smoothstep(0.3, 0.7, abs(fract(roadD / 5.0 + (nzC - 0.5) * 0.04) - 0.5) * 2.0);
-    baseTint *= 1.0 + mw * (st - 0.5) * TG_MOW; }
+    baseTint *= 1.0 + mw * (st - 0.5) * TG_MOW;${ENV4_OFF ? '' : `
+    // [env4] the infield is not one even green: richer, darker turf in patches and where water lies (the hollows, the wet
+    // mask), sun-scorched paler patches on the crowns and banks, and a dry, worn band along the track edges where cars run
+    // wide (ragged, broken by noise); out to the whole infield (not only the mown 20 m)
+    { float pa = texture2D(tNoise, vAtW.xz * 0.061 + vec2(0.41, 0.13)).g, pb = texture2D(tNoise, vAtW.xz * 0.0125 + vec2(0.77, 0.29)).r;
+      float damp = smoothstep(0.38, 0.58, pb * 0.5 + pa * 0.3 + (nzC - 0.5) * 0.25 + max(tm.a - 0.5, 0.0) * 1.4 + tm.b * 0.6 + (1.0 - tAO) * 0.3);
+      float scorch = smoothstep(0.33, 0.53, (1.0 - pb) * 0.45 + pa * 0.35 + (nzC - 0.5) * 0.35 + slope * 1.2 - max(tm.a - 0.5, 0.0));
+      float edgeW = (1.0 - smoothstep(uGB.x + 0.6, uGB.x + 6.5, roadD + (nzC - 0.5) * 3.0 + (pa - 0.5) * 4.0)) * flatW;
+      edgeW *= 0.35 + 0.65 * smoothstep(0.3, 0.6, pa + (nzC - 0.5) * 0.4);
+      e4T *= mix(vec3(1.0), vec3(0.52, 0.66, 0.46), sqrt(damp));
+      e4T *= mix(vec3(1.0), vec3(1.42, 1.27, 0.66), clamp(max(sqrt(scorch) * 0.85, edgeW * 0.85), 0.0, 1.0)); }`} }
   #endif
   #if TG_KIND == 0
     wScree = max(wScree, riverW * smoothstep(0.3, 0.55, patchN * 0.6 + riverW * 0.5) * uGA.z);          // gravel bars along the river
@@ -1513,7 +1525,20 @@ const TERRAIN_PBR_COLOR = /* glsl */`
     float ySeaC = vAtW.y - uGJ.x, cNz = (nzA - 0.5) * 1.4 + (nzB - 0.5) * 0.8 + (macro - 0.5) * 1.0;
     float wBeachC = (1.0 - smoothstep(uGJ.y * 0.55, uGJ.y, ySeaC + cNz)) * (1.0 - smoothstep(0.3, 0.55, slope));
     wScree = max(wScree, (1.0 - smoothstep(uGJ.y * 0.8, uGJ.y * 1.8, ySeaC + cNz)) * smoothstep(0.2, 0.42, slope) * 0.9);
-    wAlt *= 1.0 - wBeachC; wCover *= 1.0 - wBeachC;
+    wAlt *= 1.0 - wBeachC; wCover *= 1.0 - wBeachC;${ENV4_OFF ? '' : `
+    // [env4] the golden hillside broken up (one tint over the whole slope read as a painted sheet): grey-green grass down the
+    // swales, brown grazed / burnt-off drifts, bleached straw on the convex ground, and sandstone outcrops breaking through
+    // on the moderate slopes above the road (the rock layer, triplanar: only where they show)
+    { float hp = texture2D(tNoise, vAtW.xz * 0.0085 + vec2(0.61, 0.27)).g * 0.6 + nzB * 0.25 + (macro - 0.5) * 0.3;   // ~120 m drifts
+      float hq = texture2D(tNoise, vAtW.xz * 0.031 + vec2(0.23, 0.83)).r;                                              // ~30 m break-up
+      float up = (1.0 - wBeachC) * smoothstep(uGB.x + 3.0, uGB.x + 14.0, roadD);
+      float swale = smoothstep(0.5, 0.66, tm.a + (hq - 0.5) * 0.3 + (1.0 - tAO) * 0.2);
+      float burnt = smoothstep(0.46, 0.6, hp + (hq - 0.5) * 0.35), pale = smoothstep(0.58, 0.76, (1.0 - hp) * 0.7 + hq * 0.5 - (tm.a - 0.5));
+      e4T *= mix(vec3(1.0), vec3(0.76, 0.83, 0.64), swale * 0.8 * up);
+      e4T *= mix(vec3(1.0), vec3(0.8, 0.69, 0.55), burnt * 0.65 * up);
+      e4T *= mix(vec3(1.0), vec3(1.1, 1.06, 0.97), pale * 0.6 * up);
+      float oc = smoothstep(0.63, 0.71, texture2D(tNoise, vAtW.xz * 0.019 + vec2(0.53, 0.09)).r * 0.6 + hq * 0.2 + slope * 0.9 + (macro - 0.5) * 0.2);
+      wRock = max(wRock, oc * up * smoothstep(0.08, 0.22, slope)); wAlt *= 1.0 - oc * up; }`}
     #endif
   #elif TG_KIND == 1
     wAlt = smoothstep(0.6, 0.74, patchN) * uGA.w;
@@ -1740,6 +1765,7 @@ const TERRAIN_PBR_COLOR = /* glsl */`
     nc = cN.xy * 2.0 - 1.0; covAmt = bl;
     col = mix(col, cA.rgb * uLT[5], bl); rgh = mix(rgh, cA.a, bl); dN = mix(dN, vec3(nc.x, 0.0, nc.y), bl); aoD = mix(aoD, cN.z, bl); hAcc = mix(hAcc, cN.w, bl);
   }
+  ${ENV4_OFF ? '' : '#if TG_KIND <= 2\n  col *= mix(e4T, vec3(1.0), smoothstep(0.2, 0.6, wRock));   // [env4] over the turf and any cover on it, not the rock faces (before the shoulder gravel)\n  #endif'}
   #if defined(TG_BEACH) && TG_KIND == 0
   wShould = max(wShould, wBeach);
   #endif

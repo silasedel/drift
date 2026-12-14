@@ -343,23 +343,40 @@ export function splitWheel(model, fit) {
   const toW = new THREE.Matrix4().compose(C, pivot.quaternion, V(1, 1, 1)).invert();   // body frame -> wheel frame (z along the column)
   model.body.updateWorldMatrix(true, true);
   const inv = new THREE.Matrix4().copy(model.body.matrixWorld).invert(), M = new THREE.Matrix4(), v = V();
-  const inDisc = (p) => { const r = Math.hypot(p.x, p.y); return r <= rMax && p.z > -0.09 && p.z < 0.1; };
+  const [z0, z1] = fit.depth || [-0.09, 0.1];   // [car4] handlebars (risers, grips) reach further along the stem than a wheel's dish
+  const inDisc = (p) => { const r = Math.hypot(p.x, p.y); return r <= rMax && p.z > z0 && p.z < z1; };
   const meshes = []; model.body.traverse((o) => { if (o.isMesh && !/^wheel/.test(o.name) && o.name !== 'driver_human') meshes.push(o); });
   let found = 0;
   for (const o of meshes) {
     const g = o.geometry; M.multiplyMatrices(toW, M.multiplyMatrices(inv, o.matrixWorld));
     if (!g.userData.dwWheel && !g.userData.dwWheelTried) {
-      g.userData.dwWheelTried = true; if (g.groups.length > 1) continue;
+      g.userData.dwWheelTried = true;
+      // [car4] a mesh with material groups (splitParts cuts the exhaust tips out of the paint / chrome / misc into their own
+      // group; markii, z32, p930, delta and rtr had their wheel in such a mesh and it never turned): the triangles keep their
+      // group, on both sides of the cut (a single group on a material array, too: cleared, the mesh drew nothing)
+      const slotOf = g.groups.length ? (t) => { for (const gr of g.groups) if (t >= gr.start && t < gr.start + gr.count) return gr.materialIndex || 0; return 0; } : null;
       const P = g.attributes.position, idx = g.index ? g.index.array : null, n = idx ? idx.length : P.count;
-      g.computeBoundingBox(); const bb = g.boundingBox.clone().applyMatrix4(M); if (bb.min.z > 0.1 || bb.max.z < -0.09 || Math.min(Math.abs(bb.min.x), Math.abs(bb.max.x)) > rMax && bb.min.x * bb.max.x > 0) continue;
+      g.computeBoundingBox(); const bb = g.boundingBox.clone().applyMatrix4(M); if (bb.min.z > z1 || bb.max.z < z0 || Math.min(Math.abs(bb.min.x), Math.abs(bb.max.x)) > rMax && bb.min.x * bb.max.x > 0) continue;
       const key = new Map(), par = [], find = (a) => { while (par[a] !== a) a = par[a] = par[par[a]]; return a; };
       const vid = (i) => { const k = Math.round(P.getX(i) * 1e4) + ',' + Math.round(P.getY(i) * 1e4) + ',' + Math.round(P.getZ(i) * 1e4); let w = key.get(k); if (w === undefined) { w = key.size; key.set(k, w); par[w] = w; } return w; };
       const tv = new Int32Array(n);
       for (let t = 0; t < n; t += 3) { for (let k = 0; k < 3; k++) tv[t + k] = vid(idx ? idx[t + k] : t + k); par[find(tv[t])] = find(tv[t + 1]); par[find(tv[t + 1])] = find(tv[t + 2]); }
       const out = new Map();   // component -> still all inside the disc?
       for (let t = 0; t < n; t++) { const r = find(tv[t]); if (out.get(r) === false) continue; out.set(r, inDisc(v.fromBufferAttribute(P, idx ? idx[t] : t).applyMatrix4(M))); }
-      const take = [], keep = [];
-      for (let t = 0; t < n; t += 3) (out.get(find(tv[t])) ? take : keep).push(idx ? idx[t] : t, idx ? idx[t + 1] : t + 1, idx ? idx[t + 2] : t + 2);
+      // [car4] fit.cut 'tri': a wheel welded to its column / dash (one connected piece): the triangles wholly inside the disc go
+      // (keep the depth tight to the rim and spokes)
+      const inT = fit.cut === 'tri' ? (t) => { for (let k = 0; k < 3; k++) if (!inDisc(v.fromBufferAttribute(P, idx ? idx[t + k] : t + k).applyMatrix4(M))) return false; return true; } : null;
+      const inW = (t) => inT ? inT(t) : out.get(find(tv[t]));
+      let take = [], keep = []; const takeG = [], keepG = [];
+      if (!slotOf) for (let t = 0; t < n; t += 3) (inW(t) ? take : keep).push(idx ? idx[t] : t, idx ? idx[t + 1] : t + 1, idx ? idx[t + 2] : t + 2);
+      else {   // [car4] per group, in group order (each side's groups rebuilt over its own index)
+        const slots = [...new Set(g.groups.map((gr) => gr.materialIndex || 0))];
+        for (const sl of slots) {
+          const t0 = take.length, k0 = keep.length;
+          for (let t = 0; t < n; t += 3) if (slotOf(t) === sl) (inW(t) ? take : keep).push(idx ? idx[t] : t, idx ? idx[t + 1] : t + 1, idx ? idx[t + 2] : t + 2);
+          if (take.length > t0) takeG.push([t0, take.length - t0, sl]); if (keep.length > k0) keepG.push([k0, keep.length - k0, sl]);
+        }
+      }
       if (!take.length) continue;
       // the wheel's own geometry, in the wheel frame (non-indexed copy of the taken triangles, every attribute)
       const wg = new THREE.BufferGeometry();
@@ -368,8 +385,9 @@ export function splitWheel(model, fit) {
         for (let j = 0; j < take.length; j++) for (let c = 0; c < sz; c++) arr[j * sz + c] = at.getComponent(take[j], c);
         wg.setAttribute(name, new THREE.BufferAttribute(arr, sz, at.normalized));
       }
+      for (const [st, c, sl] of takeG) wg.addGroup(st, c, sl);   // [car4] (non-indexed: the taken triangles in order)
       wg.applyMatrix4(M); wg.computeBoundingSphere();
-      g.setIndex(keep); g.clearGroups(); g.computeBoundingSphere(); g.computeBoundingBox();
+      g.setIndex(keep); g.clearGroups(); for (const [st, c, sl] of keepG) g.addGroup(st, c, sl); g.computeBoundingSphere(); g.computeBoundingBox();
       g.userData.dwWheel = wg;
     }
     const wg = g.userData.dwWheel; if (!wg) continue;

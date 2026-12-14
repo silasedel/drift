@@ -193,6 +193,72 @@ if st and st['verts']:
             d, j = litKD[0].query(P_, distance_upper_bound=14)
             f = np.where(np.isfinite(d), LIT * litKD[1][np.minimum(j, len(litKD[1]) - 1)], 0)
             sk[e['o']:e['o'] + e['n']] = np.maximum(np.nan_to_num(sk[e['o']:e['o'] + e['n']], nan=1.0), f)
+    # [gi2] the other quality tiers: the level's terrain grid follows the tier, and what is built on it (curbs, gutters, walls
+    # along the road, buildings set on the ground) follows it, so a medium or ultra player's static meshes differ from the
+    # high-tier ones the bake was made from (karst 16, sakura 14 unmatched on medium: unbaked, and the warning). Their exports
+    # (export_scene.mjs with GI_TIER / GI_STATICS, in work/../_tiers/<tier>/<map>/) get the baked values carried over vertex
+    # by vertex: the nearest baked vertex (within 4 m) facing the same way, the rest the nearest probe's sky (or 1); a mesh with
+    # under half its vertices near baked ones is one the bake leaves out anyway (far from the road) and stays out.
+    # Every entry lists the tiers whose scene holds it (t), so the game counts a mismatch only against its own tier.
+    tiers = {}
+    tdir = os.path.join(os.path.dirname(os.path.abspath(work)), '_tiers')
+    if os.path.isdir(tdir):
+        for t_ in sorted(os.listdir(tdir)):
+            sj = os.path.join(tdir, t_, S['map'], 'scene.json')
+            if os.path.exists(sj) and os.path.getmtime(sj) >= os.path.getmtime(os.path.join(work, 'scene.json')) - 6 * 3600: tiers[t_] = sj
+    baseTier = S.get('tier', 'high')
+    if tiers:
+        from scipy.spatial import cKDTree
+        BIN_ = open(os.path.join(work, 'scene.bin'), 'rb').read()
+        def mesh_arr(Sx, binx, e, k):
+            c = Sx['chunks'][e[k]] if e.get(k) else None
+            return np.frombuffer(binx, np.float32, c['len'] // 4, c['off']).reshape(-1, 3) if c else None
+        bp, bn, bi = [], [], []
+        for e in st['meshes']:
+            m = S['meshes'][e['i']]; p_ = mesh_arr(S, BIN_, m, 'p'); n_ = mesh_arr(S, BIN_, m, 'n')
+            bp.append(p_); bn.append(n_ if n_ is not None else np.zeros_like(p_)); bi.append(np.arange(e['o'], e['o'] + e['n']))
+        bp = np.concatenate(bp).astype(np.float64); bn = np.concatenate(bn).astype(np.float64); bi = np.concatenate(bi)
+        bkd = cKDTree(bp)
+        pkd_, pv_ = globals().get('pkd'), globals().get('pv')
+        def same(a, b): return a['n'] == b['n'] and sum(abs(a['c'][q] - b['c'][q]) for q in range(3)) < 0.3
+        for e in st['meshes']: e['t'] = [baseTier]
+        extra_s, extra_b, added, moved, twins = [], [], 0, 0, 0
+        o_ = st['verts']
+        for t_, sj in tiers.items():
+            T_ = json.load(open(sj)); TB = open(sj[:-4] + 'bin', 'rb').read()
+            for m in T_['meshes']:
+                q = {'n': m['np'], 'c': m['c']}
+                hit = next((e for e in st['meshes'] if same(e, q) and t_ not in e['t']), None) or next((e for e in st['meshes'] if same(e, q)), None)   # stacked twins: one each
+                if hit is not None:
+                    if t_ not in hit['t']: hit['t'].append(t_)
+                    continue
+                p_ = mesh_arr(T_, TB, m, 'p').astype(np.float64); n_ = mesh_arr(T_, TB, m, 'n')
+                d, j = bkd.query(p_, k=8, distance_upper_bound=4.0)
+                ok = np.isfinite(d); jj = np.minimum(j, len(bp) - 1)
+                dots = (bn[jj] * n_[:, None, :]).sum(-1) if n_ is not None else np.ones(d.shape)
+                score = np.where(ok, d + (1 - np.clip(dots, -1, 1)) * 3.0, np.inf)
+                best = np.argmin(score, 1); sc = score[np.arange(len(p_)), best]; src = bi[jj[np.arange(len(p_)), best]]
+                got = np.isfinite(sc)
+                # too few baked vertices round it: either the same object moved whole (a truck, a field, a sign set on the
+                # tier's ground a few metres off), then the baked mesh with its vertex count nearest it (within 40 m) lends its
+                # values one to one, or one far from the road, which the bake leaves out anyway
+                if got.mean() >= 0.5: twin = None
+                else: twin = min((e for e in st['meshes'] if e['n'] == m['np'] and e.get('i', -1) >= 0), key=lambda e: sum(abs(e['c'][q] - m['c'][q]) for q in range(3)), default=None)
+                if twin is not None and sum(abs(twin['c'][q] - m['c'][q]) for q in range(3)) < 40:
+                    extra_s.append(np.nan_to_num(sk[twin['o']:twin['o'] + twin['n']], nan=1.0).astype(np.float32)); extra_b.append(bo[twin['o']:twin['o'] + twin['n']].astype(np.float32))
+                    st['meshes'].append({'i': -1, 'n': int(m['np']), 'o': o_, 'c': m['c'], 't': [t_]}); o_ += int(m['np']); added += 1; twins += 1
+                    continue
+                if got.mean() < 0.5: continue
+                s_ = np.ones(len(p_), np.float32); b_ = np.zeros((len(p_), 3), np.float32)
+                s_[got] = np.nan_to_num(sk[src[got]], nan=1.0); b_[got] = bo[src[got]]
+                if (~got).any() and pkd_ is not None:   # nothing baked near: the open sky at the nearest probe (within 20 m), else 1
+                    dd, pj = pkd_.query(p_[~got], distance_upper_bound=20)
+                    s_[~got] = np.where(np.isfinite(dd), np.minimum(1.0, pv_[np.minimum(pj, len(pv_) - 1)]), 1.0)
+                extra_s.append(s_); extra_b.append(b_)
+                st['meshes'].append({'i': -1, 'n': int(m['np']), 'o': o_, 'c': m['c'], 't': [t_]}); o_ += int(m['np']); added += 1; moved += int(got.sum())
+        if added:
+            sk = np.concatenate([np.nan_to_num(sk, nan=1.0)] + extra_s); bo = np.concatenate([bo] + extra_b); st['verts'] = o_
+        print('statics: tiers %s, %d meshes carried over (%d whole from their moved twin, %d verts from baked neighbours)' % (','.join([baseTier] + list(tiers)), added, twins, moved))
     v = np.zeros((st['verts'], 4), np.uint8)
     v[:, :3] = enc(np.clip(bo, 0, None), bm); v[:, 3] = enc(np.nan_to_num(sk, nan=1.0), 1.0)   # sky capped at 1 (1 = unchanged)
     flat = v.ravel(); n = len(flat); w = 2048; px = (n + 2) // 3; h = (px + w - 1) // w

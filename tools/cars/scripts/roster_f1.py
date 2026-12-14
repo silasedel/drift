@@ -19,7 +19,8 @@ R = {
    spec=dict(drivetrain='RWD', powerKW=560, torqueNm=310, massKg=640, redline=18000, idle=4500, cylinders=8, turbo=False, engine='v8', layout='mid', weightFront=0.46,
              gears=7, topKmh=330, zeroTo100=2.6, tireF='245/660R13', tireR='325/660R13',
              tune=dict(torquePeak=0.8, powerPeak=0.97, torqueLow=0.6)),
-   paints=P(('Racing Red', '#b3101b', 'metallic'), ('Racing Silver', '#aeb3b8', 'metallic'), ('Midnight Navy', '#18213a', 'metallic'),
+   # [car4] factory paint: the team's matte navy, so the livery's red / yellow accents (paintKey keeps them) sit on navy, not on red
+   paints=P(('Matte Navy', '#1e2a4a', 'matte'), ('Racing Red', '#b3101b', 'metallic'), ('Racing Silver', '#aeb3b8', 'metallic'),
             ('Racing Green', '#0f3d27', 'metallic'), ('Papaya Orange', '#e5650f', 'metallic'), ('Gunmetal', '#3d4249', 'metallic'))),
 }
 

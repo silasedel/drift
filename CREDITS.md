@@ -388,3 +388,17 @@ quilted from its 2 m scan into a 4 m tile and graded to the old set by `tools/en
 - `vl_cliff3` (Valley Run cliffs and cuts): Poly Haven rock_face_04 (CC0, https://polyhaven.com/a/rock_face_04), graded to weathered grey, 1024 px (`tools/env/scripts/build_env3_tex.py`).
 - `vine_cypress3` (Vineyard Hills cypress foliage card): generated procedurally (`tools/env/scripts/gen_cypress_card.py`), no third-party source.
 - Near-camera grass blades (`src/drift/grassfield.js`): procedural geometry, colored from the existing terrain grass layers; no new assets.
+
+## Environment pass 4 [env4]
+
+- Vineyard Hills olive trees (`public/drift/props/vine_olive4.glb` / `.json`, `public/drift/tex/vine_olive4_leaf.webp`,
+  `vine_olive4_leaf_nrm.jpg`, `vine_olive4_bark_col.jpg`, `vine_olive4_bark_nrm.jpg`; `src/drift/vine_olive4.js`):
+  "African Olive" by **Valery.Li**, https://sketchfab.com/3d-models/african-olive-9ac2e799b40b4d129074ee04c4e6a57f,
+  **CC BY 4.0** (https://creativecommons.org/licenses/by/4.0/). Source zip: `source-models/user_downloads/african-olive.zip`
+  (the archive has no licence file; the licence and author are from the Sketchfab page, which matches the file: 935.2k
+  triangles, Oct 2021). Changed: trunk and limbs decimated (~3.4k / ~0.5k triangles), the crown baked into 160 / 36 leaf
+  cards with a leaf atlas and normal map rendered from the model's own leaves, bark textures reduced to 256 x 1024, rescaled to
+  4.4 m (`tools/vine/bl_olive_env4.py`, `tools/vine/olive4_post.py`). Attribution is required: keep this entry and the line
+  in `public/credits.txt`.
+- Coastal scrub tints, the coast hillside's terrain patches and outcrops, the circuits' infield turf variation, the lot's
+  puddles and the misty sky's debanding are shader / parameter changes: no new assets.

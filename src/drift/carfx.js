@@ -184,6 +184,11 @@ export class CarFX {
         dressDriver(this.driver, this.entry);
       }
       model.body.add(this.driver);
+    } else if (this.entry.steerWheel) {
+      // [car4] a vehicle with no driver seated (the FUN class) still turns its steering wheel / handlebars: manifest steerWheel
+      // { wheel: [x, y, z] center, r: rim radius, tilt: rake from vertical (deg; ~70-90 for a bar on a near-vertical stem),
+      // max: degrees at full lock (default SW_MAX) }, split off the same way (driver.js splitWheel)
+      this.swheel = splitWheel(model, this.entry.steerWheel); this.swMax = this.entry.steerWheel.max || SW_MAX;
     }
     // meshes that never need to cast shadows (inside the shell, or flat helpers): the game may honor userData.noShadow
     root.traverse((o) => { if (o.isMesh && ['interior', 'engine', 'glass', 'lens', 'glass_red', 'glass_amber'].includes(o.userData.role)) o.userData.noShadow = true; });
@@ -203,8 +208,15 @@ export class CarFX {
       root.add(L); root.add(L.target); head.push(L); all.push(L);       // on the root: the reflection probe hides every non-light child of it
     }
     const tl = M.taillights || [], d = M.dims || {};
+    // [car4] the tail lamps' red on the road and the smoke: a spot just behind the rearmost point of the car, aimed down and back,
+    // so nothing of the car itself is inside its cone. It was a point light 1.2 m behind the tail: it lit the rear license plate
+    // (white, facing it, a hand's width from it) pink-white under braking, so the plate's text washed out to a blank glare
+    const z0 = Math.max(d.rear || 0, tl[0] ? tl[0].z : 0, tl[1] ? tl[1].z : 0) || 2.2;
+    // [car4] a point light again, low and further back (a SpotLight here added a light type to every lit shader and drew black
+    // screen blocks round the car on the wet lot): 1.7 m behind the tail and 0.14 m up, it lights the road and the smoke, and
+    // reaches the plate at a grazing angle with about half the old strength, so the plate stays readable under braking
     const tail = new THREE.PointLight(0xff2a12, 0, 9, 1.8);
-    tail.position.set(0, 0.32, (tl[0] ? tl[0].z : (d.rear || 2.2)) + 1.2); root.add(tail); all.push(tail);      // low and well behind: it lights the road and the smoke, not the car's own tail
+    tail.position.set(0, 0.14, z0 + 1.7); root.add(tail); all.push(tail);
     this.lights = { head, tail, all };
   }
 
@@ -239,7 +251,7 @@ export class CarFX {
     // the driver's arms follow it (morph targets baked at 60 and 120 degrees each way, driver.js)
     {
       const sw0 = M.steer && M.steer[0], lock = (v.S && (v.S.rackLock ?? v.S.steerLock)) || 0.6;
-      const fa = sw0 ? -sw0.rotation.y : -(v.steer || 0), ph = clamp(fa / lock, -1, 1) * SW_MAX;   // degrees, + = right
+      const fa = sw0 ? -sw0.rotation.y : -(v.steer || 0), ph = clamp(fa / lock, -1, 1) * (this.swMax || SW_MAX);   // degrees, + = right
       if (this.swheel) this.swheel.rotation.z = ph * Math.PI / 180;
       if (this.driver) for (const m of this.driver.children) {
         const w = m.morphTargetInfluences; if (!w || w.length < 4) continue;

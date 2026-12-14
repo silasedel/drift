@@ -29,6 +29,7 @@ const JAPAN_MAPS = ['sakura'];   // [gapB] the maps set in Japan
 import { dressSigns, SIGN_STYLE } from './dress_signs.js';   // [sign]
 import { buildGrassField } from './grassfield.js';   // [env3]
 import { ENV3_OFF } from './env3.js';   // [env3]
+import { ENV4_OFF } from './env4.js';   // [env4]
 
 const _c = new THREE.Color();
 const BLED = new Map();
@@ -200,6 +201,17 @@ NATURE.heights = { ...NATURE.heights, treeScale: AGES(0.26, 0.12), lean: 0.015, 
 // as coyote brush among them, and the grove trees with an age spread
 NATURE.coast = { ...NATURE.coast, treeScale: AGES(0.2, 0.12), lean: 0.05, forest: { ...NATURE.coast.forest, base: 0.026, mask: 0.14, patch: 2.2 },   // [polishN] the hillside: groves in clumps with open slopes between (was a thin even scatter)
   bush: { ...NATURE.coast.bush, kinds: [['rr_sage_lo', 2.4], ['rr_sage', 0.5], ['bush', 1.8]], clump: 1.6 } };   // [polishN] fewer of the 2.7k-triangle full scan now they reach 320 m
+// [env4] B.bushK: the card shrub ('bush') has a saturated lime texture (mean sRGB 108 / 151 / 27, the rooibos sage scans 94 / 88 / 70):
+// on a map with bushK its (linear) tint is corrected toward the scans' neutral sage first, so a 'sage' tint is sage on either kind
+const bushRgb = (B, kind, rgb) => (B.bushK && kind === 'bush' && rgb ? rgb.map((v, i) => v * B.bushK[i]) : rgb);
+// [env4] the far scrub band (B.far) in the colours of California coastal sage scrub, not one saturated green: muted sage, grey-green
+// and olive over most of the slope, dry straw and brown where it has burnt off (drifts on a ~35 m noise), dark chaparral
+// (coyote brush, toyon, scrub oak) in its own clumps (a ~22 m noise); multiplies the shrub textures, as B.tints
+if (!ENV4_OFF) NATURE.coast.bush.bushK = [0.9, 0.56, 2.2];   // linear: the lime toward olive-sage (blue lift capped: the texture has almost none, more turns its highlights violet)
+if (!ENV4_OFF) NATURE.coast.bush.farTints = {
+  sage: [[0.92, 1.02, 1.05], [1.0, 1.05, 1.0], [0.85, 0.95, 0.9], [0.95, 0.98, 0.82], [0.8, 0.9, 0.78]],
+  dry: [[1.3, 1.12, 0.8], [1.2, 1.02, 0.72], [1.05, 0.85, 0.62], [1.25, 1.15, 0.9]],
+  dark: [[0.42, 0.5, 0.4], [0.5, 0.56, 0.44], [0.38, 0.44, 0.36]] };
 // pass 2: coast live oaks from the user's library (Southline "Oak Tree 1", the three trees of the row as pn_liveoak_a/b/c, 6.2k
 // triangles each: dense, broad, low-crowned) in the gullies and the oak groves, where the gnarled oak scan stood alone
 NATURE.coast.stands = [
@@ -553,8 +565,9 @@ export async function dressRoadside(level, A, progress) {
       const r = rng.next(), tv = 0.82 + rng.next() * 0.32;
       if (B && r < 0.6) {
         const sc = 0.5 + rng.next() * rng.next() * 1.5; if (perched(p.x, p.z, terrain.height(p.x, p.z), 0.95 * sc)) continue;   // [coll]
-        await put(B.kinds ? pick(B.kinds, rng.next()) : B.dry && rng.next() < B.dry ? 'bush_dry' : 'bush', ss, p.x, p.z,   // [polishN] B.kinds: a map's own shrub species
-          rng.next() * 6.283, sc, { sink: 0.14 * sc, rgb: B.tints[Math.floor(rng.next() * B.tints.length)], tint: tv, sy: 0.8 + rng.next() * 0.4, ...o, fx: fxB, clear: N.bushClear });
+        const kind = B.kinds ? pick(B.kinds, rng.next()) : B.dry && rng.next() < B.dry ? 'bush_dry' : 'bush';   // (the same draws, in the same order)
+        await put(kind, ss, p.x, p.z,   // [polishN] B.kinds: a map's own shrub species
+          rng.next() * 6.283, sc, { sink: 0.14 * sc, rgb: bushRgb(B, kind, B.tints[Math.floor(rng.next() * B.tints.length)]), tint: tv, sy: 0.8 + rng.next() * 0.4, ...o, fx: fxB, clear: N.bushClear });
       } else if (B && B.fern && r < 0.6 + 0.22 * B.fern && off < 24 && q >= 0.9) {
         await put(rng.next() < 0.5 ? 'fern' : 'fern_b', ss, p.x, p.z, rng.next() * 6.283, 1.3 + rng.next() * 1.1, { sink: 0.02, tint: tv, rgb: [0.8, 0.9, 0.6], range: 480, back: 480, dist: [0, POP.fern + 2], maxInst: 1600, cast: false, fx: fxFern });
       } else if (N.saplings) {
@@ -574,8 +587,15 @@ export async function dressRoadside(level, A, progress) {
         if (u > fr * q * Math.max(0, cl + 0.15) * 1.6) continue;                       // drifts along the contour, open grass between
         terrain.normal(p.x, p.z, _n, 2.5); if (_n.y < 0.7) continue; if (N.treeTop && terrain.height(p.x, p.z) > N.treeTop + 25) continue;
         const sc = 0.6 + sc0 * sc0 * 1.4;
-        await put(B.kinds ? pick(B.kinds, tk) : B.dry && tk < B.dry ? 'bush_dry' : 'bush', ss, p.x, p.z, yw, sc,
-          { sink: 0.14 * sc, rgb: B.tints[Math.floor(tk * 997) % B.tints.length], tint: 0.82 + tvr * 0.32, sy: 0.8 + sy * 0.4, ...o, fx: fxB, clear: N.bushClear });
+        let rgb = B.tints[Math.floor(tk * 997) % B.tints.length], kind = B.kinds ? pick(B.kinds, tk) : B.dry && tk < B.dry ? 'bush_dry' : 'bush';
+        if (B.farTints) {   // [env4] the tint by place (no draw from r2: the planting is unchanged), patches of dry and of dark chaparral
+          const FT = B.farTints, dk = noise(p.x * 0.045 + 13, p.z * 0.045 - 7), dr = noise(p.x * 0.028 - 5, p.z * 0.028 + 21) + (tvr - 0.5) * 0.3;
+          const set = dk > 0.32 ? FT.dark : dr > 0.22 ? FT.dry : FT.sage; rgb = set[Math.floor(tk * 997) % set.length];
+          if (set === FT.dark && kind !== 'bush' && tk > 0.55) kind = 'bush';   // the chaparral clumps denser (the dense card shrub, darkened)
+        }
+        rgb = bushRgb(B, kind, rgb);
+        await put(kind, ss, p.x, p.z, yw, sc,
+          { sink: 0.14 * sc, rgb, tint: 0.82 + tvr * 0.32, sy: 0.8 + sy * 0.4, ...o, fx: fxB, clear: N.bushClear });
       }
     }
   }

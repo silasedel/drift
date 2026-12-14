@@ -55,7 +55,7 @@ export async function exportScene(opts = {}) {
   H.night = !!def.night; H.sea = def.biome && def.biome.sea ? def.biome.sea.level : null;
   H.bounds = tr.bounds;
   // ---- terrain heights
-  if (T && T.heights) {
+  if (T && T.heights && !opts.staticsOnly) {   // [gi2] staticsOnly: the static meshes alone (another tier's versions, for pack.py)
     H.terrain = { ox: T.ox, oz: T.oz, cell: T.cell, nx: T.nx, nz: T.nz, baseY: T.baseY, heights: put('terrain_h', T.heights) };
     // albedo hints: the map's palette (the shader mixes photo layers by slope / height; a slope rule is enough for bounce)
     const P = T.biome && T.biome.pal || {}, col = (v, d) => { try { const c = new THREE.Color(v ?? d); return [c.r, c.g, c.b]; } catch (er) { return null; } };
@@ -65,7 +65,7 @@ export async function exportScene(opts = {}) {
   }
   // ---- road surface
   const roadMeshes = new Set();
-  if (road) {
+  if (road && !opts.staticsOnly) {
     let surf = null; road.group.traverse((o) => { if (o.isMesh && o.geometry.attributes.aRoad && !surf) surf = o; });
     if (surf) {
       roadMeshes.add(surf);
@@ -90,7 +90,7 @@ export async function exportScene(opts = {}) {
     // invisible in the main view (probe-only stand-ins, hidden far bands)
     let v = true; for (let p = o; p; p = p.parent) if (p.visible === false && !(p.userData && p.userData.chunked)) { v = false; break; }
     if (o.userData && o.userData.probeOnly) return;
-    if (!o.isInstancedMesh) return;
+    if (!o.isInstancedMesh || opts.staticsOnly) return;
     const m = Array.isArray(o.material) ? o.material[0] : o.material;
     if (giSkip(o)) { skipped++; return; }
     const G = o.geometry; if (!G || !G.attributes.position) return;

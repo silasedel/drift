@@ -6,6 +6,10 @@ import { chromium } from 'playwright-core';
 import fs from 'node:fs';
 import path from 'node:path';
 const [mapId, outDir, port = '5402', extra = ''] = process.argv.slice(2);
+// [gi2] GI_TIER=<low|medium|mhigh|high|ultra> (default high, what the bake is made from) and GI_STATICS=1 (static meshes only):
+// the level builds tier-dependent geometry (its terrain grid follows the tier, and what stands on it follows), so pack.py
+// transfers the bake onto the other tiers' versions of the static meshes from these exports (tools/bake/work/<map>/tiers/<tier>/)
+const TIER = process.env.GI_TIER || 'high', STATICS = !!process.env.GI_STATICS;
 if (!mapId || !outDir) { console.error('usage: export_scene.mjs <mapId> <outDir> [port]'); process.exit(2); }
 const LOCK = '/tmp/dw_headless.lock'; let held = false;
 const release = () => { if (held) { held = false; try { fs.rmdirSync(LOCK); } catch (e) { /* gone */ } } };
@@ -19,7 +23,7 @@ try {
   const dir = ids.length > 1 ? path.join(outDir, id) : outDir; fs.mkdirSync(dir, { recursive: true });
   try {
   const ctx = await b.newContext({ viewport: { width: 960, height: 540 } });
-  await ctx.addInitScript(() => { try { const K = 'driftworld.save.v1', s = JSON.parse(localStorage.getItem(K) || '{}'); s.settings = { ...(s.settings || {}), quality: 'high' }; s.assistV3 = 1; localStorage.setItem(K, JSON.stringify(s)); } catch (e) { /* */ } });
+  await ctx.addInitScript((t) => { try { const K = 'driftworld.save.v1', s = JSON.parse(localStorage.getItem(K) || '{}'); s.settings = { ...(s.settings || {}), quality: t }; s.assistV3 = 1; localStorage.setItem(K, JSON.stringify(s)); } catch (e) { /* */ } }, TIER);
   const p = await ctx.newPage();
   const errs = [];
   p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 300)); });
@@ -30,7 +34,7 @@ try {
   await p.evaluate((id) => window.__game.start(id), id);
   await p.waitForFunction(() => !['loading', 'menu', 'boot', 'title'].includes(window.__game.state), null, { timeout: 240000 });
   await p.waitForTimeout(1500);
-  const st = await p.evaluate(async () => { const M = await import('/dev/gi_export.js'); return M.exportScene(); });
+  const st = await p.evaluate(async (o) => { const M = await import('/dev/gi_export.js'); return M.exportScene(o); }, { staticsOnly: STATICS });
   console.log(id, JSON.stringify(st));
   if (errs.length) { console.log('page errors:', errs.length); errs.slice(0, 6).forEach((e) => console.log('  ', e)); }
   await ctx.close();

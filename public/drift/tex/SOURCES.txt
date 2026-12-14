@@ -96,3 +96,6 @@ Coastal Cliffs houses (src/drift/coast_house.js): procedural, textured with the 
 Environment pass 3 [env3] (Dec 13 2026):
 vl_cliff3 (col / nrm / arm / h, 1024 px)  Valley Run cliffs and road cuts <- Poly Haven rock_face_04 2K diff / nor_gl / arm / disp (CC0, https://polyhaven.com/a/rock_face_04), graded to weathered grey, broad tone bands flattened (tools/env/scripts/build_env3_tex.py)
 vine_cypress3_col.png / vine_cypress3_nrm.jpg  Vineyard Hills cypress foliage card, 1024 px: generated, no source image (tools/env/scripts/gen_cypress_card.py)
+Environment pass 4 [env4] (Dec 14 2026):
+vine_olive4_leaf.webp (2044 px, 14 x 14 tiles) / vine_olive4_leaf_nrm.jpg  Vineyard Hills olive crown cards <- rendered from "African Olive" by Valery.Li (Sketchfab, CC BY 4.0, https://sketchfab.com/3d-models/african-olive-9ac2e799b40b4d129074ee04c4e6a57f): each tile is one card's own leaves (tools/vine/bl_olive_env4.py, tools/vine/olive4_post.py)
+vine_olive4_bark_col.jpg / vine_olive4_bark_nrm.jpg (256 x 1024)  the same model's bark (AfricanOliveBark.png / _Normal.png), reduced

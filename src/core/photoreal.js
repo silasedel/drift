@@ -23,6 +23,7 @@ import * as THREE from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import { CloudLayer } from './clouds.js';   // [clouds]
+import { ENV4_OFF } from '../drift/env4.js';   // [env4]
 
 const VS = /* glsl */`varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 const mk = (fs, uniforms, defines = {}) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms, defines, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending });
@@ -845,7 +846,13 @@ const COMPOSITE_FS = /* glsl */`
       float g = hash(uv * 1000.0 + fract(uTime * 7.13)) - 0.5;
       col += g * uGrain * (1.0 - 0.6 * col) + (hash(uv * 811.0 + 0.37) - 0.5) / 255.0;
       gl_FragColor = vec4(col, 1.0);
-    #else
+    #else${ENV4_OFF ? '' : `
+      // [env4] the composite is stored in an 8-bit target before FXAA / the sharpen pass: the dither there came after the
+      // rounding, so a smooth sky (the harbor's misty HDRI round the sun) kept its 1-code rings. Triangular noise of +-1 code,
+      // moving every frame, before the rounding: the rings become an invisible grain
+      { vec2 fq = gl_FragCoord.xy + fract(uTime * 7.13) * vec2(47.0, 17.0);
+        float d1 = fract(52.9829189 * fract(dot(fq, vec2(0.06711056, 0.00583715)))), d2 = fract(52.9829189 * fract(dot(fq + vec2(19.19, 7.77), vec2(0.06711056, 0.00583715))));
+        col = clamp(col + (d1 + d2 - 1.0) / 255.0, 0.0, 1.0); }`}
       gl_FragColor = vec4(col, dot(col, vec3(0.3, 0.59, 0.11)));          // luma for FXAA
     #endif
   }

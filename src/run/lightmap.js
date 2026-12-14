@@ -15,6 +15,7 @@
 // The real-time sun, its shadows and every other light are untouched. Off with ?nogi; no bake for a map = nothing changes.
 import * as THREE from 'three';
 import { chainCompile } from './atmos.js';
+import { LEVEL_QUALITY } from './level.js';   // [gi2] the level's tier (statics per tier)
 
 const U = {
   tGIR: { value: null }, uGIR: { value: new THREE.Vector4() }, uGIR2: { value: new THREE.Vector4() }, uGIR3: { value: new THREE.Vector4() },
@@ -265,18 +266,24 @@ async function decodeBytes(url, n) {
 }
 function applyStatic(level, man, bytes) {
   // matched by vertex count and centre (the scene's mesh list differs a little between quality tiers)
-  const S = man.statics, byN = new Map(), unm = []; let ok = 0;
+  // [gi2] entries carry t, the quality tiers whose level holds that mesh (pack.py carries the bake over to the other tiers'
+  // versions): a mismatch is only counted against this level's own tier
+  const S = man.statics, byN = new Map(), unm = [], hit = new Set(); let ok = 0;
+  const tk = Object.keys(LEVEL_QUALITY).find((k) => LEVEL_QUALITY[k] === level.q) || 'high', anyT = S.meshes.some((e) => e.t && e.t.includes(tk));
   for (const e of S.meshes) { if (!byN.has(e.n)) byN.set(e.n, []); byN.get(e.n).push(e); }
   for (const o of giStaticMeshes(level)) {
     const L = byN.get(o.geometry.attributes.position.count); if (!L) continue;
-    const c = giCentre(o); let best = null, bd = 0.3;
-    for (const e of L) { const d = Math.abs(c.x - e.c[0]) + Math.abs(c.y - e.c[1]) + Math.abs(c.z - e.c[2]); if (d < bd) { bd = d; best = e; } }
+    // [gi2] an entry another mesh already took ranks after any free one: two meshes stacked on the same spot (sakura's
+    // twin plinths) each get their own entry instead of both taking the first and leaving the other a false mismatch
+    const c = giCentre(o); let best = null, bd = Infinity;
+    for (const e of L) { const d0 = Math.abs(c.x - e.c[0]) + Math.abs(c.y - e.c[1]) + Math.abs(c.z - e.c[2]); if (d0 >= 0.3) continue; const d = d0 + (hit.has(e) ? 1 : 0); if (d < bd) { bd = d; best = e; } }
     if (!best) { if (unm.length < 400) unm.push(o.name + ':' + o.geometry.attributes.position.count); continue; }
+    hit.add(best);
     o.geometry.setAttribute('aGI', new THREE.BufferAttribute(bytes.subarray(best.o * 4, (best.o + best.n) * 4), 4, true));
     for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m && (m.isMeshStandardMaterial || m.isMeshPhysicalMaterial)) hookStatic(m);
     ok++;
   }
-  const miss = S.meshes.length - ok;
+  const miss = S.meshes.filter((e) => !hit.has(e) && (!e.t || (anyT ? e.t.includes(tk) : e.i !== -1))).length;
   if (unm.length && /[?&]dev\b/.test(location.search)) console.warn('[gi] unbaked scene meshes: ' + unm.length + ' ' + unm.slice(0, 40).join(' '));
   uGIV.value.set(S.bounceMax, 1, 0, 0);
   return { ok, miss };
@@ -344,6 +351,7 @@ function carAmbient(level, ps) {
 export async function applyBakedGI(level) {
   if (level.gi && level.gi.ao) level.gi.ao.dispose();
   level.gi = null; level.probeAt = null; U.uGIK.value = 1; uGIV.value.set(0, 1, 0, 0);
+  U.uGIRm.value.fromArray((level.env && level.env.giRm) || [0.22, 0.55]);   // [gi2] a map's own floor on the dark end (env.giRm, e.g. Karst Peaks' gallery)
   if (U.tGIR.value) U.tGIR.value.dispose(); U.tGIR.value = null;   // the last map's atlas
   const q = typeof location !== 'undefined' ? location.search : '';
   if (/[?&]nogi\b/.test(q) || !level.def) return null;

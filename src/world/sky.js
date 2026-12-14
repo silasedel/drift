@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Simplex } from '../core/noise.js';
 import { cloudTexture } from '../core/textures.js';
+import { ENV4_OFF } from '../drift/env4.js';   // [env4]
 
 // ---------- Sky dome ----------
 export class Sky {
@@ -110,10 +111,21 @@ export class Sky {
             vec3 pc = texture2D(uPano, puv).rgb;
             // [pr2] deband the 8-bit HDRI photo: its smooth misty gradients round the sun step in 1-code rings; 6 taps on a
             // turning ring (TAA integrates) averaged where they lie within ~2 codes of the pixel (edges and clouds stay sharp)
-            if (uHdrSky > 0.5) { float ra = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)) + uTime * 3.7) * 43758.5453) * 6.2831853; vec3 acc = pc; float wn = 1.0;
+            if (uHdrSky > 0.5) {${ENV4_OFF ? ` float ra = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)) + uTime * 3.7) * 43758.5453) * 6.2831853; vec3 acc = pc; float wn = 1.0;
               for (int i = 0; i < 6; i++) { float a = ra + float(i) * 2.3999632; vec2 o = vec2(cos(a), sin(a)) * vec2(0.5, 1.0) * (0.004 * float(i / 2 + 1));
                 vec3 q = texture2D(uPano, vec2(puv.x + o.x, clamp(puv.y + o.y, 0.0005, 0.9995))).rgb; float w = step(max(max(abs(q.r - pc.r), abs(q.g - pc.g)), abs(q.b - pc.b)), 3.5 / 255.0); acc += q * w; wn += w; }
-              pc = acc / wn; }
+              pc = acc / wn;` : `
+              // [env4] the rings round the sun on the misty skies (Harbor's kloofendal_28d) are 1-code steps tens of texels apart in
+              // the slow gradients: the 6 taps out to 0.012 did not span them. 12 taps on a blue-noise-rotated (interleaved
+              // gradient noise, new each frame) spiral out to ~3.2 deg, each weighted down smoothly as it differs from the pixel
+              // (1.5-3.5 codes: a gradient's own slope or a cloud edge drops out), so a step is averaged into a ramp; TAA sums
+              // the turning spiral
+              float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy + vec2(5.588238, 5.588238) * mod(floor(uTime * 60.0), 64.0), vec2(0.06711056, 0.00583715))));
+              float ra = ign * 6.2831853; vec3 acc = pc; float wn = 1.0;
+              for (int i = 0; i < 12; i++) { float fi = float(i), a = ra + fi * 2.3999632, rr = 0.018 * sqrt((fi + 0.5) / 12.0); vec2 o = vec2(cos(a), sin(a)) * vec2(0.5, 1.0) * rr;
+                vec3 q = texture2D(uPano, vec2(puv.x + o.x, clamp(puv.y + o.y, 0.0005, 0.9995))).rgb; float df = max(max(abs(q.r - pc.r), abs(q.g - pc.g)), abs(q.b - pc.b));
+                float w = 1.0 - smoothstep(1.5 / 255.0, 3.5 / 255.0, df); acc += q * w; wn += w; }
+              pc = acc / wn;`} }
             if (sw > 0.0) pc = mix(pc, texture2D(uPano, vec2(1.0 - puv.x, puv.y)).rgb, sw);
             if (uPanoSoft > 0.0) pc = mix(pc, texture2D(tPanoSoft, puv).rgb, uPanoSoft * smoothstep(0.02, 0.14, h) * (1.0 - smoothstep(0.9965, 0.9993, sd)));   // [clouds] the photo's sun stays
             // [coll] the photo's top rows all converge on the zenith (a pinch of radial streaks, a visible ring where the image ends):

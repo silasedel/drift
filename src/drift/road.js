@@ -1,6 +1,7 @@
 // The paved road laid along a Track: surface mesh with painted markings, kerbs on the corners, barriers
 // along both edges, and the exact analytic surface + barrier segments the physics drives on.
 import { ENV3_OFF } from './env3.js';   // [env3]
+import { ENV4_OFF } from './env4.js';   // [env4]
 import * as THREE from 'three';
 import { clamp } from '../core/noise.js';
 
@@ -363,8 +364,23 @@ export class Road {
         float pudLo = 0.93 - 0.24 * uWet; float wetM = step(0.01, uWet) * smoothstep(pudLo, pudLo + 0.1, pud + (fine - 0.5) * 0.05);
         // [water] the damp rim round a puddle (the water's edge is never a hard line on dry tarmac): darker and a little glossier
         float pudRim = step(0.01, uWet) * smoothstep(pudLo - 0.075, pudLo + 0.03, pud + (fine - 0.5) * 0.05 + (rnoise(vec2(rt, rs) * 7.0) - 0.5) * 0.02) * (1.0 - wetM);
-        diffuseColor.rgb *= 1.0 - 0.8 * max(max(uWet * 0.88, wetM), pudRim * 0.42);`)   // [rp] wet tarmac is near black: under floodlights it must read as black with highlights, not chalk
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (ENV3_OFF ? 'float ENV3_PUD = 0.045;' : 'float ENV3_PUD = mix(0.035, 0.17, smoothstep(0.45, 0.85, rnoise(vAtW.xz * 0.9 + 4.7) * 0.6 + rnoise(vAtW.xz * 4.3) * 0.4)) * mix(1.0, 1.8, 1.0 - smoothstep(0.0, 0.5, wetM));') + '   /* [env3] a film of dust and oil on standing water: the mirror is mottled, sharp in places and hazed in others, and softer at the shallow edge (a uniform 0.045 mirror of the sunset sky read as flat orange paint) */\nroughnessFactor = mix(mix(mix(roughnessFactor * mix(1.0, 0.82, paint), 0.16 + 0.22 * roughnessFactor, uWet * 0.9), 0.3 + 0.2 * roughnessFactor, pudRim * 0.55), ENV3_PUD, wetM);\nroughnessFactor *= 1.0 - 0.62 * uGloss;\nroughnessFactor *= 1.0 - dWheel * 0.22;\nroughnessFactor = mix(mix(roughnessFactor, 0.2, rSlush * 0.8), 0.82, rSnow);')
+        float pudDep = 0.0;${ENV4_OFF ? '' : `
+        // [env4] real puddles, not flat paint: a ragged shore (three octaves of noise on the water line, the finest faded with
+        // distance), the aggregate's tops breaking the surface in the shallows, a damp darker margin up to ~1 m wide and broken,
+        // and the water darker over its deep middle (more of it absorbs; the shallows show the wet stones). Drawn only: the
+        // grip mask (fx/puddles.js puddleAt) is the unchanged smooth one
+        if (uWet > 0.01) {
+          vec2 pw = vAtW.xz; float pcR = length(vAtW - cameraPosition), pfar = smoothstep(20.0, 55.0, pcR);
+          float eN = (rnoise(pw * 1.6 + 3.1) - 0.5) * 0.09 + (rnoise(pw * 4.7 + 7.7) - 0.5) * 0.045 + (rnoise(pw * 13.0 + 1.3) - 0.5) * 0.024 * (1.0 - pfar);
+          float pq = pud + (fine - 0.5) * 0.05 + eN;
+          pudDep = clamp((pq - pudLo) / 0.24, 0.0, 1.0);
+          float agg = mix(rnoise(pw * 29.0 + 5.3) * 0.7 + rnoise(pw * 71.0) * 0.3, 0.45, pfar);
+          wetM = smoothstep(pudLo, pudLo + 0.045, pq) * (1.0 - smoothstep(0.5, 0.72, agg - pudDep * 8.0 + 0.12));
+          pudRim = smoothstep(pudLo - 0.17, pudLo + 0.01, pq + (rnoise(pw * 2.3 + 9.1) - 0.5) * 0.07 + (rnoise(pw * 9.0) - 0.5) * 0.03) * (1.0 - wetM);
+          diffuseColor.rgb *= mix(1.0, 0.55, smoothstep(0.1, 0.85, pudDep) * wetM);
+        }`}
+        diffuseColor.rgb *= 1.0 - 0.8 * max(max(uWet * 0.88, wetM), pudRim * ${ENV4_OFF ? '0.42' : '0.95'});`)   // [rp] wet tarmac is near black: under floodlights it must read as black with highlights, not chalk
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (ENV3_OFF ? 'float ENV3_PUD = 0.045;' : 'float ENV3_PUD = mix(0.035, 0.17, smoothstep(0.45, 0.85, rnoise(vAtW.xz * 0.9 + 4.7) * 0.6 + rnoise(vAtW.xz * 4.3) * 0.4)) * mix(1.0, 1.8, 1.0 - smoothstep(0.0, 0.5, wetM));') + '   /* [env3] a film of dust and oil on standing water: the mirror is mottled, sharp in places and hazed in others, and softer at the shallow edge (a uniform 0.045 mirror of the sunset sky read as flat orange paint) */\nroughnessFactor = mix(mix(mix(roughnessFactor * mix(1.0, 0.82, paint), 0.16 + 0.22 * roughnessFactor, uWet * 0.9), 0.3 + 0.2 * roughnessFactor, pudRim * 0.55), ENV3_PUD, wetM);\nroughnessFactor *= 1.0 - 0.62 * uGloss;\nroughnessFactor *= 1.0 - dWheel * 0.22;\nroughnessFactor = mix(mix(roughnessFactor, 0.2, rSlush * 0.8), 0.82, rSnow);' + (ENV4_OFF ? '' : '\nroughnessFactor = mix(roughnessFactor, mix(0.022, 0.075, smoothstep(0.35, 0.75, rnoise(vAtW.xz * 0.6 + 4.7))), wetM * smoothstep(0.12, 0.55, pudDep));   /* [env4] where the water stands deep it is a true mirror (the skyline, lamps and clouds sharp in it); the dust haze stays on the shallow margin */'))
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, nonPerturbedNormal, max(smoothstep(0.0, 0.6, wetM), max(rSnow * 0.7, rSlush * 0.5))));')   // [water3] a puddle is a flat mirror: the asphalt normal map (two reads crossed at 37 deg, anti-tiling) showed through it as a crosshatch
         // [pud] the water field (fx/puddles.js): ripples and rings bend the puddles' mirror; a wet tire's track on the damp
         // tarmac after a puddle is darker and glossier (a film of water) and breaks up as it dries, the high stones first
@@ -414,6 +430,13 @@ export class Road {
           }
         }
         if (wetM > 0.01) { float rdw = length(vAtW - cameraPosition); if (rdw < 40.0) { vec2 ww = pudWindN(vAtW.xz, uWetFieldP.w); wfN += vec3(ww.x, 0.0, ww.y) * wetM * (1.0 - smoothstep(14.0, 40.0, rdw)); } }   // [water3]
+        ${ENV4_OFF ? '' : `if (wetM > 0.01) { float pr = length(vAtW - cameraPosition), pk = 1.0 - smoothstep(60.0, 160.0, pr);   // [env4] no puddle is optically flat: a slow undulation (0.4-2.5 m, slopes ~1 %) and a dust film bend its mirror at every distance, so the sky in it wobbles and breaks instead of lying as a painted sheet
+          vec2 up = vAtW.xz; float e1 = 0.21;
+          float n0 = rnoise(up * 0.55), n1 = rnoise(up * 1.9 + 4.1), n2 = rnoise(up * 5.3 + 8.7);
+          vec2 g = vec2(rnoise((up + vec2(e1, 0.0)) * 0.55) - n0, rnoise((up + vec2(0.0, e1)) * 0.55) - n0) * 0.06
+                 + vec2(rnoise((up + vec2(e1, 0.0)) * 1.9 + 4.1) - n1, rnoise((up + vec2(0.0, e1)) * 1.9 + 4.1) - n1) * 0.035
+                 + vec2(rnoise((up + vec2(e1, 0.0)) * 5.3 + 8.7) - n2, rnoise((up + vec2(0.0, e1)) * 5.3 + 8.7) - n2) * 0.016 * (1.0 - smoothstep(25.0, 70.0, pr));
+          wfN += vec3(g.x, 0.0, g.y) * wetM * pk * (0.6 + 0.4 * (1.0 - pudDep)); }`}
         if (uPudRain > 0.0 && wetM > 0.01) { float rdd = length(vAtW - cameraPosition); if (rdd < 26.0) { vec2 rr = pudRainN(vAtW.xz, uWetFieldP.w); wfN += vec3(rr.x, 0.0, rr.y) * 0.22 * wetM * uPudRain * (1.0 - smoothstep(7.0, 26.0, rdd)); } }   // [water]
         diffuseColor.rgb *= 1.0 - 0.62 * wfTrail;   // [water] a wet print is darker than the tarmac round it (wet asphalt: about half as bright)
         #include <color_fragment>`)
@@ -421,7 +444,7 @@ export class Road {
         .replace('#include <clearcoat_normal_fragment_begin>', 'normal = normalize(mix(normal, nonPerturbedNormal, wfTrail * 0.6) + mat3(viewMatrix) * wfN);\n#include <clearcoat_normal_fragment_begin>')
         .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('texture2D( normalMap, vNormalMapUv )', 'atNrm( normalMap, vNormalMapUv )'))   // [gapB] anti-tiled
         .replace('#include <roughnessmap_fragment>', THREE.ShaderChunk.roughnessmap_fragment.replace('texture2D( roughnessMap, vRoughnessMapUv )', 'atTex( roughnessMap, vRoughnessMapUv )'))
-        .replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace('radiance += iblRadiance;', 'iblRadiance = roadPlanar(iblRadiance, material.roughness, (normal - nonPerturbedNormal).xy, vAtW);\n\tradiance += iblRadiance;'));
+        .replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace('radiance += iblRadiance;', 'iblRadiance = roadPlanar(iblRadiance, material.roughness, (normal - nonPerturbedNormal).xy, vAtW);\n' + (ENV4_OFF ? '' : '{ float fw = pow(1.0 - saturate(dot(geometryNormal, geometryViewDir)), 5.0); iblRadiance *= mix(1.0, (0.02 + 0.98 * fw) / (0.04 + 0.96 * fw), wetM); }   /* [env4] water reflects as water (F0 0.02): looking down into a puddle shows the wet tarmac, the mirror grows toward grazing */\n') + '\tradiance += iblRadiance;'));
     };
     m.customProgramCacheKey = () => 'drift-road-v14';   // [water]
     const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.frustumCulled = false;

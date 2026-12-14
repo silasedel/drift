@@ -39,7 +39,7 @@ export async function dressKarst(level, A) {
     const O = karstOverhangs(level, T.kVerge, mOver), keeps = [];
     if (O) { keeps.push(O.keep); stats.overhangs = { zones: O.zones, skipped: O.skipped, tris: O.tris, colliders: O.colliders, plants: O.plants.length }; if (O.plants.length) lipPlants.push([O.plants, 300]); }   // [kveg] planted once the ground is known (below: only what sits on the rock)
     // [karstv7] the Hanging Gallery (maps_karst.js KARST_GALLERY)
-    if (KARST_GALLERY) { const mIn = rockMaterial({ rock: cliff, lichen, moss, det }, { floor, name: 'karst:gallery-rock', tile: 8.5, detTile: 3.2, tint: 0x5e625a, flute: 0.2, moss: 0.35 });   // the gallery's inside: out of the sky, dark and damp
+    if (KARST_GALLERY) { const mIn = rockMaterial({ rock: cliff, lichen, moss, det }, { floor, name: 'karst:gallery-rock', tile: 8.5, detTile: 3.2, tint: 0x868a80, flute: 0.2, moss: 0.35 });   // the gallery's inside: out of the sky, dark and damp   // [gi2] tint 0x5e625a: a stand-in for the missing occlusion, now baked (sky ~0.08 of open ground in there), so the two together read as a black void; the rock keeps a damp shade only
       // ([karstv8] its outside in the terrain cliff's own cooler gray-buff and moss, so the two read as one rock)
       const mFace = rockMaterial({ rock: cliff, lichen, moss, det }, { floor, name: 'karst:gallery-face', tile: 8.5, detTile: 3.2, tint: 0x949a90, flute: 0.6, moss: 0.6 });   // [karstv10] the cliff's own gray (the warm buff read as a panel against it)
       const Gm = karstGallery(level, KARST_GALLERY, mFace, mIn); keeps.push(Gm.keep); if (Gm.plants.length) lipPlants.push([Gm.plants, 420]); stats.gallery = { tris: Gm.tris, colliders: Gm.colliders, windows: Gm.windows, plants: Gm.plants.length }; }

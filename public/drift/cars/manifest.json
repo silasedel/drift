@@ -11944,14 +11944,19 @@
     }
    },
    "paints": [
+    "#1e2a4a",
     "#b3101b",
     "#aeb3b8",
-    "#18213a",
     "#0f3d27",
     "#e5650f",
     "#3d4249"
    ],
    "paintInfo": [
+    {
+     "name": "Matte Navy",
+     "hex": "#1e2a4a",
+     "finish": "matte"
+    },
     {
      "name": "Racing Red",
      "hex": "#b3101b",
@@ -11960,11 +11965,6 @@
     {
      "name": "Racing Silver",
      "hex": "#aeb3b8",
-     "finish": "metallic"
-    },
-    {
-     "name": "Midnight Navy",
-     "hex": "#18213a",
      "finish": "metallic"
     },
     {
@@ -12323,7 +12323,16 @@
      "paint:cart_body",
      {}
     ]
-   ]
+   ],
+   "steerWheel": {
+    "wheel": [
+     -0.225,
+     1.135,
+     -0.125
+    ],
+    "r": 0.17,
+    "tilt": 52
+   }
   },
   {
    "id": "gokart",
@@ -12469,7 +12478,17 @@
      "paint:kart_body",
      {}
     ]
-   ]
+   ],
+   "steerWheel": {
+    "wheel": [
+     0,
+     0.406,
+     -0.191
+    ],
+    "r": 0.14,
+    "tilt": 47,
+    "max": 90
+   }
   },
   {
    "id": "quad",
@@ -12621,7 +12640,21 @@
      "paint:quad_body",
      {}
     ]
-   ]
+   ],
+   "steerWheel": {
+    "wheel": [
+     -0.014,
+     0.925,
+     -0.5
+    ],
+    "r": 0.21,
+    "tilt": 62,
+    "depth": [
+     -0.16,
+     0.16
+    ],
+    "max": 40
+   }
   },
   {
    "id": "cybertruck",
@@ -12754,6 +12787,15 @@
      -0.007,
      0.0
     ]
+   },
+   "steerWheel": {
+    "wheel": [
+     -0.417,
+     1.161,
+     -0.754
+    ],
+    "r": 0.19,
+    "tilt": 25
    }
   },
   {
@@ -13095,6 +13137,15 @@
      -0.35,
      0.0
     ]
+   },
+   "steerWheel": {
+    "wheel": [
+     -0.381,
+     0.822,
+     -0.154
+    ],
+    "r": 0.17,
+    "tilt": 19
    }
   },
   {
@@ -13274,7 +13325,16 @@
      "paint:ct680_body",
      {}
     ]
-   ]
+   ],
+   "steerWheel": {
+    "wheel": [
+     -0.481,
+     2.16,
+     -1.157
+    ],
+    "r": 0.21,
+    "tilt": 53
+   }
   }
  ]
 }

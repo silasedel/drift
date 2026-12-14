@@ -116,9 +116,33 @@ const hexOf = (c) => '#' + new THREE.Color(c).getHexString();
 // boost), and a pane has two faces: the back face reflects too, seen through the tint twice (R + (1-R)^2 R T^2 / (1 - R^2 T^2)
 // with T^2 = the background's transmission squared), about +15 % on tinted side glass and windshields, +85 % on a clear
 // lens, nothing extra at grazing angles where the front face already reflects nearly everything.
-function patchGlass(mat) {
+// [car4] optic (meters, 0 = none): a red / amber lamp lens is molded with optics, not a flat sheet. A grid of small pillow
+// lenses (cells of `optic` m, every other row offset half a cell) in the lens's own space, on the axis plane it faces most
+// (no UVs needed): each cell bulges (a bump from its height, so the reflections break up cell by cell like on a real tail lamp)
+// and, lit, each cell is brighter at its center than at its seams. Cells under ~2 px fade to the flat lens (no shimmer).
+function patchGlass(mat, optic = 0) {
   mat.transparent = true; mat.premultipliedAlpha = true; mat.depthWrite = false;
   mat.onBeforeCompile = (sh) => {
+    if (optic > 0) {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLnP; varying vec3 vLnN;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLnP = position; vLnN = normal;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLnP; varying vec3 vLnN; float lnGlow = 1.0;')
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        {
+          vec3 an = abs(vLnN);
+          vec2 lu = (an.z >= an.x ? vLnP.xy : vLnP.zy) / ${optic.toFixed(4)};
+          lu.x += 0.5 * mod(floor(lu.y), 2.0);
+          vec2 lf = fract(lu) - 0.5; float lr2 = dot(lf, lf);
+          float lfw = max(length(fwidth(lu)), 1.0e-4), lfade = 1.0 - smoothstep(0.25, 0.5, lfw);
+          float lh = (0.5 - lr2) * ${(optic * 0.35).toFixed(5)} * lfade;              // a shallow dome per cell (meters)
+          vec3 sp = -vViewPosition, dpx = dFdx(sp), dpy = dFdy(sp), r1 = cross(dpy, normal), r2 = cross(normal, dpx);
+          float det = dot(dpx, r1);
+          vec3 grad = sign(det) * (dFdx(lh) * r1 + dFdy(lh) * r2);
+          if (abs(det) > 1.0e-12) normal = normalize(abs(det) * normal - grad);
+          lnGlow = mix(1.0, 0.55 + 1.1 * (1.0 - smoothstep(0.0, 0.25, lr2)), lfade);
+        }`)
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= lnGlow;');
+    }
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <opaque_fragment>', `
         vec3 gSpec = reflectedLight.directSpecular + reflectedLight.indirectSpecular;
@@ -130,7 +154,7 @@ function patchGlass(mat) {
         gl_FragColor = vec4(gRest * gA + gSpec, gA);`)
       .replace('#include <premultiplied_alpha_fragment>', '');
   };
-  mat.customProgramCacheKey = () => 'fl-glass';
+  mat.customProgramCacheKey = () => 'fl-glass' + (optic > 0 ? '-o' + optic : '');
   return mat;
 }
 // Car paint: base coat with metallic flake (normal jitter that fades to extra roughness with distance), a little orange peel
@@ -762,7 +786,7 @@ function make(role, m, entry, fx) {
       return r;
     }
     case 'wheel': return std({ metalness: 0.55, roughness: 0.42 });
-    case 'disc': return patchDisc(phys({ metalness: 1, roughness: 0.34, anisotropy: 0.7 }));   // [car3] machined iron: see patchDisc
+    case 'disc': return std({ metalness: 1, roughness: 0.34 });   // [car4] plain machined metal: the anisotropic disc (patchDisc) put NaN pixels on screen that TAA spread into black blocks round the car (wet lot)   // [car3] machined iron: see patchDisc
     case 'caliper': return cut(phys({ metalness: 0.2, roughness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.15 }), 0.35);
     case 'interior': {
       const i = cut(std({ metalness: 0, roughness: 0.72, envMapIntensity: 0.6 }), 0.35);
@@ -776,10 +800,12 @@ function make(role, m, entry, fx) {
     case 'grille': { const g = cut(std({ metalness: 0.3, roughness: 0.5, side: THREE.DoubleSide }), 0.5); return g; }
     case 'under': return darkTrim(std({ metalness: 0, roughness: 0.85, envMapIntensity: 0.4 }), 0.03);
     case 'plastic': { const pl = darkTrim(std({ metalness: 0, roughness: 0.6, envMapIntensity: 0.8 }), 0.04); if (/exhaust_surround$/.test(m.name)) { pl.map = null; pl.color.setScalar(0.03); } return pl; }
-    case 'glass': return patchGlass(phys({ map: null, normalMap: null, color: new THREE.Color(0x05070a), metalness: 0, roughness: 0.02, opacity: 0.58, envMapIntensity: 1.0, ior: 1.52, specularIntensity: 1 }));
+    // [car4] cabin glass: 52 % of the background through it (was 42 %: darker than any legal windshield, the cabin read as a
+    // smoked box) and the faint green of float glass (iron oxide) instead of a blue-black film; reflections unchanged (patchGlass)
+    case 'glass': return patchGlass(phys({ map: null, normalMap: null, color: new THREE.Color(0x07100c), metalness: 0, roughness: 0.02, opacity: 0.48, envMapIntensity: 1.0, ior: 1.52, specularIntensity: 1 }));
     case 'lens': return patchGlass(phys({ map: null, normalMap: null, color: new THREE.Color(0xffffff), metalness: 0, roughness: 0.04, opacity: 0.04, envMapIntensity: 0.45 }));   // lamp covers: nearly invisible, a faint reflection only (a strong one reads as a milky glaze)
-    case 'glass_red': return patchGlass(phys({ map: null, normalMap: null, color: new THREE.Color(0xa30a0a), metalness: 0, roughness: 0.1, opacity: 0.55, envMapIntensity: 0.5, emissive: new THREE.Color(0xff1408), emissiveIntensity: 0 }));
-    case 'glass_amber': return patchGlass(phys({ map: null, normalMap: null, color: new THREE.Color(0xb55a00), metalness: 0, roughness: 0.08, opacity: 0.7, envMapIntensity: 1.3, emissive: new THREE.Color(0xff7a00), emissiveIntensity: 0 }));
+    case 'glass_red': return patchGlass(phys({ map: null, normalMap: null, color: new THREE.Color(0xa30a0a), metalness: 0, roughness: 0.1, opacity: 0.55, envMapIntensity: 0.5, emissive: new THREE.Color(0xff1408), emissiveIntensity: 0 }), 0.009);   // [car4] molded optics
+    case 'glass_amber': return patchGlass(phys({ map: null, normalMap: null, color: new THREE.Color(0xb55a00), metalness: 0, roughness: 0.08, opacity: 0.7, envMapIntensity: 1.3, emissive: new THREE.Color(0xff7a00), emissiveIntensity: 0 }), 0.007);   // [car4] molded optics
     case 'lamp': case 'lamp_head': case 'lamp_tail': {
       const l = cut(std({ metalness: 0.55, roughness: 0.22 }), 0.35);
       const atlas = entry.lampAtlas === false ? null : m.emissiveMap;
@@ -1170,20 +1196,23 @@ function instantiate(src, entry, paint) {
     const h = head === true ? 1 : +head || 0, b = THREE.MathUtils.clamp(+brake || 0, 0, 1), r = reverse === true ? 1 : +reverse || 0;
     state.head = h; state.brake = b; state.reverse = r;
     uHead.value.set(h * K.head, 0, h * K.drl);
-    const run = K.tail * (0.8 + 0.2 * h);                 // running tail lamps are always on, day and night; the brake is several times brighter
+    // [car4] running half of K.tail, the brake 1.6 x K.brake: at the old 3.6 / 11 the running lamps already burnt the red channel
+    // out through the tone curve, so the brake only turned them a shade pinker (garage: +10 % red, no bloom). Now the running
+    // lamps sit a deep, unsaturated red and the brake is ~5 x brighter, enough luminance (red weighs 0.21) to cross the bloom threshold
+    const run = K.tail * 0.5 * (0.8 + 0.2 * h), brk = b * K.brake * 1.6;   // running tail lamps are always on, day and night
     // [carlook] manifest tailAmber (default 0.7): how much the amber texels of the tail atlas light with the reds. Orange-red tail
     // strips classify as amber and need it; a car whose atlas holds real amber indicators (the F40: four round lamps, two of
     // them turn signals) sets 0, or its indicators glowed orange as running lamps (the "glazed" tail lamps)
-    uTail.value.set(r * K.reverse, Math.max(run, b * K.brake), Math.max(run, b * K.brake) * (entry.tailAmber ?? 0.7));
+    uTail.value.set(r * K.reverse, Math.max(run, brk), Math.max(run, brk) * (entry.tailAmber ?? 0.7));
     for (let i = 0; i < 4; i++) { uSpotHC.value[i].set(1, 0.96, 0.88).multiplyScalar(h * K.core); uSpotTC.value[i].set(1, 1, 1).multiplyScalar(r * K.reverse * 1.6); }
     const tg = (uDmgT.value.x + uDmgT.value.y) / 2;
     for (const m of lampHead) if (!m.emissiveMap) m.emissiveIntensity = h * 0.5;          // untextured lamp housings: a modest even glow
     // [carlook] running 0.3 x tail (was 0.6): a whole untextured lens panel at 1.7 burnt out to salmon through the tone curve
     // (the AE86s two wide tail panels); the brake keeps its full strength
     for (const m of lampTail) if (!m.emissiveMap) m.emissiveIntensity = Math.max(run * 0.3, b * K.brake * 0.8);   // [lamps] untextured lamps: running lit red, not burnt out to pink
-    for (const m of redGlass) m.emissiveIntensity = Math.max(1.1 * (K.tail / 2.4), b * 6.5 * (K.brake / 11)) * tg;   // per-car lampGain reaches the red lenses too
+    for (const m of redGlass) m.emissiveIntensity = Math.max(0.55 * (K.tail / 2.4), b * 9 * (K.brake / 11)) * tg;   // per-car lampGain reaches the red lenses too   // [car4] running halved, brake x1.4
     for (const m of amberGlass) m.emissiveIntensity = h * 0.25;
-    for (const [list, l0] of [[glow.head, h * 0.5], [glow.tail, Math.max(0.24, b * 0.8)], [glow.reverse, r * 0.35]]) for (const sp of list) sp.userData.l0 = l0;
+    for (const [list, l0] of [[glow.head, h * 0.5], [glow.tail, Math.max(0.12, b)], [glow.reverse, r * 0.35]]) for (const sp of list) sp.userData.l0 = l0;
     setGlow(glow.head, 0, uDmgH); setGlow(glow.tail, 0, uDmgT); setGlow(glow.reverse, 0, uDmgT);
   }
   // [dmg] cardamage.js: per-side lamp gain (1 = whole, 0 = out) and crack amount; null = all whole again

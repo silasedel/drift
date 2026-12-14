@@ -11,6 +11,7 @@ import { frame, hash, boxesMesh, instProp, glowMesh, lampHead } from './dress_ki
 import { rockGeo, coastRockMaterial, tideLine, surfFoam, cypressGeo, foliageMaterial, iceplantGeo } from './coast_rocks.js';   // [cc2]
 import { coastVista, COAST_VISTA } from './maps.js';   // [gapE] the vista turnouts
 import { buildCoastHouses, houseGrounds, driveways } from './coast_house.js';   // [polishN]
+import { ENV4_OFF } from './env4.js';   // [env4]
 
 export async function dressCoast(level, A) {
   const { tr, P, E, other, ground, tag } = frame(level), road = level.road, a = road.sStart - 140, b = road.sFinish + 230, sea = -1;
@@ -86,6 +87,16 @@ export async function dressCoast(level, A) {
   }
   // coastal sage scrub: drifts of grey-green and olive mounds up the bank above the road (thinning with height), a low hedge
   // of it along the cliff edge on the sea side (its tops show over the rail, as on Highway 1)
+  // [env4] the card shrub's texture is a saturated lime (mean sRGB 108 / 151 / 27): the hex tints above still read as bright game-green
+  // blobs. Each shrub now takes a final colour of California coastal sage scrub (the instance colour is that over the texture's
+  // mean, linear), by place: muted sage / grey-green / olive over most of the bank, dry straw and brown drifts (~40 m), dark
+  // chaparral clumps (coyote brush, toyon, ~25 m)
+  const SCN = new Simplex(9137), lin = (v) => Math.pow(v / 255, 2.2), TEX = [108, 151, 27].map(lin);
+  const scrubSet = (list) => list.map((c) => new THREE.Color().setRGB(...c.map((v, i) => Math.min(lin(v) / TEX[i], [1.6, 1.2, 2.4][i]))));   // capped: the texture has almost no blue, a full lift tints its highlights violet
+  const SCRUB = { sage: scrubSet([[96, 102, 80], [104, 106, 88], [88, 96, 74], [92, 94, 62], [100, 102, 92]]),
+    dry: scrubSet([[124, 118, 70], [114, 106, 62], [100, 92, 56], [132, 126, 80]]), dark: scrubSet([[56, 66, 40], [62, 70, 44], [50, 60, 36]]) };
+  const scrubColor = (x, z, u) => { const dk = SCN.noise2(x * 0.04 + 7, z * 0.04 - 3), dr = SCN.noise2(x * 0.025 - 11, z * 0.025 + 5) + (u - 0.5) * 0.3;
+    const set = dk > 0.3 ? SCRUB.dark : dr > 0.2 ? SCRUB.dry : SCRUB.sage; return set[Math.floor(u * 997) % set.length]; };
   const shrubs = [], SH = [0xb8c098, 0x7c8c58, 0xc8cc9c, 0x6c7c4c, 0xc0a070, 0x98a870];   // [cc2] grey sage, dark coyote brush, pale sage, coyote brush, rusty buckwheat, lemonade berry
   for (let s = Math.max(10, a + 20), n = 0; s < Math.min(tr.length - 10, b - 20); s += 3.2, n++) {
     if (onBridge(s, 4)) continue;
@@ -99,7 +110,7 @@ export async function dressCoast(level, A) {
       const gy = ground(p.x, p.z, p.y); if (gy < p.y - 2.5 && !land) continue; if (gy < seaY + 1) continue;
       if (!land && onVista(p.x, p.z)) continue;   // [gapE]
       const sc = land ? 0.9 + hash(n * 11 + k) * 1.4 : 0.8 + hash(n * 11 + k) * 0.7;
-      shrubs.push([p.x, gy - 0.18 * sc, p.z, hash(n * 17 + k) * 6.28, sc, SH[Math.floor(hash(n * 19 + k) * SH.length)], ss]);
+      shrubs.push([p.x, gy - 0.18 * sc, p.z, hash(n * 17 + k) * 6.28, sc, ENV4_OFF ? SH[Math.floor(hash(n * 19 + k) * SH.length)] : scrubColor(p.x, p.z, hash(n * 19 + k)), ss]);
     }
   }
   const grounds = houseGrounds(level, houses, { P, E, ground, other, boxes, hash, tr });   // [polishN] garden walls (boxes), trees and beds round each house

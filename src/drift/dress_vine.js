@@ -15,6 +15,8 @@ import { VINE_BRIDGE } from './maps_vine.js';
 import { buildBridge, weatheredStone, riverMaterial, archRing, archSoffit, band, barkMaterial, block, tone } from './vine_bridge.js';   // [vine2]
 import { cableGeo } from './dress_util.js';
 import { roadWear } from './road_decals.js';
+import { ENV4_OFF } from './env4.js';   // [env4]
+import { oliveVariants } from './vine_olive4.js';   // [env4] the olives from a real model (billboard-cloud crown, decimated bole)
 
 const ROOT = () => ((import.meta.env && import.meta.env.DEV) ? '/' : ((import.meta.env && import.meta.env.BASE_URL) || './'));
 const texLoader = new THREE.TextureLoader();
@@ -633,7 +635,10 @@ export async function dressVine(level, A) {
   if (olP) {
     stats.olivesNear = lodInstances(level, 'olives-near', oliveItems, [0, 1, 2].map(() => ({ near: olP, far: null })), { chunk: 60, near: 52, far: 53, castNear: true }).count;
     stats.olives = lodInstances(level, 'olives', oliveItems, olV, { chunk: 60, near: 110 + 50 * q, far: reach + 300, castNear: true, castFar: false, hideBelow: 52 });
-  } else stats.olives = lodInstances(level, 'olives', oliveItems, olV, { chunk: 100, near: 75 + 20 * q, far: reach + 300, castNear: true, castFar: false });
+  } else {
+    const ol4 = ENV4_OFF ? null : await oliveVariants({ root: ROOT(), loadTex, sunDir: sunW, sunColor: sunC });   // [env4]
+    stats.olives = lodInstances(level, 'olives', oliveItems, ol4 || olV, { chunk: 100, near: 75 + 20 * q, far: reach + 300, castNear: true, castFar: false }); stats.olive4 = !!ol4;
+  }
   if (bales.length) {
     const st = await A.loadTexSet('grass_dry').catch(() => null), bm = new THREE.MeshStandardMaterial({ map: st && st.map, normalMap: st && st.normalMap, color: 0xe8c890, roughness: 0.95 });
     const side = new THREE.MeshStandardMaterial({ color: 0xb89a5c, roughness: 1, map: st && st.map });
