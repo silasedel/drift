@@ -41,11 +41,13 @@
 // it like the rest of the drift). All need fresh ground ([prog]) and are spaced (the same trick again needs TRICK_GAP m):
 //   360 SPIN     the "mid-drift 360" (Matt Powers' party trick): out of a drift the car keeps rotating the same way through
 //                backwards and all the way round to facing forward again, still rolling, and carries on. 720 SPIN for two
-//                turns. CLEAN when it never dropped under SPIN_CLEAN m/s and drives out with at least half its entry speed.
+//                turns. [trick2] It has to be clean: a crash before it, during it or within SPIN_HOLD s of facing forward again and
+//                it never counted (it is announced and paid only once that time has passed with the car pointing forward).
 //   REVERSE ENTRY  the "backwards entry" (Tanner Foust, Formula Drift): travelling backwards (over 135 deg) at speed for at
 //                least BACK_HELD s, then swung on round into a drift (or for BACK_T s and swung back the way it came).
-//                CLEAN on the same speed terms. A rotation that passes backwards without holding it is a 360 SPIN.
-//   FEINT ENTRY  the Scandinavian flick / inertia drift: the car yawed the other way just before the slide started.
+//                CLEAN when it never dropped under SPIN_CLEAN_V and drives out with at least half its entry speed. A rotation that passes backwards without holding it is a 360 SPIN.
+//   FEINT ENTRY  the Scandinavian flick / inertia drift: a real swing the other way just before the slide
+//                started ([trick2] FLICK_YAW degrees of it, peaking over FLICK_R rad/s), then a slide past FEINT_ANGLE.
 //   MANJI        swinging the car side to side down a straight while staying sideways (three linked swings, little course change).
 //   DIRT DROP    a rear wheel dropped onto the dirt / grass mid-drift and back onto the road with the drift held.
 // While a spin or a backwards slide is in progress (SPIN window) the drift is neither banked nor lost; it is lost if the
@@ -62,8 +64,9 @@ const TIER_X = [1, 1.5, 2.5], TIER_NAME = ['', 'GOOD', 'INSANE'];
 const MIN_ANGLE = 14 * DEG, MIN_SPEED = 7, RATE = 11, BANK_DELAY = 1.0;   // [score2] points per (m/s) per second at x1; a clean exit banks after 1.0 s (was 0.8)
 const TAP_PTS = 400;
 // [trick] points (added to the drift) and limits
-export const TRICK = { SPIN: 1500, SPIN_CLEAN: 2500, SPIN2: 4000, SPIN2_CLEAN: 6000, REVERSE: 1600, REVERSE_CLEAN: 2600, FEINT: 300, MANJI: 500, DIRT: 300,
-  GAP: 60, SPIN_MIN: 4, SPIN_CLEAN_V: 7, SPIN_MAXT: 4.5, BACK_T: 0.4, BACK_HELD: 0.7 };   // [score2] the first tap of a drift (then 400 / n)
+export const TRICK = { SPIN: 2500, SPIN2: 6000, REVERSE: 1600, REVERSE_CLEAN: 2600, FEINT: 200, MANJI: 500, DIRT: 300,
+  GAP: 60, SPIN_MIN: 4, SPIN_CLEAN_V: 7, SPIN_MAXT: 4.5, BACK_T: 0.4, BACK_HELD: 0.7,
+  SPIN_HOLD: 0.5, CRASH_CD: 1.5, FLICK_YAW: 14, FLICK_R: 0.75, FLICK_AGO: 1.2, FEINT_ANGLE: 30 };   // [score2] the first tap of a drift (then 400 / n)
 // [tap] the contact verdict's bands (m/s are the touching point's speed into the wall, along its normal; see the header)
 export const TAP = {
   HARD_VN: 2.55,   // [tap3] 2.25 -> 2.55     // tap ceiling = crash floor, every part
@@ -88,7 +91,7 @@ export class Scoring {
     this.taps = 0; this.tapX = 0; this.tapZ = 0; this.lapMark = 0; this.lastTap = null;
     this.ev = null; this.driftAgo = 9; this.verdicts = []; this.walled = false;   // [tap] the open contact event, the closed ones (dev rigs read them)
     this.maxS = null; this.lastS = null; this.sOff = 0; this.prog = 1;   // [prog] new ground only (see update)
-    this.slipU = 0; this.spinW = null; this.lastSpin = null; this.trickAt = {}; this.flick = null; this.feintPend = null; this.manji = null; this.dirtT = 0; this.dirtDone = false;   // [trick]
+    this.slipU = 0; this.spinW = null; this.spinHold = null; this.crashAgo = 9; this.swing = null; this.lastSpin = null; this.trickAt = {}; this.flick = null; this.feintPend = null; this.manji = null; this.dirtT = 0; this.dirtDone = false;   // [trick]
     this.stats = { spins: 0, reverses: 0, feints: 0, manjis: 0, dirtDrops: 0, longestChain: 0, bestAngle: 0, topSpeed: 0, hits: 0, drifts: 0, links: 0, wallTaps: 0, scrapes: 0, time: 0, driftDist: 0, laps: 0, lapScores: [], bestLap: 0 };
     this.events.length = 0;
   }
@@ -105,7 +108,7 @@ export class Scoring {
   }
   lose(reason) {
     if (this.chain > 40) this.push(reason || 'DRIFT LOST', 'fail');
-    this.ev = null; this.tapHold = null; this.spinW = null;   // [trick] a lost drift ends the spin window   // [tap] a reset / fall ends any open contact event unjudged (and a held tap)
+    this.ev = null; this.tapHold = null; this.spinW = null; this.spinHold = null;   // [trick] a lost drift ends the spin window   // [tap] a reset / fall ends any open contact event unjudged (and a held tap)
     this.endChain(); this.chainT = 0; this.drifting = false;
   }
   // [tap] one contact event's verdict, exactly once: 'crash' | 'tap' | 'scrape'
@@ -115,6 +118,7 @@ export class Scoring {
     this.verdicts.push(rec); if (this.verdicts.length > 64) this.verdicts.shift();
     if (kind === 'crash') {
       if (this.tapHold) { const r0 = this.verdicts.find((x) => x.held && x.kind === 'tap' && !x.paid); if (r0) r0.kind = 'tap-cancelled'; this.tapHold = null; }   // [tap2] a crash right after a tap: only the crash counts
+      this.spinW = null; this.spinHold = null; this.crashAgo = 0;   // [trick2] no spin or reverse entry survives a crash
       S.hits++; rec.lost = this.chain > 0;
       if (this.chain >= 1) this.push('+' + Math.round(this.chain).toLocaleString('en-US'), 'fail');   // [crash2] the drift's points, struck out
       this.push(rec.text = 'CRASH', 'crash'); this.endChain();   // [crash2] just CRASH (why stays in the verdict log) this.chainT = 0; this.drifting = false;
@@ -217,7 +221,8 @@ export class Scoring {
     if (drifting) {
       const d = Math.sign(beta);
       if (!this.drifting && this.chain <= 0) S.drifts++;
-      if (!this.drifting && this.dir === 0 && this.flick && this.flick[-d] < 1.2 && speed > 11) this.feintPend = { dir: d };   // [trick] a slide starting right after a yaw THE OTHER WAY (in a slide the yaw rate and the slip share a sign)
+      // (a big flick can break the tail loose for a moment itself: that short first slide is part of the feint)
+      if ((this.dir === 0 && !this.drifting || this.dir === -d && this.driftTime < 0.6) && this.flick && this.flick[-d] < TRICK.FLICK_AGO && speed > 11) this.feintPend = { dir: d };   // [trick] a slide starting right after a yaw THE OTHER WAY (in a slide the yaw rate and the slip share a sign)
       if (d !== this.dir) {
         // [trick] MANJI: swings linked down a straight (each a real slide, the course barely turning across them)
         if (this.dir !== 0 && this.slideT > 0.3 && this.slidePeak > 20 * DEG && Math.abs(this.slideTurn) < 40 * DEG && speed > 11) { const M = this.manji || (this.manji = { n: 0, turn: 0, done: false }); M.n++; if (Math.abs(M.turn) > 30 * DEG) { M.n = 1; M.turn = 0; } if (M.n >= 3 && !M.done && this.trick('MANJI', TRICK.MANJI, v)) { M.done = true; S.manjis++; } }
@@ -230,7 +235,7 @@ export class Scoring {
       this.slideT += dt; if (ab > this.slidePeak) this.slidePeak = ab; this.slideTurn += dCourse; if (this.manji) this.manji.turn += dCourse;
       this.lastDriftV = speed;
       // [trick] FEINT ENTRY: the flick was the other way to this slide (the yaw that loaded it), and the slide got established
-      if (this.feintPend && this.slideT > 0.8) { if (this.feintPend.dir === this.dir && this.slidePeak > 30 * DEG && this.trick('FEINT ENTRY', TRICK.FEINT, v)) S.feints++; this.feintPend = null; }
+      if (this.feintPend && this.slideT > 0.8) { if (this.feintPend.dir === this.dir && this.slidePeak > TRICK.FEINT_ANGLE * DEG && this.trick('FEINT ENTRY', TRICK.FEINT, v)) S.feints++; this.feintPend = null; }
       // TRANSITION: the slide before turned the course by a real corner's worth, and this one is doing the same the other
       // way. Decided once this slide has turned 12 degrees, or after 1.3 s of it going nowhere (then it was only a wiggle).
       const turned = this.slideTurn * this.dir;
@@ -283,7 +288,8 @@ export class Scoring {
     if (!this.spinW) { if (ab < 60 * DEG) this.slipU = sl; else this.slipU += wrap((sl - this.slipU) * DEG) / DEG; }
     else this.slipU += wrap((sl - this.slipU) * DEG) / DEG;
     // the spin window: opens when a drift (or one just ended) goes past the drift range at speed
-    if (!this.spinW && ab > 105 * DEG && speed > 6 && (this.chain > 0 || this.driftAgo < 0.6) && ctx.onRoad >= 1) {
+    this.crashAgo += dt;
+    if (!this.spinW && this.crashAgo > T.CRASH_CD && ab > 105 * DEG && speed > 6 && (this.chain > 0 || this.driftAgo < 0.6) && ctx.onRoad >= 1) {
       this.spinW = { t: 0, back: 0, v0: Math.max(speed, this.lastDriftV || speed), vmin: speed };
     }
     const W = this.spinW;
@@ -292,20 +298,27 @@ export class Scoring {
       this.chainT = 1;   // held: neither banked nor lost while it is in progress
       if (speed < T.SPIN_MIN || W.t > T.SPIN_MAXT || ctx.onRoad === 0 && W.t > 0.7) { this.spinW = null; if (this.chain > 0) this.lose('SPIN · DRIFT LOST'); else this.chainT = 0; return; }
       if (ab < 100 * DEG && v.u > 0.5) {   // facing forward again, still rolling
-        this.spinW = null;
+        this.spinW = null; const H = this.spinHold;
         const turns = Math.abs(Math.round(this.slipU / 360)), clean = W.vmin >= T.SPIN_CLEAN_V && speed >= 0.5 * W.v0;
         W.turns = turns; this.lastSpin = { turns, back: +W.back.toFixed(2), vmin: +(W.vmin * 3.6).toFixed(0), v0: +(W.v0 * 3.6).toFixed(0), out: +(speed * 3.6).toFixed(0), clean };   // (rigs read it)
-        if (turns >= 2) { if (this.trick(clean ? 'CLEAN 720 SPIN' : '720 SPIN', clean ? T.SPIN2_CLEAN : T.SPIN2, v)) S.spins++; }
-        else if (turns === 1 && W.back >= T.BACK_HELD) { if (this.trick(clean ? 'CLEAN REVERSE ENTRY' : 'REVERSE ENTRY', clean ? T.REVERSE_CLEAN : T.REVERSE, v)) S.reverses++; }   // held backwards, then swung on round
-        else if (turns === 1) { if (this.trick(clean ? 'CLEAN 360 SPIN' : '360 SPIN', clean ? T.SPIN_CLEAN : T.SPIN, v)) S.spins++; }
+        if (turns >= 1 && (H || W.back < T.BACK_HELD)) this.spinHold = { t: T.SPIN_HOLD, age: 0, n: (H && H.dir === Math.sign(this.slipU) ? H.n : 0) + turns, dir: Math.sign(this.slipU) };   // [trick2] paid below, once it is clean
+        else if (turns === 1) { if (this.trick(clean ? 'CLEAN REVERSE ENTRY' : 'REVERSE ENTRY', clean ? T.REVERSE_CLEAN : T.REVERSE, v)) S.reverses++; }   // held backwards, then swung on round
         else if (W.back >= T.BACK_T) { if (this.trick(clean ? 'CLEAN REVERSE ENTRY' : 'REVERSE ENTRY', clean ? T.REVERSE_CLEAN : T.REVERSE, v)) S.reverses++; }
         this.slipU = sl;
       }
     }
+    // [trick2] a finished spin waits until the car has faced forward for SPIN_HOLD s without a crash; still turning the same
+    // way into another one makes it a 720. A crash, or losing the drift, cancels it (judge(), lose()).
+    const P = this.spinHold;
+    if (P && !this.spinW) { this.chainT = 1; P.age += dt; if (ab < 60 * DEG) P.t -= dt; if (P.t <= 0 || P.age > 2) this.paySpin(v); }
     // the flick: remember the last moment the car was yawing hard while (nearly) straight, and which way
     // (per direction: the swing into the slide itself is a yaw too, the other way, and must not overwrite the flick's)
+    // [trick2] a swing counts once it has turned the nose FLICK_YAW degrees in one go and peaked over FLICK_R: a lane change or
+    // the corner before does not
     const F = this.flick || (this.flick = { '1': 9, '-1': 9 }); F['1'] += dt; F['-1'] += dt;
-    if (ab < MIN_ANGLE && speed > MIN_SPEED && Math.abs(v.r) > 0.45) F[Math.sign(v.r)] = 0;
+    const w = Math.sign(v.r), Q = this.swing && this.swing.w === w ? this.swing : (this.swing = { w, yaw: 0, pk: 0 });
+    if (Math.abs(v.r) > 0.3) { Q.yaw += Math.abs(v.r) * dt; Q.pk = Math.max(Q.pk, Math.abs(v.r)); } else { Q.yaw = 0; Q.pk = 0; }
+    if (w && ab < 30 * DEG && speed > MIN_SPEED && Q.yaw > T.FLICK_YAW * DEG && Q.pk > T.FLICK_R) F[w] = 0;
     // dirt drop: a rear wheel on the loose verge mid-drift, the fronts on the road, then back on
     const loose = (k) => /dirt|grass|sand|gravel|snow/.test(v.surf && v.surf[k] || '');
     const rearOff = loose(2) || loose(3), frontOn = !loose(0) && !loose(1);
@@ -313,6 +326,8 @@ export class Scoring {
     else if (!rearOff && this.dirtT > 0) { if (this.drifting && this.dirtT >= 0.12 && this.dirtT < 1.5 && !this.dirtDone && this.trick('DIRT DROP', T.DIRT, v)) { this.dirtDone = true; S.dirtDrops++; } this.dirtT = 0; }
     else if (!this.drifting) this.dirtT = 0;
   }
+  // [trick2] the held spin pays
+  paySpin(v) { const P = this.spinHold; this.spinHold = null; if (this.trick(P.n >= 2 ? '720 SPIN' : '360 SPIN', P.n >= 2 ? TRICK.SPIN2 : TRICK.SPIN, v)) this.stats.spins++; }
   // crossing the start/finish line of a looping map. Nothing about the live chain changes.
   lap() {
     const S = this.stats, pts = this.score - this.lapMark; this.lapMark = this.score;
@@ -320,7 +335,7 @@ export class Scoring {
     this.push('LAP ' + S.laps + '  +' + pts.toLocaleString('en-US'), 'bank');
     return { lap: S.laps, lapScore: pts, bestLap: S.bestLap, total: this.score };
   }
-  finish() { if (this.chain > 0) this.bank(); const S = this.stats; if (S.laps > 0) { const pts = this.score - this.lapMark; if (pts > S.bestLap && S.laps === 0) S.bestLap = pts; } return this.score; }
+  finish() { this.spinHold = null; if (this.chain > 0) this.bank(); const S = this.stats; if (S.laps > 0) { const pts = this.score - this.lapMark; if (pts > S.bestLap && S.laps === 0) S.bestLap = pts; } return this.score; }
   // medals: targets { bronze, silver, gold, per?: 'lap' }
   stars(targets) { const v = targets.per === 'lap' ? Math.max(this.stats.bestLap, this.stats.laps ? 0 : this.score) : this.score; return v >= targets.gold ? 3 : v >= targets.silver ? 2 : v >= targets.bronze ? 1 : 0; }
 }
