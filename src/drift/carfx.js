@@ -139,6 +139,9 @@ export function premeasureWheel(model, i) {
   const id = model.entry && model.entry.id; if (!id) return;
   const c = METRICS.get(id) || []; if (c[i]) return; c[i] = measureWheel(model, i) || undefined; METRICS.set(id, c);
 }
+// [plate] the rear plate lamps (carmodel.js plateMaterial): 0 off, 1 on; one level for every car (the night is the map's)
+export const PLATE_LAMP = { value: 0 };
+
 export class CarFX {
   constructor(model, opts = {}) {
     this.model = model; this.entry = model.entry || {}; this.id = this.entry.id;
@@ -197,6 +200,7 @@ export class CarFX {
   // ---- night lighting: two beams with a low-beam cookie and one tail light that also carries brake and reverse
   setNight(on) {
     if (this.night === on) return; this.night = on;
+    PLATE_LAMP.value = on ? 1 : 0;
     const M = this.model, root = M.root;
     if (this.lights) { for (const l of this.lights.all) { l.target && l.target.removeFromParent(); l.removeFromParent(); l.dispose && l.dispose(); } this.lights = null; }
     if (!on) return;

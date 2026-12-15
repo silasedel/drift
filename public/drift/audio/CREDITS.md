@@ -98,3 +98,20 @@ tools/audio/music_prep.py; loop points are whole bars found by matching the wave
 - music_island.ogg — Lawd Ito, "Takiti", Epidemic Sound — Volcano Island
 - music_ring.ogg — Ben Elson, "Callisto 8", Epidemic Sound — the Ring
 - The circuits (circuit, cota) have no music.
+
+## Horns (Dec 14) [horn]
+Each horn was cut into its natural attack, a seamless sustain loop (period-matched loop points, crossfade baked into the
+file) and its natural release, high-passed at 70 Hz, its sustain normalized to -18 LUFS (K-weighted, gated) and encoded as
+Ogg Opus mono (64 kbps; horn_disc 96 kbps). Per car pitch, level and layering: `src/drift/horn.js` (CAR_HORN). All CC0 1.0,
+no attribution required; listed for the record.
+- horn_nissan.ogg — "2000 Nissan Maxima Car Horn.wav", jmpeeples, CC0 1.0 — https://freesound.org/people/jmpeeples/sounds/331540/ (10.89-12.90 s)
+- horn_toyota.ogg — "CAR Horn_EU3.wav" (a Toyota Camry), ebuzer, CC0 1.0 — https://freesound.org/people/ebuzer/sounds/563897/ (0-0.62 s)
+- horn_ford.ogg — "Car Horn Mercury Marquis.mp3", DigPro120, CC0 1.0 — https://freesound.org/people/DigPro120/sounds/558842/ (1.90-2.56 s)
+- horn_dodge.ogg — "2013 Dodge Charger Car Horn .wav", jmpeeples, CC0 1.0 — https://freesound.org/people/jmpeeples/sounds/331542/ (15.79-17.80 s)
+- horn_pickup.ogg — "truck pickup horn honk aggressive annoyed various1.wav", kyles, CC0 1.0 — https://freesound.org/people/kyles/sounds/450821/ (8.27-10.24 s, the middle trimmed)
+- horn_moped.ogg — "13FMikovaA_simson klakson.wav", 13FPanska_Mikova_Adela, CC0 1.0 — https://freesound.org/people/13FPanska_Mikova_Adela/sounds/378351/ (0.47-0.98 s)
+- horn_k5la.ogg — "K5LA.ogg" (a Nathan Airchime K5LA), Jack_Carsons_RV, CC0 1.0 — https://freesound.org/people/Jack_Carsons_RV/sounds/455015/ (6.66-11.12 s, the middle trimmed)
+- horn_disc.ogg — "Recent car horn #5" (s0850), BigSoundBank, CC0 — https://bigsoundbank.com/recent-car-horn-5-s0850.html (4.34-7.0 s)
+- horn_bus.ogg — "Bus horn" (s3594), BigSoundBank, CC0 — https://bigsoundbank.com/bus-horn-s3594.html (0-0.95 s)
+The trumpet ("snail") horns of the German / Italian / Lexus / hypercar entries and the golf cart's weak 12 V horn have no
+fitting CC0 recording: they are synthesized in `src/drift/horn.js` (SynthVoice).

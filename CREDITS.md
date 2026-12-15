@@ -404,3 +404,16 @@ quilted from its 2 m scan into a 4 m tile and graded to the old set by `tools/en
   in `public/credits.txt`.
 - Coastal scrub tints, the coast hillside's terrain patches and outcrops, the circuits' infield turf variation, the lot's
   puddles and the misty sky's debanding are shader / parameter changes: no new assets.
+
+## Horns (Dec 14) — `src/drift/horn.js` [horn]
+Recorded horns, all CC0 (no attribution required; full list with the time ranges used in `public/drift/audio/CREDITS.md`):
+- `horn_nissan.ogg` — "2000 Nissan Maxima Car Horn.wav", jmpeeples, Freesound, CC0 1.0 — https://freesound.org/people/jmpeeples/sounds/331540/
+- `horn_toyota.ogg` — "CAR Horn_EU3.wav" (Toyota Camry), ebuzer, Freesound, CC0 1.0 — https://freesound.org/people/ebuzer/sounds/563897/
+- `horn_ford.ogg` — "Car Horn Mercury Marquis.mp3", DigPro120, Freesound, CC0 1.0 — https://freesound.org/people/DigPro120/sounds/558842/
+- `horn_dodge.ogg` — "2013 Dodge Charger Car Horn .wav", jmpeeples, Freesound, CC0 1.0 — https://freesound.org/people/jmpeeples/sounds/331542/
+- `horn_pickup.ogg` — "truck pickup horn honk aggressive annoyed various1.wav", kyles, Freesound, CC0 1.0 — https://freesound.org/people/kyles/sounds/450821/
+- `horn_moped.ogg` — "13FMikovaA_simson klakson.wav", 13FPanska_Mikova_Adela, Freesound, CC0 1.0 — https://freesound.org/people/13FPanska_Mikova_Adela/sounds/378351/
+- `horn_k5la.ogg` — "K5LA.ogg" (Nathan Airchime K5LA), Jack_Carsons_RV, Freesound, CC0 1.0 — https://freesound.org/people/Jack_Carsons_RV/sounds/455015/
+- `horn_disc.ogg` — "Recent car horn #5", BigSoundBank, CC0 — https://bigsoundbank.com/recent-car-horn-5-s0850.html
+- `horn_bus.ogg` — "Bus horn", BigSoundBank, CC0 — https://bigsoundbank.com/bus-horn-s3594.html
+The trumpet horns and the golf cart's horn are synthesized (no fitting CC0 recording).

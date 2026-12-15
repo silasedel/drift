@@ -420,7 +420,7 @@ export class Vehicle {
     // [fun] a road-speed governor (S.vGov, m/s: the CT680's 75 mph, the Cybertruck's 130 mph): the fuel / current is cut over the last 1.5 m/s
     const gov = S.vGov ? clamp((S.vGov - u) / 1.5, 0, 1) : 1;
     const engT = gov * this.torqueAt(engRpm) * (S.driveK ?? 1) * (S.gearCap && this.gear >= 1 ? S.gearCap[this.gear - 1] : 1) * this.throttle * boostMul * this.powerCut * limK * tc;
-    const engBrake = engRpm > S.idle + 250 ? (0.04 + 0.06 * engRpm / S.redline) * S.torqueNm * (S.engBrakeK ?? 1) * (1 - this.throttle) : 0;
+    const engBrake = engRpm > S.idle + 250 ? (0.04 + 0.06 * engRpm / S.redline) * S.torqueNm * (S.engBrakeK ?? 1) * (engRpm > redl * 1.03 ? 1 : 1 - this.throttle) : 0;   // [hill] over-revved by the road (past where wheelspin is held, below) the fuel is cut whatever the pedal: the engine drags
     // [drift] a deliberate clutch kick (the clutch key, not a gear change) dumps harder: kickGain, and kickGripK below
     if (clutchIn) this.userKick = 1; else if (this.clutch >= 1 && this.kick < 0.01) this.userKick = 0;
     const kickK = this.userKick ? (S.kickGain ?? 4) : (S.shiftKickGain ?? 7);
@@ -442,6 +442,9 @@ export class Vehicle {
     // shifts up instead of sitting on the limiter, and a locked handbrake axle never asks for first at 100 km/h),
     // counted as zero while the car rolls against the gear.
     this.sinceShift = (this.sinceShift ?? 9) + dt;
+    // [hill] off the pedals on a descent: gravity along the car's heading pulling harder than the tires roll against it (~3%)
+    { const nn = this.normal; const gAl = nn ? G * (nn[0] * fx + nn[2] * fz) * nn[1] : 0;
+      this.coastUpT = this.throttle < 0.05 && this.brake < 0.05 && this.handbrake < 0.05 && u > 2 && gAl > 0.3 ? (this.coastUpT || 0) + dt : 0; }
     if (!reverse && this.gear >= 1) {
       const k = S.gears[this.gear - 1] * S.final * 60 / TAU, dirOK = this.gear >= 1 ? 1 : -1;
       const shaft = Math.max(0, this.wRear * dirOK, u / wR * dirOK) * k, x = shaft / S.redline;
@@ -463,12 +466,17 @@ export class Vehicle {
         if (this.shiftT <= 0 && !(this.handbrake > 0.45) && !clutchIn) {
           // up at the top of the gear: at once when driving straight, after a moment on the limiter mid-slide (a slide wants the revs)
           if (up && this.limHold > (sliding ? 0.4 : lerp(0.9, 0.04, clamp((this.throttle - 0.3) / 0.5, 0, 1))) && this.sinceShift > 0.3 && (sliding ? xSpeedUp > 0.5 : xRoadUp > 0.33)) { this.shift(1); this.limHold = 0; }
+          // [hill] coasting down a descent (the pedals up, the grade pulling the car on), an automatic moves up as soon as the next
+          // gear is clear of idle, as a real one does on a closed throttle: held in the low gear, the engine braking pinned a car
+          // rolling down a 10% grade at ~25 km/h in first. Never mid-slide, never on the brakes (and on the descent it does not
+          // drop back down until the revs are near idle).
+          else if (up && this.coastUpT > 0.8 && xRoadUp * S.redline > S.idle * 1.15 && !sliding && this.sinceShift > 1) { this.shift(1); this.coastUpT = 0; }
           // down when the revs have fallen out of the power (sooner with the throttle down), never onto the lower gear's limiter,
           // and not straight after an up-shift unless the car has really slowed
           // (mid-slide the engine has to stay in its power: the box keeps the revs above half)
           // Sideways, the wheels only see the forward part of the car's speed, so the revs sag with the angle: judged by
           // the car's whole speed there, or the box would drop a gear at every big slide and take it back at every exit.
-          else if (dn && x < (sliding ? 0.52 : lerp(0.34, 0.48, this.throttle)) && xDn < 0.8 && (!sliding || speed / wR * k / S.redline < 0.5) && this.sinceShift > (x < 0.26 ? 0.25 : 0.9)) this.shift(-1);
+          else if (dn && x < (sliding ? 0.52 : this.coastUpT > 0 ? S.idle * 1.05 / S.redline : lerp(0.34, 0.48, this.throttle)) && xDn < 0.8 && (!sliding || speed / wR * k / S.redline < 0.5) && this.sinceShift > (x < 0.26 ? 0.25 : 0.9)) this.shift(-1);
         } else if (this.handbrake > 0.45 && dn && this.shiftT <= 0 && this.sinceShift > 0.12 && Math.max(0, u) / wR * k / S.redline < 0.46) {
           // handbrake pulled (clutch is cut): take the gear the slide will want, as a driver does with the lever in hand
           this.shift(-1);
@@ -609,8 +617,13 @@ export class Vehicle {
         if (Math.abs(wn) <= db) wn = 0; else wn -= Math.sign(wn) * db;
         w = wn;
       }
-      const wMax = S.redline * 1.03 * TAU / 60 / Math.max(Math.abs(ratio), 0.01);
-      this.wRear = ratio !== 0 && !kicking ? clamp(w, -wMax, wMax) : w;
+      // [hill] the engine holds the wheels to its redline only when it drives them there (wheelspin on the limiter). When the
+      // road drives the wheels past it (down a hill, at the limiter in top gear) the engine is over-revved against its
+      // fuel-cut drag (engBrake), up to 1.25x the redline: it was held at 1.03x, a brake that skidded the driven tires and
+      // capped every car's speed down any grade at its redline in top gear (the golf cart at its motor's top speed).
+      const wMax = S.redline * 1.03 * TAU / 60 / Math.max(Math.abs(ratio), 0.01), wRoad = Math.max(Math.abs(rk[0][0]), Math.abs(rk[1][0])) / wR;
+      const wCap = Math.min(Math.max(wMax, wRoad), wMax * 1.25 / 1.03);
+      this.wRear = ratio !== 0 && !kicking ? clamp(w, -wCap, wCap) : w;
       for (let j = 0; j < 2; j++) {
         const i = j + 2, q = rk[j], pf = this.wp[i][0], pr = this.wp[i][1];
         const sxn = ((this.wRear * wR - q[0]) / q[3]) / S.slipPeakK, syn = (q[1] / q[3]) / (S.slipPeakA * (S.rearPeakK ?? 0.72)), sl = Math.hypot(sxn, syn);

@@ -772,6 +772,10 @@ function setRims(model, rim, kind) {
         if (c.emissive) c.emissive.set(0); c.emissiveMap = null;
         if (c.isMeshPhysicalMaterial) { c.clearcoat = rim[1] < 0.6 ? 0.7 : 0.25; c.clearcoatRoughness = 0.06; c.sheen = 0; c.iridescence = 0; }
         if (rim[1] >= 0.95) c.envMapIntensity = Math.max(c.envMapIntensity || 1, 1.6);   // a chrome / polished finish reads as metal, not a dark mirror
+        // [cyb] a polished finish drops the source's baked normal map: its edge bevels are a 1k bake (stair-stepped texels), and a
+        // mirror shows every step as a ragged bright / dark (sky-purple) fringe along the panel edges (the Cybertruck's chrome
+        // aero covers). The modelled chamfers carry the shape; the flat faces become clean mirrors
+        if (rim[1] >= 0.95 && rim[2] < 0.15 && c.normalMap) { c.normalMap = null; if (c.normalScale) c.normalScale.set(1, 1); }
         c.needsUpdate = true; return c;
       });
       o.userData._rimM = Array.isArray(o.userData._rim0) ? out : out[0]; o.material = o.userData._rimM;

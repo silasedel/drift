@@ -154,15 +154,20 @@ export const TUNE = {
   // all-terrain tires peak late (slipPeakA ~11 deg) and slide on less (rearSlide): it pushes in, then the tail goes, and its
   // 41 deg front lock (the default) with 10 deg of counter-phase rear steer is the real 11.3 m curb to curb on its 3.81 m
   // wheelbase (kinematic); at walking pace the grip limiter, not the rack, sets the sim's circle. Measured with dev/funrig.mjs.
-  keitruck: { rollShift: 0.06, cgH: 0.6, wheelInertia: 0.45, engineInertia: 0.05, gripK: 1.2, tireMu: 0.85, brakeForceK: 0.84, loadSens: 0.1 },   // 145R12 LT on 700 kg, tall cab, empty bed
-  golfcart: { cgH: 0.55, wheelInertia: 0.2, engineInertia: 0.01, vGov: 31 / 3.6, gripK: 1.15, tireMu: 0.75, brakeBias: 0, brakeForceK: 0.32, loadSens: 0.1 },   // turf tires, rear mechanical drums only
-  gokart: { slideDamp: 6, cgH: 0.22, wheelInertia: 0.03, engineInertia: 0.004, final: 6.4, realDrag: true, cdA: 0.5, gripK: 1.9, tireMu: 1.5, brakeBias: 0, brakeForceK: 0.82, launchRpm: 9000 },   // slicks, rear disc only, the driver is 45% of it
-  quad: { slideDamp: 6, mass: 264, cgH: 0.55, wheelInertia: 0.25, engineInertia: 0.012, realDrag: true, cdA: 0.75, gripK: 1.25, tireMu: 0.85, brakeForceK: 0.82, loadSens: 0.1 },   // 184 kg + an 80 kg rider sitting high over a 0.8 m track
-  slingshot: { cgH: 0.45, track: 1.0, tireMu: 1.0, brakeForceK: 1.0 },   // tadpole trike: roll track = the front-wheel-to-rear-wheel line at the CG (0.87 x 0.58 x 2)
-  cybertruck: { rollShift: 0.04, cgH: 0.68, gripK: 1.32, slipPeakA: 0.19, rearSlide: 0.68, tireFall: 0.6, loadSens: 0.12, frontGripK: 1.0, awdMotors: true, diffMotors: true, tireMu: 0.8, brakeForceK: 0.88, wheelInertia: 3.5, engineInertia: 0.05, realDrag: true, cdA: 1.1, vGov: 209 / 3.6 },   // 35-inch all-terrain tires on 3.1 t: skidpad 0.75 g, 70-0 mph in 176 ft
+  // [roll] the suspension the rollover reads (rollover.js): rollGain the roll gradient (rad per m/s^2: 0.012 = 6.7 deg/g, a kei
+  // truck on soft leaves; 0.016 a 1986 motorhome; 0.0075 the Cybertruck's air springs; the kart has none), rollArm the center
+  // of mass over the roll center (solid axles carry it high), rollZeta the roll damping ratio (worn or cheap dampers 0.25-0.3),
+  // riderLean the quad rider hanging off the inside. The golf cart's center of mass is its driver's: 0.6 m with them aboard
+  // (SSF ~0.85, as measured on carts), on turf tires that grip ~0.8 on tarmac.
+  keitruck: { rollGain: 0.012, rollArm: 0.42, rollZeta: 0.3, cgH: 0.6, wheelInertia: 0.45, engineInertia: 0.05, gripK: 1.2, tireMu: 0.85, brakeForceK: 0.84, loadSens: 0.1 },   // 145R12 LT on 700 kg, tall cab, empty bed
+  golfcart: { rollGain: 0.009, rollArm: 0.38, rollZeta: 0.25, cgH: 0.6, wheelInertia: 0.2, engineInertia: 0.01, vGov: 40 / 3.6, gripK: 1.15, tireMu: 0.8, brakeBias: 0, brakeForceK: 0.32, loadSens: 0.1 },   // turf tires, rear mechanical drums only
+  gokart: { slideDamp: 6, rollGain: 0.001, cgH: 0.22, wheelInertia: 0.03, engineInertia: 0.004, final: 6.4, realDrag: true, cdA: 0.5, gripK: 1.9, tireMu: 1.5, brakeBias: 0, brakeForceK: 0.82, launchRpm: 9000 },   // slicks, rear disc only, the driver is 45% of it
+  quad: { slideDamp: 6, mass: 264, rollGain: 0.006, rollArm: 0.4, riderLean: 0.08, cgH: 0.55, wheelInertia: 0.25, engineInertia: 0.012, realDrag: true, cdA: 0.75, gripK: 1.25, tireMu: 0.85, brakeForceK: 0.82, loadSens: 0.1 },   // 184 kg + an 80 kg rider sitting high over a 0.8 m track
+  slingshot: { rollGain: 0.004, rollZeta: 0.5, cgH: 0.45, track: 1.0, tireMu: 1.0, brakeForceK: 1.0 },   // tadpole trike: roll track = the front-wheel-to-rear-wheel line at the CG (0.87 x 0.58 x 2)
+  cybertruck: { rollGain: 0.0075, rollArm: 0.5, rollZeta: 0.45, cgH: 0.68, gripK: 1.32, slipPeakA: 0.19, rearSlide: 0.68, tireFall: 0.6, loadSens: 0.12, frontGripK: 1.0, awdMotors: true, diffMotors: true, tireMu: 0.8, brakeForceK: 0.88, wheelInertia: 3.5, engineInertia: 0.05, realDrag: true, cdA: 1.1, vGov: 209 / 3.6 },   // 35-inch all-terrain tires on 3.1 t: skidpad 0.75 g, 70-0 mph in 176 ft
   // (rv final 3.3: the P30's 4.56 axle on its real 8R19.5 tires, r 0.42 m, carried over to the model's 0.30 m wheels)
-  rv: { rollShift: 0.14, final: 3.3, cgH: 1.1, track: 1.65, gripK: 1.1, tireMu: 0.75, brakeForceK: 0.58, noAbs: true, wheelInertia: 5, engineInertia: 0.35, loadSens: 0.12, realDrag: true, cdA: 4.0 },   // a house on a P30 chassis: front discs, rear drums, no ABS (1986)
-  ct680: { rollShift: 0.1, cgH: 1.05, gripK: 1.12, tireMu: 0.75, brakeForceK: 0.52, wheelInertia: 15, loadSens: 0.1, realDrag: true, cdA: 5.5, vGov: 120 / 3.6 },   // bobtail on 11R22.5 truck tires, air drums, governed at 75 mph
+  rv: { rollGain: 0.016, rollArm: 0.65, rollZeta: 0.25, final: 3.3, cgH: 1.1, track: 1.65, gripK: 1.1, tireMu: 0.75, brakeForceK: 0.58, noAbs: true, wheelInertia: 5, engineInertia: 0.35, loadSens: 0.12, realDrag: true, cdA: 4.0 },   // a house on a P30 chassis: front discs, rear drums, no ABS (1986)
+  ct680: { rollGain: 0.011, rollArm: 0.5, rollZeta: 0.3, cgH: 1.05, gripK: 1.12, tireMu: 0.75, brakeForceK: 0.52, wheelInertia: 15, loadSens: 0.1, realDrag: true, cdA: 5.5, vGov: 120 / 3.6 },   // bobtail on 11R22.5 truck tires, air drums, governed at 75 mph
   // ---- [fun] end
   skoll: { gearGrip: 0.8, assistDamp: 0.24, muF: 1.25, muR: 1.35, slipPeakA: 0.125, slideR: 0.84, steerLock: 0.599, spool: 2.4, boostLow: 0.48, boostAt: 0.3, boostBand: 0.22, boostExp: 1.3, cdA: 0.72, clA: 3.0, aeroBal: 0.34, cgH: 0.41, driftLimit: 0.6 },
 };
@@ -373,9 +378,16 @@ export function buildSpec(car, mods = null) {
   { const put = (S.gearGrip ?? 1.12) * S.muR * (S.muLong || 1.08) * S.mass * G * (1 - S.frontBias + 0.08) * S.wheelR;
     S.gearCap = S.gears.map((g) => Math.min(1, put / (S.torqueNm * (S.driveK || 1) * g * S.final * 0.9))); }
   S.zeroTo100 = sp.zeroTo100 || zeroTo100(S);
-  // [fun] rollover.js: the game's tarmac grip is ~1.7x a real tire's (for steering); a car with its real tire friction given
-  // (tireMu) has its tires' sideways load scaled back to real (rollK), so a slide (past the peak) loads it less than a gripping corner
-  if (S.tireMu) S.rollK = S.tireMu / Math.min(S.muF, S.muR);
+  // [fun] rollover.js: the game's tarmac grip is ~1.5x a real tire's (for steering); the tires' sideways load is scaled back
+  // to the car's real tire friction (rollK), so a slide (past the peak) loads it less than a gripping corner. [roll] Every
+  // car: tireMu (the FUN class sets its own) from the compound, a real tire's peak on dry tarmac (bias-ply ~0.85, a period
+  // radial 0.95, summer 1.0, max-performance 1.05, Cup / R888 class 1.15, slicks 1.5 before downforce). The rollover also
+  // reads the body's box (height, ground clearance), the roll gradient (rollGain), the roll arm (rollArm: the center of
+  // mass over the roll center, default 0.8 cgH) and the roll damping ratio (rollZeta, default 0.5).
+  if (S.tireMu == null) S.tireMu = { bias: 0.85, old: 0.95, summer: 1.0, uhp: 1.05, track: 1.15, slick: 1.5 }[(RL && RL.cmp) || 'summer'] ?? 1.0;
+  S.rollK = S.tireMu / Math.min(S.muF, S.muR);
+  if (S.height == null) S.height = d.height || 1.35;
+  if (S.clear == null) S.clear = d.groundClearance ?? 0.12;
   return S;
 }
 
@@ -397,8 +409,8 @@ export function measure(S) {
   const auto = { auto: true, assist: 0.65 }, raw = { auto: true, assist: 0 }, M = {};
   // launch → top speed: throttle to the floor, the default assist doing the launch (what a player gets)
   let v = new Vehicle(S); v.reset(0, 0, 0, 0); let t = 0, vPrev = 0, tPrev = 0;
-  run(v, 70, auto, (tt, i) => { i.throttle = 1; t = tt; const k = v.speed * 3.6; if (!M.t100 && k >= 100) M.t100 = tt; if (!M.t200 && k >= 200) M.t200 = tt; if (!M.qm && Math.hypot(v.x, v.z) >= 402.3) M.qm = tt; if (tt - tPrev >= 2) { if (v.speed - vPrev < 0.12 && tt > 8) return false; vPrev = v.speed; tPrev = tt; } });
-  M.top = v.speed * 3.6; M.t100 = M.t100 || 99; M.t200 = M.t200 || 99; M.qm = M.qm || 99;
+  run(v, 70, auto, (tt, i) => { i.throttle = 1; t = tt; const k = v.speed * 3.6; if (!M.t30 && k >= 30) M.t30 = tt; if (!M.t100 && k >= 100) M.t100 = tt; if (!M.t200 && k >= 200) M.t200 = tt; if (!M.qm && Math.hypot(v.x, v.z) >= 402.3) M.qm = tt; if (tt - tPrev >= 2) { if (v.speed - vPrev < 0.12 && tt > 8) return false; vPrev = v.speed; tPrev = tt; } });
+  M.top = v.speed * 3.6; M.t30 = M.t30 || 99; M.t100 = M.t100 || 99; M.t200 = M.t200 || 99; M.qm = M.qm || 99;
   // braking 100 → 0 ([fun] a car that cannot reach 100 brakes from 85% of its top speed; brakeG: the mean deceleration, g)
   const vb = Math.min(100, 0.85 * M.top) / 3.6;
   v = new Vehicle(S); v.reset(0, 0, 0, vb); run(v, 8, auto, (tt, i) => { i.brake = 1; if (Math.hypot(v.vx, v.vz) < 0.3) return false; }); M.brake = Math.hypot(v.x, v.z); M.brakeG = vb * vb / (2 * Math.max(M.brake, 0.1)) / G;
@@ -468,7 +480,9 @@ export const STATS = {
 // (STATS above: the same scales, read off the 50 hand-rated cars), so a 30 km/h golf cart and a 30 s motorhome are near the
 // bottom and every bar rises with the real number: SPEED 1.5 at 180 km/h, + 8.3 per 300 km/h (Jesko 9.8), linear to 0 at
 // 20 km/h below it. ACCEL from the measured 0-100: the fleet's log scale (1.8 s 9.8, 3 s ~8.2, 5 s ~6.2, 9 s 2.6), then
-// 14 s 1.3, 20 s 0.9, 30 s 0.55, 60 s 0.2 (none at all if it never gets there). BRAKING from the measured deceleration
+// 14 s 1.3, 20 s 0.9, 30 s 0.55, 60 s 0.2. [cart] A vehicle that never reaches 100 (the golf cart, governed at 40 km/h) is
+// rated on its 0-30 km/h, read as the 0-100 a car with that launch makes (x4: the road fleet's median 0-100 / 0-30), not as
+// none at all. BRAKING from the measured deceleration
 // (from 100 km/h, or 85% of the top speed): 0.98 g (an S13 on its 205s) 2.1, + 5.2 per g above (F1 ~9.8), falling as g^2.5
 // below. CONTROL / DRIFT: the measured scores (below) blended with each vehicle's real reputation (FUN_REP, 1-10 -> 0.6-9.6),
 // 60/40 and 70/30 as the fleet's were.
@@ -502,7 +516,7 @@ export function ratings(S) {
   const F = STATS[S.id], base = String(S.id || '').split('#')[0], rep = !STATS[base] && FUN_REP[base];
   const lim = (x) => r1(clamp(x, 0.1, 9.8));
   const stats = F ? { speed: F[0], accel: F[1], control: F[2], drift: F[3], braking: F[4] }
-    : rep ? { speed: lim(speedBar(M.top)), accel: lim(accelBar(M.t100)), control: lim(0.6 * control + 0.4 * (rep[0] - 0.4)), drift: lim(0.7 * drift + 0.3 * (rep[1] - 0.4)), braking: lim(brakeBar(M.brakeG)) }
+    : rep ? { speed: lim(speedBar(M.top)), accel: lim(accelBar(M.t100 < 98 ? M.t100 : 4 * M.t30)), control: lim(0.6 * control + 0.4 * (rep[0] - 0.4)), drift: lim(0.7 * drift + 0.3 * (rep[1] - 0.4)), braking: lim(brakeBar(M.brakeG)) }
     : { speed: r1(speed), accel: r1(accel), control: r1(control), drift: r1(drift), braking: r1(braking) };
   return { stats,
     real: { hp: Math.round(S.powerKW * 1.341), kg: Math.round(S.mass), topKmh: Math.round(M.top), zeroTo100: M.t100 >= 98 ? null : Math.round(M.t100 * 10) / 10, zeroTo200: Math.round(M.t200 * 10) / 10, quarterMile: Math.round(M.qm * 10) / 10, brake100m: Math.round(M.brake * 10) / 10, skidpadG: Math.round(M.g * 100) / 100 },

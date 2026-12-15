@@ -323,7 +323,8 @@ export class Renderer {
     this.pipe.resetHistory();
     const wb = env.whiteBalance || [1, 1, 1]; fx.uWhite.value.setRGB(wb[0], wb[1], wb[2]);
     fx.uGrain.value = Math.min(env.grain ?? 0.007, 0.01);   // [aa] film grain is added after TAA, so it read as live noise: keep it a whisper
-    fx.uLook.value.set(1 + ((env.lookPower ?? 1.0) - 1) * 0.7, env.lookSat ?? 1.0, env.vibrance ?? 0, (env.toe ?? 0) * 0.5);   // [lead] brighter shadows: softer toe and midtone power on every map   // [cine] tone 'cine': AgX look power / saturation; vibrance and toe apply to every curve
+    fx.uLook.value.set(1 + ((env.lookPower ?? 1.0) - 1) * 0.7, env.lookSat ?? 1.0, env.vibrance ?? 0, (env.toe ?? 0) * 0.25);   // [shade] toe 0.5 -> 0.25 of the map's value: at 0.5 it halved display-linear 0.006 (code 18), the shade's texture with it   // [lead] brighter shadows: softer toe and midtone power on every map   // [cine] tone 'cine': AgX look power / saturation; vibrance and toe apply to every curve
+    fx.uTintFlat.value = env.shadowTintFlat ? 1 : 0;   // [shade] (photoreal.js composite: the shadow tint as a flat lift, the night maps)
     fx.uVignette.value = env.vignette ?? 0.75;   // [pr2] a very slight lens falloff by default (0.9 was -0.66 EV in the corners, now -0.4 EV)
     this.pipe.clouds && this.pipe.clouds.set(env);   // [clouds] the map's cloud layer (env.clouds)
   }

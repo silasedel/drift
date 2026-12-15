@@ -33,8 +33,8 @@ try {
   const base = process.env.OV ? JSON.parse(process.env.OV) : null;
   // [exhaust] FN=renderExh: the exhaust set (keys = car ids; LEVELS=stock,straight to limit the levels)
   const fn = process.env.FN || 'renderSet', levels = process.env.LEVELS ? process.env.LEVELS.split(',') : null;
-  const res = await p.evaluate(async ([keys, base, fn, levels]) => { const M = await import('/dev/modsound.js?v=' + Date.now());
-    return fn === 'renderSet' ? M.renderSet(keys || undefined, true, true, base) : M[fn](keys || undefined, levels || undefined); }, [keys, base, fn, levels]);
+  const res = await p.evaluate(async ([keys, base, fn, levels, MOD]) => { const M = await import((MOD || '/dev/modsound.js') + '?v=' + Date.now());
+    return fn === 'renderSet' ? M.renderSet(keys || undefined, true, true, base) : M[fn](keys || undefined, levels || undefined); }, [keys, base, fn, levels, process.env.MOD || null]);
   const rows = [];
   for (const [k, v] of Object.entries(res)) {
     if (v.L) fs.writeFileSync(path.join(outDir, `${label}_${k}.wav`), wav(f32(v.L), f32(v.R)));

@@ -30,7 +30,7 @@ export const LOOKS = legacy ? {} : {
     fogColor: 0x100e1a, fogSun: 0x2a2440, fogDensity: 0.00022, fogFalloff: 0.01, fogUniform: 0.0001, fogSunAmt: 0.3, fogMax: 0.85, haze: 0.85,
     halo: 0.5, haloFall: 0.07, haloBeam: 0.7, bloom: [0.22, 0.7, 0.9], bloomClamp: 24, saturation: 1.1, contrast: 1.1, roadWet: 0.85, wetReflect: 1,
     ae: 0.7, aeRef: 0.045, aeMin: 0.45, aeMax: 2.0, flare: 0, flareLamps: 0.7, lampShadow: 1,
-    panoDrift: 0.0003, shadowTint: [0.0, 0.004, 0.016], highTint: [0.012, 0.0, 0.01], vibrance: 0.3, toe: 0.016 },
+    panoDrift: 0.0003, shadowTint: [0.0, 0.004, 0.016], highTint: [0.012, 0.0, 0.01], vibrance: 0.3, toe: 0.016, shadowTintFlat: 1 },   // [shade] the blue night air stays a lift over the blacks (Night City inherits it)
   // sunset in a river canyon, the sun where the sky photo has it (19 deg up, down the valley): the road runs mostly in open
   // shade lit by the orange sky, the rims and treetops burn gold, the air glows toward the sun and throws shafts through
   // the trees and the gaps in the canyon. The exposure follows the driver between the lit bends and the deep shade.

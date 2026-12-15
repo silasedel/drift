@@ -734,7 +734,7 @@ const COMPOSITE_FS = /* glsl */`
   uniform vec3 uFlashColor;
   uniform float uBloomStr, uAoStr, uContrast, uSaturation, uLift; uniform int uTone;
   uniform vec4 uBloomPre;                                     // [pr2] the bloom prefilter's threshold, knee, clamp: what a pixel gives away to its glow
-  uniform vec3 uShadowTint, uHighTint, uWhite;
+  uniform vec3 uShadowTint, uHighTint, uWhite; uniform float uTintFlat;   // [shade] uTintFlat: 1 = the shadow tint added flat (a lift: the night maps' blue air)
   uniform vec2 uSunPos; uniform float uSunVis; uniform vec3 uRayColor; uniform vec4 uFlare;   // flare: sun strength, streak, ghosts, lamp strength
   uniform vec4 uLampF[2]; uniform vec3 uLampFC[2];             // lamp uv (xy), on (w); colour
   uniform int uDebug;                                         // dev: 1 AO, 2 haze, 3 bloom, 4 exposure meter
@@ -794,7 +794,11 @@ const COMPOSITE_FS = /* glsl */`
     const mat3 MI = mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438, -0.0980208811401368, 1.15190312990417, -0.0980434501171241, -0.0990297440797205, -0.0989611768448433, 1.15107367264116);
     v = clamp(log2(max(M * v, vec3(1e-10))), -12.47393, 4.026069);
     v = clamp(agxCurve((v + 12.47393) / 16.500999), 0.0, 1.0);
-    v = pow(v, vec3(uLook.x)); float lp = dot(v, vec3(0.2126, 0.7152, 0.0722));
+    // [shade] the look's power deepens the midtones but fades out toward black (from full at ~0.025 of scene white, 2.8 stops
+    // under mid grey, to none at black): as a plain power it stretched every stop under mid grey by the same factor, and with the grade's contrast
+    // and toe below the last 3-4 stops of shade (asphalt, foliage, rock out of the sun at a physical 3-5 : 1 key : fill) fell
+    // to codes 0-3. Mid grey and everything above it are unchanged.
+    v = pow(v, 1.0 + (uLook.x - 1.0) * smoothstep(0.0, 0.2, v)); float lp = dot(v, vec3(0.2126, 0.7152, 0.0722));
     v = max(lp + uLook.y * (v - lp), vec3(0.0));
     return pow(max(MI * v, vec3(0.0)), vec3(2.2));
   }
@@ -833,8 +837,15 @@ const COMPOSITE_FS = /* glsl */`
     { float mx = max(col.r, max(col.g, col.b)), mn = min(col.r, min(col.g, col.b)); col = max(mix(vec3(l), col, 1.0 + uLook.z * (1.0 - (mx - mn) / max(mx, 1e-4))), vec3(0.0)); }
     // [cine] soft toe: the deepest shadows sink a little (rich, not milky); uLift below keeps them off pure black
     col = col * col / (col + uLook.w) * (1.0 + uLook.w);
-    col = 0.18 * pow(max(col, vec3(0.0)) / 0.18, vec3(uContrast));
-    col += uShadowTint * (1.0 - smoothstep(0.0, 0.35, l)) + uHighTint * smoothstep(0.4, 1.0, l);
+    // [shade] the contrast pivots on mid grey as before above it, and eases off through the shade (none at black, full from
+    // 0.06 display-linear up): the pivoted power pushed the darks down by another 25-40 % on top of the look's power, so a
+    // shaded surface lost its texture instead of reading as a darker version of itself
+    { vec3 cp = max(col, vec3(0.0)); col = 0.18 * pow(cp / 0.18, 1.0 + (uContrast - 1.0) * smoothstep(0.0, 0.06, cp)); }
+    // [shade] the cool shadow grade tints the shade in proportion to its light (full from display-linear 0.04 up), not as a
+    // lift: added flat it turned the darkest shade navy (Sakura's shaded asphalt was rgb 2 / 9 / 44: red emptied by the
+    // tint's -0.008, blue lifted by its +0.012), and its subtractive part takes at most a quarter of a channel. The night
+    // maps keep it flat (env.shadowTintFlat): there the lift is the blue night air over the blacks
+    col = max(col + uShadowTint * ((1.0 - smoothstep(0.0, 0.35, l)) * clamp(max(l * 25.0, uTintFlat), 0.0, 1.0)), col * 0.75) + uHighTint * smoothstep(0.4, 1.0, l);
     col = col * (1.0 - uLift) + uLift;
     col = pow(max(col, vec3(0.0)), vec3(0.95));   // [dark2] every map: the darks opened up a touch (0.05 -> 0.058, mid grey +3%, white stays white)
     col = mix(col, vec3(1.0, 0.12, 0.08), uDamage * smoothstep(0.35, 0.95, r) * 0.75);
@@ -979,7 +990,7 @@ export class PhotoPipeline {
       uSunPos: { value: new THREE.Vector2(0.5, 0.5) }, uSunVis: { value: 0 }, uRayColor: { value: new THREE.Color(1, 0.85, 0.6) }, uRayStr: { value: 0 }, uRayThr: { value: 3 },
       uExposure: { value: 1 }, uAe: { value: new THREE.Vector4(0.2, 0, 1, 1) }, uBloomStr: { value: 0.1 }, uBloomPre: { value: new THREE.Vector4(1, 0.5, 12, 0) }, uAoStr: { value: 1 }, uTone: { value: TONE.agx }, uWhite: { value: new THREE.Color(1, 1, 1) },
       uFlare: { value: new THREE.Vector4(0.6, 0.6, 1, 0.5) }, uLampF: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uLampFC: { value: [new THREE.Color(0, 0, 0), new THREE.Color(0, 0, 0)] },
-      uDebug: { value: 0 }, uLook: { value: new THREE.Vector4(1, 1, 0, 0) }, uContrast: { value: 1 }, uSaturation: { value: 1 }, uLift: { value: 0 }, uShadowTint: { value: new THREE.Color(0, 0, 0) }, uHighTint: { value: new THREE.Color(0, 0, 0) },
+      uDebug: { value: 0 }, uLook: { value: new THREE.Vector4(1, 1, 0, 0) }, uContrast: { value: 1 }, uSaturation: { value: 1 }, uLift: { value: 0 }, uShadowTint: { value: new THREE.Color(0, 0, 0) }, uHighTint: { value: new THREE.Color(0, 0, 0) }, uTintFlat: { value: 0 },
     };
     this.grade = this.fx;
     const proj = { value: new THREE.Vector4(1, 1, 0.1, 1000) };

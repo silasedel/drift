@@ -31,7 +31,9 @@ import { DriveInput, isTouchDevice, setDevicePref, onDeviceChange } from './inpu
 import { DriftRemote } from './remote.js';
 import { Reflections } from './reflect.js';
 import { paintLocked } from './carpaint.js';   // [cyb] bare-metal cars (the Cybertruck): the factory finish only, whatever an old save holds
-import { START_CAR, runRep, Career, carInfo, modSpec, voiceMod, looks, carPrice, driftPay, lapPay, factoryPaint, swapOf, revCurve, REV_SECONDS } from './career.js';   // [career]
+import { START_CAR, runRep, Career, carInfo, modSpec, voiceMod, looks, carPrice, driftPay, lapPay, factoryPaint, swapOf } from './career.js';   // [career]
+import { RevDemo } from './revdemo.js';   // [revdemo]
+import REV_GAIN from './revdemo_gain.json';   // [level] each car's sample trimmed to -16 LUFS (dev/revdemo_sound.js renderDemo measures it)
 import { CAR_REAL } from './carspecs.js';
 import { dressCar, loadRim, rimReady } from './carmods.js';
 import * as RO from './rollover.js';   // [offroad] the body rolling onto two wheels, over, and the tumble
@@ -469,13 +471,16 @@ export class Game {
     const S = inst ? this.specFor(car, inst) : car._spec;
     const vm = voiceMod(inst || this.career.installed(id)); this._revMod = vm;   // [modshop] (qa_career reads which exhaust level the preview played)
     this.voiceFor(car, S, vm);
-    this._rev = { t: 0, S, car }; try { this.audio.init && this.audio.init(); } catch (e) { /* later */ }
+    this._rev = { t: 0, S, car, demo: new RevDemo(S) }; try { this.audio.init && this.audio.init(); } catch (e) { /* later */ }
+    if (this.audio.setPreviewGain) this.audio.setPreviewGain(REV_GAIN[id] || 0);   // [level]
   }
+  // [revdemo] blip, pull through the gears, flat out near the top, lift (src/drift/revdemo.js: the real physics drive it)
   revStep(dt) {
     const R = this._rev; R.t += dt;
-    if (R.t > REV_SECONDS) { this._rev = null; this.voiceCar(R.car); return; }
-    const q = revCurve(R.t, R.S.idle || 900, R.S.redline || 7000);
-    this.audio.update(dt, { rpm: q.rpm, motorRpm: q.rpm, throttle: q.throttle, load: q.throttle, speed: 0, slip: [0, 0, 0, 0], surface: 'road', limiter: false, boost: R.S.turbo ? q.boost : q.throttle, inside: false });   // [eng] resembles/name/sound: engine profile for cars without their own; [career] mod: exhaust, turbo, blower, tune
+    if (R.t > R.demo.dur) { this._rev = null; this.voiceCar(R.car); if (this.audio.setPreviewGain) this.audio.setPreviewGain(0); return; }
+    const q = R.demo.step(dt);
+    for (const d of R.demo.shifts) this.audio.play('shift', { dir: d });
+    this.audio.update(dt, { ...q, slip: [0, 0, 0, 0], surface: 'road', surfaces: ['road', 'road', 'road', 'road'], inside: false });   // [eng] resembles/name/sound: engine profile for cars without their own; [career] mod: exhaust, turbo, blower, tune
   }
   // the garage bars and headline figures with parts fitted: the car's own bars + what the test programme measures changed
   modRate(c, inst = this.career && this.career.installed(c.id), tv = this.career && this.career.tuneOf(c.id)) {
@@ -851,6 +856,7 @@ export class Game {
     // world gate stays shut: no idle, no revs, no engine start on a car swap)
     const aud = this.state === 'play' || this.state === 'countdown' || !!this._rev;   // [career] or a shop sound preview
     if (this._rev && this.state !== 'play' && this.state !== 'countdown') this.revStep(dt);
+    else if (this._rev) { const R = this._rev; this._rev = null; this.voiceCar(R.car); if (this.audio.setPreviewGain) this.audio.setPreviewGain(0); }   // [level] a run started mid-sample: the car's own voice at its normal level
     if (aud !== this._aud) { this._aud = aud; this.audio.suspend && this.audio.suspend(!aud); }
     // [intro] nothing while the title waits for PRESS ANY KEY: the intro starts the menu song itself, on the press
     // [music] three slots: menu (title, map select), garage (car select), drive (countdown → the finish; the results fade it out); loading keeps what plays
@@ -870,6 +876,7 @@ export class Game {
       if (inp.pause) { this.pause(); }
       if (inp.camera) { const m = ['chase', 'far', 'hood']; this.cam.mode = m[(m.indexOf(this.cam.mode) + 1) % 3]; this.settings.camera = this.cam.mode; this.saveSoon(); this.audio.play('ui'); }
     }
+    if (this.audio.horn && v) { const o = this._hornO || (this._hornO = { id: '', pos: { x: 0, y: 0, z: 0 }, inside: false, dist: 6 }), cp = this.camera.position; o.id = this.modelId || this.save.car; o.pos.x = v.x; o.pos.y = (v.y || 0) + 0.6; o.pos.z = v.z; o.inside = this.cam.mode === 'hood'; o.dist = Math.hypot(cp.x - o.pos.x, cp.y - o.pos.y, cp.z - o.pos.z) || 6; if (this.audio.horn((this.state === 'play' || this.state === 'countdown') && !!inp.horn, o) === false) this.hud.popup('NO HORN', 'info'); }   // [horn] H / L3 while driving (src/drift/horn.js: each car's real horn, or none)
     if (this.state === 'countdown') {
       if (R.hold) { if ((R.holdT = (R.holdT || 0) - dt) <= 0) { R.holdT = 1; const w = this.mp ? this.mp.waitingNames() : ''; this.hud.banner('WAITING FOR PLAYERS', w ? 'Loading: ' + w : 'Starting…', 1.4); } } else
       {

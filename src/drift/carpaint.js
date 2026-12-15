@@ -38,11 +38,14 @@ const FINISH = {
   candy: { specular: 0.5, metalness: 0.85, roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.035, peel: 0.01, flake: 0.14, flakeScale: 2600, flop: 0.62, flopTo: 'dark', flopK: 0.3 },
   satin: { specular: 0, metalness: 0.15, roughness: 0.5, clearcoat: 1, clearcoatRoughness: 0.24, peel: 0.006, flake: 0.06, flakeScale: 2200, flop: 0.2, flopTo: 'dark', flopK: 0.5 },
   matte: { specular: 0, metalness: 0.0, roughness: 0.8, clearcoat: 0.5, clearcoatRoughness: 0.72, peel: 0, flake: 0.04, flakeScale: 2200, flop: 0.1, flopTo: 'dark', flopK: 0.55 },
-  // [cyb] bare brushed stainless (the Cybertruck's exoskeleton): no paint, no clear coat. A metal (metalness 0.95: nearly all of its look is
-  // the environment it reflects, tinted by its own F0), roughness 0.24 (a satin mirror: the sky and the horizon read, blurred),
+  // [cyb] bare brushed stainless (the Cybertruck's exoskeleton): no paint, no clear coat. A metal (nearly all of its look is
+  // the environment it reflects, tinted by its own F0), roughness ~0.25 (a satin mirror: the sky and the horizon read, blurred),
   // and a fine grain along the car's length (brush: carmodel.js patchPaint streaks the roughness and the normal across it).
-  // The albedo is stainless's measured F0, about 0.56-0.58 linear, very slightly cool, whatever swatch color names it.
-  stainless: { specular: 1, metalness: 0.95, roughness: 0.24, clearcoat: 0, clearcoatRoughness: 0, peel: 0, flake: 0, flakeScale: 2200, flop: 0, flopTo: 'dark', flopK: 1, brush: 1, f0: [0.555, 0.565, 0.585] },
+  // The albedo is stainless's measured F0, about 0.56-0.6 linear, very slightly cool, whatever swatch color names it.
+  // [cyb] brighter and cleaner: pure metal (0.95 left a 5 % flat gray diffuse that dulled every panel), the top of the measured F0
+  // range, and env 1.3: brushed stainless smears its reflection along the grain (anisotropic), so a door picks up the bright sky
+  // above it as well as the ground below; an isotropic lobe saw mostly the dark ground and read as a dull dark gray
+  stainless: { specular: 1, metalness: 1, roughness: 0.26, clearcoat: 0, clearcoatRoughness: 0, peel: 0, flake: 0, flakeScale: 2200, flop: 0, flopTo: 'dark', flopK: 1, brush: 0.8, env: 1.3, f0: [0.61, 0.615, 0.63] },
 };
 // [cyb] finishes that are bare material, not paint: a car whose factory paints are all bare offers no other color or finish
 // (paintLocked: the garage row, the paint shop, and an old save's paint fall back to the factory one)
@@ -116,7 +119,7 @@ export function paintParams(color, finish = 'metallic', opts = {}) {
   return {
     finish: fo.finish, metal, color: c,
     specular: f.specular, metalness: f.metalness, roughness: f.roughness, clearcoat: f.clearcoat, clearcoatRoughness: f.clearcoatRoughness,
-    peel: f.peel, flake: f.flake, flakeScale: f.flakeScale, flop: new THREE.Vector4(t.r, t.g, t.b, f.flop), brush: f.brush || 0,
+    peel: f.peel, flake: f.flake, flakeScale: f.flakeScale, flop: new THREE.Vector4(t.r, t.g, t.b, f.flop), brush: f.brush || 0, env: f.env || 1,
   };
 }
 
@@ -130,5 +133,8 @@ export function applyPaint(mat, p) {
   if (u.uPeel) u.uPeel.value = p.peel;
   if (u.uFlop) u.uFlop.value.copy(p.flop);
   if (u.uBrush) u.uBrush.value = p.brush || 0;   // [cyb] brushed metal grain (carmodel.js patchPaint)
+  // [cyb] the finish's environment gain (stainless), on top of the probe gain reflect.js keeps in envMapIntensity / _env0
+  const k = p.env || 1, k0 = u._envK || 1;
+  if (k !== k0) { mat.envMapIntensity *= k / k0; if (u._env0 !== undefined) u._env0 *= k / k0; u._envK = k; }
   return mat;
 }

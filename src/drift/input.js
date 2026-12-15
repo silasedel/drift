@@ -1,5 +1,5 @@
 // Driving input: keyboard, gamepad, on-screen touch pedals, tilt steering and the phone controller, merged into
-// one state { steer (-1..1, + right), throttle, brake, handbrake (0..1), clutch, shiftUp, shiftDown, camera, pause, reset }.
+// one state { steer (-1..1, + right), throttle, brake, handbrake (0..1), clutch, shiftUp, shiftDown, camera, pause, reset, horn }.
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 import { MouseSteer } from './mousesteer.js';   // [ui] Settings → Steering: MOUSE / TRACKPAD
 // [device] the one answer to "phone / tablet (touch UI) or computer (keyboard, mouse, gamepad, phone-as-controller)?"
@@ -81,7 +81,7 @@ export function shapeKeys(ks, key, thr, brk, dt) { ks.steer = keyRamp(ks.steer, 
 export class DriveInput {
   constructor(settings) {
     this.settings = settings; this.keys = new Set(); this.trig = {}; this.enabled = true;
-    this.state = { steer: 0, digital: false, throttle: 0, brake: 0, handbrake: 0, clutch: false, shiftUp: false, shiftDown: false, camera: false, pause: false, reset: false };
+    this.state = { steer: 0, digital: false, throttle: 0, brake: 0, handbrake: 0, clutch: false, shiftUp: false, shiftDown: false, camera: false, pause: false, reset: false, horn: false };   // [horn] horn: held
     this.touch = { steer: 0, throttle: 0, brake: 0, handbrake: false, active: false };
     this.keySteer = 0; this.mode = isTouchDevice() ? 'touch' : 'keys'; this.remote = null;
     this.gyro = { active: false, steer: 0, zero: 0, raw: 0 }; this.gyroActive = false; this._askedGyro = false;
@@ -126,6 +126,7 @@ export class DriveInput {
     if (has('ArrowDown', 'KeyS')) brake = 1;
     if (has('Space')) hb = 1;
     if (has('ShiftLeft', 'ShiftRight')) clutch = true;
+    let horn = has('KeyH');   // [horn] H, held (the menus use H only while a menu is open)
     // gamepad
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     for (const p of pads) {
@@ -137,6 +138,7 @@ export class DriveInput {
       throttle = Math.max(throttle, b(7)); brake = Math.max(brake, b(6)); hb = Math.max(hb, b(0), b(5)); clutch = clutch || b(4) > 0.5;
       const edge = (i, name) => { const k = 'gp' + i, v = b(i) > 0.5; if (v && !this[k]) this.trig[name] = true; this[k] = v; };
       edge(2, 'shiftDown'); edge(1, 'shiftUp'); edge(3, 'camera'); edge(9, 'pause'); edge(8, 'reset');
+      if (b(10) > 0.5) horn = true;   // [horn] L3 (left-stick press): free while driving
       break;
     }
     // touch / tilt
@@ -158,8 +160,9 @@ export class DriveInput {
     if (T.active || (this.gyroActive && this.mode === 'gyro') || (R && R.active) || ms) digital = digital && Math.abs(steer - this.keySteer) < 0.02;
     s.digital = digital;                                             // [hd] steering is coming from keys (read by Vehicle.step)
     s.steer = clamp(steer, -1, 1); s.throttle = clamp(throttle, 0, 1); s.brake = clamp(brake, 0, 1); s.handbrake = clamp(hb, 0, 1); s.clutch = clutch;
+    s.horn = horn;
     for (const k of ['shiftUp', 'shiftDown', 'camera', 'pause', 'reset']) { s[k] = !!this.trig[k]; this.trig[k] = false; }
-    if (!this.enabled) { s.steer = s.throttle = s.brake = s.handbrake = 0; s.clutch = false; }
+    if (!this.enabled) { s.steer = s.throttle = s.brake = s.handbrake = 0; s.clutch = false; s.horn = false; }
     return s;
   }
 }

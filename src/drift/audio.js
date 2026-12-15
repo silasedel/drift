@@ -30,6 +30,7 @@
  * Live trims (multipliers unless noted). `audio.tune` is a per-instance copy: change it from the console while
  * driving, e.g. `__game.audio.tune.crackle = 0.5`. Everything is read every frame, nothing needs a restart.
  */
+import { Horn } from './horn.js';   // [horn] the car's horn (H): recordings and synthesized horns per car
 // [mix] the whole engine bus (engine, intake, turbo / supercharger, pops): -3 dB at any Engine slider setting (Dec 5 user request)
 const ENGINE_BUS_TRIM = 0.7;
 
@@ -1217,6 +1218,8 @@ export class DriftAudio {
   }
 
   // ---------------------------------------------------------------- public controls
+  /** [level] the shop sound sample's loudness trim in dB (each car's sample is leveled to the same loudness: revdemo_gain.json); 0 = off */
+  setPreviewGain(db) { if (this.previewG) { const g = this.previewG.gain, t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(Math.pow(10, (+db || 0) / 20), t, 0.03); } }
   setVolumes(v) {
     const m0 = this.vol.music > 0;
     if (v) for (const k of ['master', 'engine', 'tires', 'sfx', 'ambience', 'music']) if (typeof v[k] === 'number' && isFinite(v[k])) this.vol[k] = clamp(v[k], 0, 1.5);
@@ -1421,6 +1424,17 @@ export class DriftAudio {
   }
 
   /**
+   * [horn] Call every frame while driving: on = H held. o: { id (car id), pos (world), inside (hood view), dist (camera to car, m) }.
+   * Plays on the world sfx bus (Sound effects volume, mute, pause). Returns false the frame H is pressed on a car with no horn.
+   */
+  horn(on, o) {
+    if (!this.ready || !this.ctx) return true;
+    if (this._paused) on = false;
+    const H = this._horn || (this._horn = new Horn(this));
+    return H.update(!!on, o);
+  }
+
+  /**
    * Pause/resume the game world. suspend(true) fades engine, tyres and world effects out but keeps the context
    * alive so pause-menu UI sounds still play; the context itself is put to sleep after 15 s of silence, or at once
    * with suspend(true, true) (tab hidden). suspend(false) brings everything back.
@@ -1455,6 +1469,7 @@ export class DriftAudio {
     z(this.slapSend.gain); z(this.revWorld.gain); z(this.bedLive.gain);
     if (E.smp) z(E.smp.level.gain);
     if (this._sv) { z(this._sv.out.gain); this._sv.on = false; this._sv.lvl = 0; this._sv.pv.fill(UNSET); }   // [snd2]
+    if (this._horn) this._horn.cut();   // [horn]
     this._pv.fill(UNSET);
     this._live = false; this._crk = 0; this._lim = 0; this._bovArmed = false; this._boostHold = 0; this._shT = -1; this._hbOn = false; this._clutch = false;
   }
@@ -1628,7 +1643,8 @@ export class DriftAudio {
     this.master = this._gain(0, comp);
     // world (everything that stops when the game pauses):
     //   buses → trench boom → snow/air shelf → hull warmth → camera low-pass → stinger duck → pause gate → master
-    this.worldGate = this._gain(1, this.master);
+    this.previewG = this._gain(1, this.master);   // [level] the shop sound sample's loudness trim (setPreviewGain)
+    this.worldGate = this._gain(1, this.previewG);
     this.worldDuck = this._gain(1, this.worldGate);
     this.insideLP = this._biquad('lowpass', 20000, 0.6, this.worldDuck, true);
     this.envLow = this._biquad('lowshelf', 200, 0.7, this.insideLP); this.envLow.gain.value = 0;

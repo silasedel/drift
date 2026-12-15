@@ -225,7 +225,7 @@ if (cmd === 'bench') {
   const rows = [];
   for (const id of cars) {
     const S = specOf(id), a = straight(id), sp = skidpad(id), R = CARS.ratings(S);
-    rows.push({ car: id, hp: Math.round(S.powerKW * 1.341), kg: S.mass, 't0-60': r2(a.t60), 't0-100': r2(a.t100), spec100: S.zeroTo100, 't0-200': a.t200 ? r1(a.t200) : '-', qm: a.qm ? r1(a.qm) : '-', top: Math.round(a.top), specTop: Math.round(S.topSpeed * KMH), spinT: r1(a.spinT), shifts: a.shifts, hunt: a.hunt, brake100m: r1(a.brake100), skidG: r2(sp.g), bal: sp.balance, rev: r1(a.revKmh), revFwd: r1(a.revFwd), jitter: a.jitter.toFixed(3), ...R.stats });
+    rows.push({ car: id, hp: Math.round(S.powerKW * 1.341), kg: S.mass, 't0-60': a.t60 ? r2(a.t60) : '-', 't0-100': a.t100 ? r2(a.t100) : '-', spec100: S.zeroTo100, 't0-200': a.t200 ? r1(a.t200) : '-', qm: a.qm ? r1(a.qm) : '-', top: Math.round(a.top), specTop: Math.round(S.topSpeed * KMH), spinT: r1(a.spinT), shifts: a.shifts, hunt: a.hunt, brake100m: r1(a.brake100), skidG: r2(sp.g), bal: sp.balance, rev: r1(a.revKmh), revFwd: r1(a.revFwd), jitter: a.jitter.toFixed(3), ...R.stats });
   }
   table(rows);
 }

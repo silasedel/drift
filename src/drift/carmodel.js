@@ -12,7 +12,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
-import { CarFX, premeasureWheel } from './carfx.js';
+import { CarFX, premeasureWheel, PLATE_LAMP } from './carfx.js';
+import { ATMOS } from '../run/atmos.js';
 import { prepareDriver, releaseDriver } from './driver.js';
 
 const WHEEL_IDS = ['FL', 'FR', 'RL', 'RR'];
@@ -675,46 +676,161 @@ function glowSprite(pos, color, size, axisZ) {
   return sp;
 }
 
+// [kei] the sun's shadow on the car's own surfaces, as sharp as the sun makes it. Car materials have their own onBeforeCompile
+// (no atmos.js hook, so no PCSS): they took three's PCF kernel of the map, 2.2 texels (~15 cm of penumbra) drawn with 5 noisy
+// taps. Where the car shadows itself at a grazing angle (a low sun across the kei truck's bed: one side wall over the other,
+// the wall's whole projection in the map within a texel or two of the shadow's edge) every pixel of the wall sat in that
+// penumbra, half lit, and its noise was a fine dot pattern on the paint. A car's shadows on itself are cast from centimetres to
+// a metre or two, where the sun's real penumbra is a few millimetres: on the car the sun map (uAtPcss.w = its size) is read
+// with a half-texel kernel (the hardware's 2x2 compare keeps the edge smooth); other maps (garage spots, lamps) as they were.
+const CAR_PCF = ['vec2 radius = shadowRadius * texelSize;', 'vec2 radius = ( abs( shadowMapSize.x - uAtPcss.w ) < 0.5 ? min( shadowRadius, 0.5 ) : shadowRadius ) * texelSize;'];
+function carShadow(m) {
+  if (!m || m.userData._carSh || !m.isMeshStandardMaterial || !m.hasOwnProperty('onBeforeCompile')) return;
+  m.userData._carSh = true;
+  const prev = m.onBeforeCompile, ownKey = m.hasOwnProperty('customProgramCacheKey') ? m.customProgramCacheKey : null, src0 = String(prev);
+  m.onBeforeCompile = function (sh, r) {
+    prev.call(this, sh, r);
+    if (sh.fragmentShader.includes('uAtPcss') || !sh.fragmentShader.includes('#include <shadowmap_pars_fragment>')) return;
+    sh.uniforms.uAtPcss = ATMOS.uniforms.uAtPcss;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <shadowmap_pars_fragment>',
+      'uniform vec4 uAtPcss;\n' + THREE.ShaderChunk.shadowmap_pars_fragment.replace(CAR_PCF[0], CAR_PCF[1]));
+  };
+  m.customProgramCacheKey = function () { return (ownKey ? ownKey.call(this) : src0) + '|carsh'; };
+}
+
 // License plates: the same blank DRIFT WORLD plate on every road car (no numbers, no state text), on the real car's front
 // mount (where it has one) and rear mount. manifest `plates` (tools/cars/scripts/platefit.py, fitted flush on the GLB):
 //   { size: [w, h] (US 0.305 x 0.152, JP 0.33 x 0.165, EU 0.52 x 0.11 m), front: [x, y, z, pitch dz/dy, yaw dz/dx] | null, rear: [...] }
 // The textures (tools/cars/scripts/plates.py -> public/drift/art/plate_<w2|eu>[_n].jpg): reflective white sheeting with the
-// logo big and centered, and a normal map of the stamped aluminum blank (embossed border bead, grain). The plate is a 1.2 mm
-// rounded blank under a light clear coat. Shared by every car (never disposed with one).
+// logo big and centered, and a normal map of the stamped aluminum blank (embossed border bead, the lettering stamped up, grain).
+// [plate] Built like a real one: a 1.2 mm aluminum blank under retro-reflective sheeting (a dielectric: a matte base with a
+// smooth, slightly glossy top film that follows the stamping, and a faint glass-bead grain up close), held in a thin black
+// molded frame (satin ABS) whose lip covers the blank's edge by a few millimetres and stands ~3 mm proud of it, and two
+// stainless screws through the top holes (US / JP). The frame's back sits on the plate's fitted bumper plane (platefit.py: the
+// plate is 2 mm off the outermost body point under it), and each side of it stops short of the bodywork round the plate
+// (manifest plates.frame, tools/cars/scripts/framefit.py: a recess wall, a bumper curving out), so it is flush on every car,
+// never floating, buried or z-fighting.
+// The rear plate is lit at night by two small white lamps above it (carfx.js PLATE_LAMP, set by setNight): light falling off down
+// the plate from its top edge; it never glows in daylight. Shared by every car (never disposed with one).
 const PLATE_DEFAULT = [0.305, 0.152];
-const plateMats = new Map(), plateGeos = new Map(), plateLoader = new THREE.TextureLoader();
-function plateMaterial(w, h) {
-  const fmt = w / h > 3 ? 'eu' : 'w2';
-  if (plateMats.has(fmt)) return plateMats.get(fmt);
+const plateMats = new Map(), plateGeos = new Map(), plateTex = new Map(), plateLoader = new THREE.TextureLoader();
+// frame borders past the plate (side, top, bottom) and how far the lip covers the plate (side, top, bottom), metres
+const FRAME = { w2: { b: [0.0075, 0.0075, 0.012], lip: [0.003, 0.003, 0.0045] }, eu: { b: [0.006, 0.006, 0.0085], lip: [0.0025, 0.0025, 0.003] } };
+const FRAME_BACK = -0.0016, FRAME_FRONT = 0.0044;      // plate-local z: the plate's face is at +1.2 mm, the bumper's outermost point at -2 mm
+function plateTexture(fmt) {
+  if (plateTex.has(fmt)) return plateTex.get(fmt);
   const base = CARS_BASE.replace(/cars\/$/, 'art/');
-  const tex = (f, srgb) => { const t = plateLoader.load(base + f); t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
-  const mat = new THREE.MeshPhysicalMaterial({ name: 'plate:' + fmt, color: 0xffffff, map: tex(`plate_${fmt}.jpg`, true), normalMap: tex(`plate_${fmt}_n.jpg`, false),
-    normalScale: new THREE.Vector2(1, 1), roughness: 0.35, metalness: 0.3, clearcoat: 0.45, clearcoatRoughness: 0.18, envMapIntensity: 0.9 });
+  const tex = (f, srgb) => { const t = plateLoader.load(base + f); t.anisotropy = 16; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };   // (three clamps to the GPU's max)
+  const T = { map: tex(`plate_${fmt}.jpg`, true), normalMap: tex(`plate_${fmt}_n.jpg`, false) }; plateTex.set(fmt, T); return T;
+}
+function plateMaterial(w, h, lamp) {
+  const fmt = w / h > 3 ? 'eu' : 'w2', key = fmt + (lamp ? ':lamp' : '') + ':' + w + 'x' + h;
+  if (plateMats.has(key)) return plateMats.get(key);
+  const T = plateTexture(fmt);
+  // sheeting: a dielectric (no metal shows through it): the print and the beads under it are matte (a broad sheen on them read
+  // as gold lettering in a low sun), the gloss is the smooth top film that follows the stamping
+  const mat = new THREE.MeshPhysicalMaterial({ name: 'plate:' + fmt, color: 0xffffff, map: T.map, normalMap: T.normalMap, normalScale: new THREE.Vector2(1, 1),
+    roughness: 0.6, metalness: 0, specularIntensity: 0.15, clearcoat: 1, clearcoatRoughness: 0.16, clearcoatNormalMap: T.normalMap, clearcoatNormalScale: new THREE.Vector2(0.8, 0.8), envMapIntensity: 1 });
+  // the lamps (two, 28 % of the width either side of centre, 14 mm above the top edge and 16 mm out): irradiance cos / r^2,
+  // normalized to 1 at the plate's centre
+  const mm = new THREE.Vector2(w * 1000, h * 1000), lx = mm.x * 0.28, E = (x, y) => { let e = 0; for (const s of [-1, 1]) { const dx = s * lx - x, dy = mm.y / 2 + 14 - y, dz = 16; e += dz / Math.pow(dx * dx + dy * dy + dz * dz, 1.5); } return e; };
+  const uPl = { uPlMM: { value: mm }, uPlLampX: { value: lx }, uPlLampK: { value: 1 / E(0, 0) } };
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, uPl, lamp ? { uPlLamp: PLATE_LAMP } : {});
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec2 uPlMM; uniform float uPlLampX; uniform float uPlLampK;' + (lamp ? '\nuniform float uPlLamp;' : ''))
+      // glass-bead grain of the sheeting (~0.3 mm cells): a faint glint up close, an even satin once a cell is under a pixel
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        {
+          vec2 bp = vMapUv * uPlMM * 3.0; float fade = 1.0 - smoothstep(0.35, 1.1, length(fwidth(bp)));
+          if (fade > 0.0) { vec2 c = floor(bp); vec2 j = fract(sin(vec2(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3)))) * 43758.5453) - 0.5;
+            normal = normalize(normal + (tbn[0] * j.x + tbn[1] * j.y) * 0.09 * fade); }
+        }`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>' + (lamp ? `
+        if (uPlLamp > 0.0) {
+          vec2 q = (vMapUv - 0.5) * uPlMM; float e = 0.0;
+          for (int i = 0; i < 2; i++) { vec3 r = vec3((i == 0 ? -uPlLampX : uPlLampX) - q.x, uPlMM.y * 0.5 + 14.0 - q.y, 16.0); e += r.z / pow(dot(r, r), 1.5); }
+          totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.96, 0.9) * (0.55 * uPlLamp * min(e * uPlLampK, 3.0));
+        }` : ''));
+  };
+  mat.customProgramCacheKey = () => 'plate2' + (lamp ? '-lamp' : '');
   mat.userData.role = 'plate'; mat.userData.shared = true;
-  plateMats.set(fmt, mat); return mat;
+  plateMats.set(key, mat); return mat;
+}
+function rrect(s, x0, x1, y0, y1, r, hole) {
+  r = Math.min(r, (x1 - x0) / 2, (y1 - y0) / 2);
+  const p = hole ? new THREE.Path() : s;
+  p.moveTo(x0 + r, y0); p.lineTo(x1 - r, y0); p.quadraticCurveTo(x1, y0, x1, y0 + r); p.lineTo(x1, y1 - r); p.quadraticCurveTo(x1, y1, x1 - r, y1);
+  p.lineTo(x0 + r, y1); p.quadraticCurveTo(x0, y1, x0, y1 - r); p.lineTo(x0, y0 + r); p.quadraticCurveTo(x0, y0, x0 + r, y0);
+  if (hole) s.holes.push(p); return s;
 }
 function plateGeometry(w, h) {
   const key = w + 'x' + h; if (plateGeos.has(key)) return plateGeos.get(key);
-  const r = Math.min(w, h) * 0.07, s = new THREE.Shape(), x0 = -w / 2, y0 = -h / 2;
-  s.moveTo(x0 + r, y0); s.lineTo(-x0 - r, y0); s.quadraticCurveTo(-x0, y0, -x0, y0 + r); s.lineTo(-x0, -y0 - r); s.quadraticCurveTo(-x0, -y0, -x0 - r, -y0);
-  s.lineTo(x0 + r, -y0); s.quadraticCurveTo(x0, -y0, x0, -y0 - r); s.lineTo(x0, y0 + r); s.quadraticCurveTo(x0, y0, x0 + r, y0);
+  const r = Math.min(w, h) * 0.07, s = rrect(new THREE.Shape(), -w / 2, w / 2, -h / 2, h / 2, r, false);
   const g = new THREE.ExtrudeGeometry(s, { depth: 0.0012, bevelEnabled: false, curveSegments: 4 });
   const p = g.attributes.position, uv = g.attributes.uv;
   for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + w / 2) / w, (p.getY(i) + h / 2) / h);   // the face maps the whole texture; the rim takes its edge
   g.computeVertexNormals();
   plateGeos.set(key, g); return g;
 }
+// [plate] the frame: a rounded ring molded with a 0.8 mm radius on every edge, from FRAME_BACK (on the bumper) to FRAME_FRONT.
+// reach: [left, right, top, bottom] how far it may run past each plate edge (manifest plates.frame, tools/cars/scripts/framefit.py:
+// short of a recess wall or a bumper rising beside the plate; negative = inside the edge); the lip covers at least the nominal
+// strip of the plate and always leaves a 5 mm face. The two dome-head screws through the top holes (US 7 in apart, JP 210 mm;
+// an EU plate is clipped or taped: none) show where the opening leaves room for them.
+function frameGeometry(w, h, reach) {
+  const F = FRAME[w / h > 3 ? 'eu' : 'w2'], R = reach || [F.b[0], F.b[0], F.b[1], F.b[2]], key = w + 'x' + h + ':' + R.join(',');
+  if (plateGeos.has(key)) return plateGeos.get(key);
+  const lipN = [F.lip[0], F.lip[0], F.lip[1], F.lip[2]], ins = R.map((o, i) => Math.max(lipN[i], 0.005 - o)), bev = 0.0008, r = Math.min(w, h) * 0.07;
+  const fs = rrect(new THREE.Shape(), -w / 2 - R[0] + bev, w / 2 + R[1] - bev, -h / 2 - R[3] + bev, h / 2 + R[2] - bev, Math.max(0.002, r + Math.min(...R) - bev), false);
+  rrect(fs, -w / 2 + ins[0] - bev, w / 2 - ins[1] + bev, -h / 2 + ins[3] - bev, h / 2 - ins[2] + bev, Math.max(0.002, r - Math.max(...ins) + bev), true);
+  const fg = new THREE.ExtrudeGeometry(fs, { depth: FRAME_FRONT - FRAME_BACK - 2 * bev, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 2, curveSegments: 6 });
+  fg.translate(0, 0, FRAME_BACK + bev); fg.computeVertexNormals();
+  let screws = null;
+  const sy = h / 2 - 0.0125, sd = THREE.MathUtils.clamp(w * 0.58, 0.15, 0.21);
+  if (w / h <= 3 && w > 0.2 && h / 2 - ins[2] > sy + 0.0055 && w / 2 - Math.max(ins[0], ins[1]) > sd / 2 + 0.0055) {
+    const one = new THREE.SphereGeometry(0.0048, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2); one.rotateX(Math.PI / 2); one.scale(1, 1, 0.34); one.translate(0, 0, 0.0012);
+    screws = { geo: one, at: [[-sd / 2, sy], [sd / 2, sy]] };
+  }
+  const out = { frame: fg, screws }; plateGeos.set(key, out); return out;
+}
+let frameMat = null, screwMat = null;
+function plateFrameMaterials() {
+  if (!frameMat) {
+    // molded black ABS: albedo ~3 %, a satin sheen (roughness 0.5) with a faint molded grain
+    frameMat = new THREE.MeshPhysicalMaterial({ name: 'plate:frame', color: new THREE.Color().setRGB(0.028, 0.028, 0.03), metalness: 0, roughness: 0.5, specularIntensity: 1, envMapIntensity: 1 });
+    frameMat.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPfP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPfP = position;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPfP;')
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+          { vec3 gp = vPfP * 2500.0; float fade = 1.0 - smoothstep(0.4, 1.2, length(fwidth(gp)));
+            vec3 c = floor(gp); float hsh = fract(sin(dot(c, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+            roughnessFactor = clamp(roughnessFactor + (hsh - 0.5) * 0.12 * fade, 0.44, 0.8); }`);
+    };
+    frameMat.customProgramCacheKey = () => 'plate-frame';
+    frameMat.userData.role = 'plate'; frameMat.userData.shared = true;
+    screwMat = new THREE.MeshStandardMaterial({ name: 'plate:screw', color: new THREE.Color().setRGB(0.6, 0.6, 0.61), metalness: 1, roughness: 0.32 });
+    screwMat.userData.role = 'plate'; screwMat.userData.shared = true;
+  }
+  return { frameMat, screwMat };
+}
 const _pn = new THREE.Vector3(), _pu = new THREE.Vector3(), _pr = new THREE.Vector3(), _pm = new THREE.Matrix4();
 function addPlates(body, entry) {
   const P = entry.plates; if (!P || typeof document === 'undefined') return [];
-  const [w, h] = P.size || PLATE_DEFAULT, mat = plateMaterial(w, h), geo = plateGeometry(w, h), out = [];
+  const [w, h] = P.size || PLATE_DEFAULT, geo = plateGeometry(w, h), FM = plateFrameMaterials(), out = [];
   for (const end of ['front', 'rear']) {
     const p = P[end]; if (!p) continue;
     const pitch = p[3] || 0, yaw = p[4] || 0, s = end === 'rear' ? 1 : -1;
     _pn.set(-yaw, -pitch, 1).multiplyScalar(s).normalize();                          // outward normal of the fitted bumper plane
     _pu.set(0, 1, 0).addScaledVector(_pn, -_pn.y).normalize(); _pr.crossVectors(_pu, _pn);
-    const m = new THREE.Mesh(geo, mat); m.name = 'plate_' + end; m.userData.role = 'plate'; m.userData.noShadow = true; m.castShadow = false; m.receiveShadow = true;
+    const m = new THREE.Mesh(geo, plateMaterial(w, h, end === 'rear')); m.name = 'plate_' + end; m.userData.role = 'plate'; m.userData.noShadow = true; m.castShadow = false; m.receiveShadow = true;
     m.quaternion.setFromRotationMatrix(_pm.makeBasis(_pr, _pu, _pn)); m.position.set(p[0], p[1], p[2]);
+    const fr = P.frame && P.frame[end] !== undefined ? P.frame[end] : undefined;   // null: no frame on this end (framefit.py)
+    if (fr !== null) {
+      const G = frameGeometry(w, h, fr);
+      const f = new THREE.Mesh(G.frame, FM.frameMat); f.name = 'plate_frame_' + end; f.userData.role = 'plate'; f.userData.noShadow = true; f.castShadow = false; f.receiveShadow = true; m.add(f);
+      if (G.screws) for (const [x, y] of G.screws.at) { const sc = new THREE.Mesh(G.screws.geo, FM.screwMat); sc.name = 'plate_screw_' + end; sc.position.set(x, y, 0); sc.userData.role = 'plate'; sc.userData.noShadow = true; sc.castShadow = false; sc.receiveShadow = true; m.add(sc); }
+    }
     body.add(m); out.push(m);
   }
   return out;
@@ -1131,6 +1247,7 @@ function instantiate(src, entry, paint) {
   const setGlow = (list, level, d) => { for (const sp of list) { if (d) level = sp.userData.l0 * lampGain(d.value, sp.position.x); sp.userData.level = level; sp.visible = level > 0.01; sp.scale.setScalar(sp.userData.size * (0.75 + 0.25 * Math.min(1, level))); } };
 
   addPlates(body, entry);
+  root.traverse((o) => { if (o.isMesh) for (const m of Array.isArray(o.material) ? o.material : [o.material]) carShadow(m); });
   const paintInfo = entry.paintInfo || [];
   const state = { paint: null, finish: null, head: 0, brake: 0, reverse: 0 };
   // [carlook] setPaint(color, finish?): finish is any carpaint.js name or alias; without one, the manifest's paintInfo finish

@@ -1107,8 +1107,8 @@ export class Menus {
   }
   controlSets() {
     const sets = {
-      keys: ['KEYBOARD', [['W|↑', 'Throttle'], ['S|↓', 'Brake / reverse'], ['A|D|←|→', 'Steer'], ['SPACE', 'Handbrake'], ['SHIFT', 'Clutch kick'], ['E|Q', 'Shift up / down <small>manual</small>'], ['C', 'Camera'], ['R', 'Reset to road'], ['ESC|P', 'Pause']]],
-      gamepad: ['GAMEPAD', [['RT', 'Throttle'], ['LT', 'Brake / reverse'], ['L-STICK', 'Steer'], ['A|RB', 'Handbrake'], ['LB', 'Clutch kick'], ['B|X', 'Shift up / down <small>manual</small>'], ['Y', 'Camera'], ['BACK', 'Reset to road'], ['START', 'Pause']]],
+      keys: ['KEYBOARD', [['W|↑', 'Throttle'], ['S|↓', 'Brake / reverse'], ['A|D|←|→', 'Steer'], ['SPACE', 'Handbrake'], ['SHIFT', 'Clutch kick'], ['E|Q', 'Shift up / down <small>manual</small>'], ['C', 'Camera'], ['H', 'Horn'], ['R', 'Reset to road'], ['ESC|P', 'Pause']]],
+      gamepad: ['GAMEPAD', [['RT', 'Throttle'], ['LT', 'Brake / reverse'], ['L-STICK', 'Steer'], ['A|RB', 'Handbrake'], ['LB', 'Clutch kick'], ['B|X', 'Shift up / down <small>manual</small>'], ['Y', 'Camera'], ['L3', 'Horn'], ['BACK', 'Reset to road'], ['START', 'Pause']]],
       touch: ['TOUCH', [['RIGHT PEDAL', 'Throttle — slide up for more'], ['LEFT PEDAL', 'Brake / reverse'], ['LEVER', 'Hold for handbrake'], ['SLIDER', 'Drag to steer, release to center'], ['▲|▼', 'Shift <small>manual</small>'], ['TOP LEFT', 'Pause · camera · reset']]],
       gyro: ['TILT', [['TILT', 'Turn the phone like a steering wheel'], ['RIGHT PEDAL', 'Throttle — slide up for more'], ['LEFT PEDAL', 'Brake / reverse'], ['LEVER', 'Hold for handbrake'], ['▲|▼', 'Shift <small>manual</small>'], ['TOP LEFT', 'Pause · camera · reset']]],
       remote: ['PHONE CONTROLLER', [['TILT', 'Turn the phone like a steering wheel'], ['RIGHT PEDAL', 'Throttle — slide up for more'], ['LEFT PEDAL', 'Brake / reverse'], ['LEVER', 'Hold for handbrake'], ['▲|▼', 'Shift <small>manual</small>'], ['TOP ROW', 'Camera · pause · reset · center']]],

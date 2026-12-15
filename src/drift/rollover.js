@@ -12,20 +12,51 @@
 // carries the body with it only while the ground pushes: when it falls away faster than gravity brings the body down, the
 // wheels on that side leave it (the body keeps its roll rate), the way the vertical model lifts the whole car off a crest.
 //
-// A: the tires' sideways force can only overturn the car with what a real tire has on that ground. On tarmac that is ~1 g,
-// under any car's static stability factor (1.2-1.7), so a car does not roll over on flat tarmac on its tires alone (real
-// cars don't either: untripped rollovers are an SUV's); the game's tarmac grip is scaled up ~2x for steering and that part
-// is not allowed to lift the car. On loose ground the tire is already at its own friction (vehicle.js SOFT), and the soil a
-// sideways slide digs into (vehicle.js plow) adds a load the friction does not cap: the soil trip, the way most real
-// rollovers start. Landing back on four wheels ends the roll (the suspension and tires take the energy).
+// A: the tires' sideways force can only overturn the car with what a real tire has on that ground. [roll] Every car carries
+// its real peak tire friction (cars.js S.tireMu: the compound's, ~1.0 for a street radial, 0.85 for a kei truck's LT tires,
+// 1.5 for slicks) and the game's steering grip (~1.5x real) is scaled back to it (S.rollK), so a slide (past the tires'
+// peak) pushes less than a gripping corner. Downforce loads the tires and holds the body down alike (it acts between the
+// wheels), so it raises the cap and the restoring moment together. On loose ground the tire is already at its own
+// friction (vehicle.js SOFT), and the soil a sideways slide digs into (vehicle.js plow) adds a load the friction does not
+// cap: the soil trip, the way most real rollovers start.
 //
-// Over: a rigid box (the car's length and width, 0.12 m to 1.35 m above the ground) with its real mass and inertia, under
-// gravity, its eight corners pressed against the ground by a stiff damped contact with sliding friction (0.5). It tumbles,
-// slides and comes to rest; then (still for 1 s, or 6 s at most) the game puts the car back on the course (respawn.js).
+// [roll] Before a wheel lifts, the body rolls on its springs: a second degree of freedom, the sprung roll angle (ps, same
+// sign as phi) about the roll axis (the roll center hrc = h - e above the ground, e the roll arm), with the suspension's
+// roll stiffness and damping and the body's real roll inertia:
+//   Is ps'' = e A cos ps + g_n e sin ps - Kphi ps - C ps'          (per unit mass)
+// Kphi comes from the car's roll gradient (S.rollGain, rad per m/s^2: ~3.8 deg/g on a sports car, ~7 on a kei truck, ~9 on
+// a motorhome) and C from its roll damping ratio (S.rollZeta, 0.5 by default: dampers, bushings and the tires' own damping). The moment the ground must carry across the axles is
+// hrc A + Kphi ps + C ps'; the inside wheels lift when it passes the weight's g_n t/2. In a steady turn that is the static
+// criterion with the center of mass shifted out by the lean, A / g = (t/2) / (h + e ps / (A / g)); in a step or a
+// reversal (a flick, a slide that bites, a fishhook) the springs overshoot and lift the wheels below it: the dynamic
+// rollover of tall, softly sprung vehicles. A low, stiff car has a tip threshold far above what any tire can give.
+// When the wheels leave the ground the body's roll momentum about the contact line carries into phi.
+//
+// Over: a rigid box (the car's length and width, from its ground clearance to its roof [roll]) with its real mass and
+// inertia, under gravity, its eight corners pressed against the ground by a stiff damped contact with sliding friction
+// (0.5). It tumbles, slides and comes to rest; then (still for 1 s, or 6 s at most) the game puts the car back on the
+// course (respawn.js).
 const G = 9.81, ROOF = 1.35, FLOOR = 0.12, BODY_MU = 0.5;
 const SOFT_MU = { dirt: 0.62, grass: 0.5, sand: 0.42, snow: 0.28 }, TARMAC_MU = 1.0;   // a real tire's friction (vehicle.js SOFT; tarmac ~1)
 
-export function makeRoll() { return { phi: 0, w: 0, bg: null, bgd: 0, bgdd: 0, tumble: null, rolled: false, done: false, land: 0 }; }
+export function makeRoll() { return { phi: 0, w: 0, ps: 0, pw: 0, bg: null, bgd: 0, bgdd: 0, tumble: null, rolled: false, done: false, land: 0 }; }
+
+// [roll] the car's roll geometry and suspension, per unit mass (see the header): h, t2, the box (floor, roof), the roll arm
+// e and roll center hrc, the body's roll radius of gyration (rg2), the roll inertia about the contact line (Ip) and the
+// roll axis (Is), the roll stiffness Kphi and damping C
+export function rollGeo(S) {
+  const h = S.cgH ?? 0.47, t2 = S.track / 2, W = S.width || S.track + 0.3;
+  const floor = Math.min(0.3, S.clear ?? FLOOR), roof = Math.max(floor + 0.5, Math.min(S.height || ROOF, 0.5 + 2 * h));   // (a wing, a roof rack or a truck's stacks are not body)
+  const Hb = roof - floor, rg2 = (W * W + Hb * Hb) / 12, e = Math.min(h - 0.03, S.rollArm ?? 0.8 * h), hrc = h - e;
+  const k = Math.max(0.004, (S.rollGain ?? 0.0068) * G);          // roll gradient, rad per g
+  const Ks = G * e / k, Kphi = Ks + G * e, Is = rg2 + e * e;      // (Kphi - g e: the net stiffness against the lean, which sets k)
+  const C = 2 * (S.rollZeta ?? 0.5) * Math.sqrt(Ks * Is);
+  return { h, t2, floor, roof, rg2, e, hrc, k, Kphi, Is, C, Ip: rg2 + t2 * t2 + h * h };
+}
+// [roll] static stability: SSF = t / 2h, and the steady lateral load (g) at which the inside wheels lift once the body has
+// leaned on its springs (the center of mass shifted out by e ps): A (hrc + e / (1 - g e / Kphi)) = g t/2
+export function tipG(S) { const P = rollGeo(S); return (P.t2 + (S.riderLean || 0)) / (P.hrc + P.e / (1 - G * P.e / P.Kphi)); }
+export const ssf = (S) => S.track / 2 / (S.cgH ?? 0.47);
 
 // before the vehicle step: the ground's roll angle under the wheels (+ = right side higher) and its rate / acceleration
 // (low-passed over 30 ms: wheel-height noise must not rattle the body)
@@ -41,48 +72,62 @@ export function preStep(R, v, wy, dt) {
 // after the vehicle step (or instead of it while tumbling). groundAt(x, z) -> height.
 export function postStep(R, v, groundAt, dt, airborne = false) {
   if (R.tumble) { stepTumble(R, v, groundAt, dt); return; }
-  const S = v.S, h = S.cgH ?? 0.47, t2 = S.track / 2, m = S.mass;
-  const Ip = m * ((S.width * S.width + ROOF * ROOF) / 12 + t2 * t2 + h * h);   // roll inertia about the contact line
-  const gn = G * (v.gLoad ?? 1);
+  const S = v.S, P = rollGeo(S), h = P.h, t2 = P.t2, Ip = P.Ip;
+  R.ps = R.ps || 0; R.pw = R.pw || 0;
+  const gn = G * (v.gLoad ?? 1), speed = v.speed ?? Math.hypot(v.vx, v.vz);
+  const gE = gn + 0.6 * (S.clA || 0) * speed * speed / S.mass;   // [roll] gravity plus downforce, per unit mass: what holds the body down (and what the tires can push with)
   // in the air the body keeps its roll rate; rolled past the tip in the air, the tumble starts where the car is (its height,
   // its sink rate and pitch from game.js's air model), not on the ground under it   [axlefix]
-  if (airborne) { R.phi += R.w * dt; if (Math.abs(R.phi) > tipAngle(S)) { const a = typeof airborne === 'object' ? airborne : null; startTumble(R, v, a ? { y: a.y, vy: a.vy, pitch: a.pa, pw: a.pw } : {}); } return; }
-  trip(R, v, groundAt, Ip, h);
-  // the sideways load toward the right wheels: the tires' part held to a real tire's friction on that ground, plus the soil
-  let mu = 0; for (let i = 0; i < 4; i++) mu += SOFT_MU[v.surf[i]] ?? TARMAC_MU; mu /= 4;
-  // [fun] a car with its real tire friction (S.tireMu, cars.js rollK) tips on what its tires really carry: the tarmac part of the
-  // sideways load scaled back from the game's steering grip to real, and that friction as the cap (a quad's knobblies ~0.85, a
-  // truck's ~0.75, a kart's slicks ~1.5). A gripping corner at the limit loads it to tireMu; a slide, past the tires' peak, less.
-  if (S.rollK) { let n = 0; for (let i = 0; i < 4; i++) if (!SOFT_MU[v.surf[i]]) n++; mu += n / 4 * (S.tireMu - TARMAC_MU); }
-  const ay0 = (v.ayRaw ?? v.ayF ?? 0) - (v.plowAy || 0), ayT = S.rollK ? ay0 * (1 - (1 - S.rollK) * tarmacShare(v)) : ay0;
-  const plow = v.plowAy || 0, tire = Math.max(-mu * gn, Math.min(mu * gn, ayT)), AR = -(tire + plow);
-  // [fun2] a tall, softly sprung body leans out on its springs before a wheel lifts, carrying its center of mass toward the
-  // outside wheels (S.rollShift, m per g of sideways load: an RV's ~0.14): what lets a motorhome roll in a hard turn on flat road
-  const sh = S.rollShift ? S.rollShift * Math.min(1.2, Math.abs(AR) / G) : 0;
-  const mom = (A, ph) => (A * (h * Math.cos(ph) + t2 * Math.sin(ph)) - gn * ((t2 - sh) * Math.cos(ph) - h * Math.sin(ph))) * m / Ip;   // tipping toward the pivot side
+  if (airborne) { R.phi += R.w * dt; if (Math.abs(R.phi) > tipAngle(S, R)) { const a = typeof airborne === 'object' ? airborne : null; startTumble(R, v, a ? { y: a.y, vy: a.vy, pitch: a.pa, pw: a.pw } : {}); } return; }
+  trip(R, v, groundAt, P);
+  // the sideways load toward the right wheels: the tires' part held to a real tire's friction on that ground, plus the soil.
+  // [roll] (every car: the tarmac part of the game's steering grip scaled back to the car's real tire, S.rollK, and that
+  // friction as the cap; was only the FUN cars, the rest capped at 1 g)
+  const tMu = S.tireMu ?? TARMAC_MU, rK = S.rollK ?? 1;
+  let mu = 0; for (let i = 0; i < 4; i++) mu += SOFT_MU[v.surf[i]] ?? tMu; mu /= 4;
+  const ay0 = (v.ayRaw ?? v.ayF ?? 0) - (v.plowAy || 0), ayT = ay0 * (1 - (1 - rK) * tarmacShare(v));
+  const plow = v.plowAy || 0, tire = Math.max(-mu * gE, Math.min(mu * gE, ayT)), AR = -(tire + plow);
+  R.AR = AR; R.gE = gE;   // (rigs)
+  // tipping toward the pivot side, per unit mass over Ip; sh: the center of mass already shifted toward the pivot by the lean
+  const mom = (A, ph, sh) => (A * (h * Math.cos(ph) + t2 * Math.sin(ph)) - gE * ((t2 - sh) * Math.cos(ph) - h * Math.sin(ph))) / Ip;
   // [flip3] the ground rolls the body through the tires and springs (a ~2 Hz roll mode), so bumps are
   // and capped; on four wheels only a real ground roll (a ridge or ditch edge crossed, > 0.35 rad/s) can start a wheel lift:
   // tarmac ripples under a car cornering hard lifted a wheel step by step and rolled it over on flat road
   const ground = Math.max(-30, Math.min(30, R.bgdd));   // the ground's roll acceleration: the body, not held by it, keeps its own (+ phi as the right side rises)
   if (R.phi === 0) {
-    const gs = Math.abs(R.bgd) > 0.35 ? ground : 0, aR = mom(AR, 0) + gs, aL = -mom(-AR, 0) + gs;
-    if (aR > 0) { R.phi = 1e-6; R.w = Math.max(R.w, 0); } else if (aL < 0) { R.phi = -1e-6; R.w = Math.min(R.w, 0); } else { R.w = 0; return; }
+    // [roll] on four wheels: the body rolls on its springs; the moment across the axles decides whether the inside wheels lift
+    const ps = R.ps, acc = (P.e * AR * Math.cos(ps) + gE * P.e * Math.sin(ps) - P.Kphi * ps - P.C * R.pw) / P.Is;
+    R.pw += acc * dt; R.ps += R.pw * dt;
+    const Mt = P.hrc * AR + P.Kphi * R.ps + P.C * R.pw, Mr = gE * (t2 + lean(S, AR));
+    const gs = Math.abs(R.bgd) > 0.35 ? ground : 0, aR = (Mt - Mr) / Ip + gs, aL = (-Mt - Mr) / Ip - gs;
+    const sg = aR > 0 ? 1 : aL > 0 ? -1 : 0;
+    if (!sg) { R.w = 0; return; }
+    // the wheels leave the ground: the body's roll momentum about the contact line (its spin, and its center of mass
+    // moving out at e ps') carries on as the roll about that line; the springs stay where they are while it is up
+    R.phi = sg * 1e-6; R.w = sg * Math.max(0, sg * R.pw * (P.rg2 + P.e * h) / Ip, sg * R.w); R.pw = 0;
   }
-  const sg = Math.sign(R.phi), acc = (sg > 0 ? mom(AR, R.phi) : -mom(-AR, -R.phi)) + ground;
+  const sg = Math.sign(R.phi), sh = sg * P.e * Math.sin(R.ps) - lean(S, AR), acc = (sg > 0 ? mom(AR, R.phi, sh) : -mom(-AR, -R.phi, sh)) + ground;
   R.w += acc * dt; R.phi += R.w * dt;
-  if (R.phi * sg <= 0) { R.land = Math.max(R.land, Math.abs(R.w)); R.phi = 0; R.w = 0; return; }   // back on four wheels
-  if (Math.abs(R.phi) > tipAngle(S)) startTumble(R, v);
+  if (R.phi * sg <= 0) { R.land = Math.max(R.land, Math.abs(R.w)); R.phi = 0; R.w = 0; return; }   // back on four wheels (the tires and springs take the energy)
+  if (Math.abs(R.phi) > tipAngle(S, R)) startTumble(R, v);
 }
+// [roll] a rider who hangs off the inside (the quad's: S.riderLean, m the center of mass moves in at ~0.5 g and up), as a real
+// ATV rider is taught to: it widens the base the weight stands on
+const lean = (S, AR) => (S.riderLean || 0) * Math.min(1, Math.abs(AR) / (0.5 * G));
 const tarmacShare = (v) => { let n = 0; for (let i = 0; i < 4; i++) if (!SOFT_MU[v.surf[i]]) n++; return n / 4; };
-export const tipAngle = (S) => Math.atan((S.track / 2) / (S.cgH ?? 0.47));
+// past this roll off the ground the center of mass is over the contact line ([roll] less the lean on the springs)
+export const tipAngle = (S, R = null) => { const h = S.cgH ?? 0.47, sh = R && R.phi ? Math.sign(R.phi) * rollGeo(S).e * Math.sin(R.ps || 0) : 0; return Math.atan((S.track / 2 - Math.max(0, sh)) / h); };
 
 // a curb trip: the leading side's wheels, sliding sideways, meet a step in the ground (a curb, a rut's wall, a ditch's far
 // edge) higher than a tire can roll up sideways (TRIP_H, ~12 cm: a quarter of the wheel's radius; a slope it climbs). The
-// rim stops that side's sideways motion (a share TRIP_K of it; the tire and the soil give a little) in an instant: the
-// impulse at the ground slows the car sideways and spins the body about that side's contact line, J h / Ip. The classic
-// tripped rollover: past ~15-25 km/h sideways a car goes over (the energy to lift its center of mass over the line).
+// rim stops that side's sideways motion in an instant (the tire's sidewall and the soil give a little: TRIP_K of the
+// sliding speed is caught). [roll] The curb pushes on the tire's side, from the ground to the curb's top (its resultant at
+// about half the step, yc), so the impulse spins the body about the struck edge with the arm h - yc, not h: angular
+// momentum about the edge, m v (h - yc) = I_edge w. A tall car (a kei truck, ~18 km/h sideways) goes over, a sedan at
+// ~30-35 km/h, while a car whose center of mass is barely above the curb (a formula car, a prototype) mostly stops or
+// skips sideways: the classic tripped rollover (NHTSA's critical sliding velocity, ~15-25 mph for passenger cars).
 const TRIP_H = 0.12, TRIP_K = 0.8;
-function trip(R, v, groundAt, Ip, h) {
+function trip(R, v, groundAt, P) {
   R.tripT = Math.max(0, (R.tripT || 0) - 1 / 240);
   const vl = v.vlat || 0; if (Math.abs(vl) < 2 || R.tripT > 0) return;
   const side = Math.sign(vl), sh = Math.sin(v.h), ch = Math.cos(v.h), rx = -ch, rz = sh;   // + vl = moving right
@@ -93,11 +138,11 @@ function trip(R, v, groundAt, Ip, h) {
     // spike (a seam, a surface lookup snapping to another strip, a decal's edge) used to trip a smooth slide over
     const y2 = groundAt(px + rx * side * 0.3, pz + rz * side * 0.3), yb = groundAt(px - rx * side * 0.15, pz - rz * side * 0.15);
     if (y1 - y0 > TRIP_H && y1 - y0 < 0.45 && y2 - y0 > TRIP_H && Math.abs(y0 - yb) < 0.05) {   // [axlefix] a curb or a rut, not a wall (a wall is a collider: barriers and faces push, they never trip)
-      const dv = TRIP_K * vl;                                     // the sideways speed the rim takes out
+      const vc = TRIP_K * vl, arm = Math.max(0, P.h - 0.5 * Math.min(y1 - y0, v.S.wheelR || 0.33)), Ie = P.rg2 + P.t2 * P.t2 + arm * arm;
+      const dw = vc * arm / Ie, dv = vc - dw * arm;                 // about that side's edge: + phi lifts the left side (tipping right); the center of mass keeps w x arm sideways
       v.vx -= dv * rx; v.vz -= dv * rz;                            // (car frame right = (rx, rz))
-      const dw = v.S.mass * dv * h / Ip;                            // about that side's contact line: + phi lifts the left side (tipping right)
-      R.w += dw; if (R.phi === 0) R.phi = Math.sign(dw) * 1e-6;
-      R.tripT = 0.3; R.tripHit = Math.abs(dv); v.hardHit && v.hardHit(Math.abs(dv));
+      R.w += dw; if (R.phi === 0) { R.phi = Math.sign(dw) * 1e-6; R.pw = 0; }   // (the body's spin, carried on as the roll about the contact line)
+      R.tripT = 0.3; R.tripHit = Math.abs(vc); v.hardHit && v.hardHit(Math.abs(dv));
       return;
     }
   }
@@ -109,14 +154,15 @@ export function startTumble(R, v, o = {}) {
   const S = v.S, h = S.cgH ?? 0.47, sh = Math.sin(v.h), ch = Math.cos(v.h);
   let f = [sh, 0, ch], up = [0, 1, 0], r = [-ch, 0, sh];
   const pitch = o.pitch ?? Math.atan(v.slopeF || 0); { const c = Math.cos(pitch), s = Math.sin(pitch); const f2 = add(scale(f, c), scale(up, s)); up = add(scale(up, c), scale(f, -s)); f = f2; }
-  const roll = -(R.bg || 0) + R.phi; { const c = Math.cos(roll), s = Math.sin(roll); const u2 = add(scale(up, c), scale(r, s)); r = add(scale(r, c), scale(up, -s)); up = u2; }
+  const roll = -(R.bg || 0) + R.phi + (R.ps || 0); {   // ([roll] with the body's lean on its springs)
+  const c = Math.cos(roll), s = Math.sin(roll); const u2 = add(scale(up, c), scale(r, s)); r = add(scale(r, c), scale(up, -s)); up = u2; }
   // the center of mass: above the pivot line's middle by its arm, or simply h along the body's up from the ground
   const y0 = (v.groundY ?? v.y ?? 0);
   const c = [v.x, (o.y ?? y0) + h * Math.cos(R.phi) + (S.track / 2) * Math.abs(Math.sin(R.phi)), v.z];
   const w = add(add(scale(f, R.w + (-(R.bgd || 0))), [0, v.r || 0, 0]), scale(r, o.pw ?? 0));   // (pitch rate about the right axis: + nose up)
-  const m = S.mass, L = S.length || 4.4, W = S.width || 1.8, Hb = ROOF - FLOOR;
+  const P = rollGeo(S), m = S.mass, L = S.length || 4.4, W = S.width || 1.8, Hb = P.roof - P.floor;   // [roll] the car's own box
   R.tumble = { c, vel: [v.vx, o.vy ?? 0, v.vz], w, M: [f, up, r], m, I: [m * (W * W + Hb * Hb) / 12, v.Iz || m * (L * L + W * W) / 12, m * (L * L + Hb * Hb) / 12],
-    ext: [L / 2, -(h - FLOOR), ROOF - h, W / 2], still: 0, t: 0, k: m * G / (4 * 0.025) };
+    ext: [L / 2, -(h - P.floor), P.roof - h, W / 2], still: 0, t: 0, k: m * G / (4 * 0.025) };
   R.rolled = true;
 }
 function stepTumble(R, v, groundAt, dt) {

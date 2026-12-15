@@ -148,7 +148,7 @@ try {
     const nMods = await p.evaluate(() => Object.keys(window.__game.career.installed('ae86')).length);   // (the SR20 swap makes the turbo kit unfit: it comes off)
     const play = await p.$('.ms-hear'); if (play) { await play.click(); await p.waitForTimeout(400); }
     const rev = await p.evaluate(() => !!window.__game._rev); ok(!!play && rev, 'shop: the HEAR button starts the sound preview (muted)');
-    await p.waitForTimeout(3800); ok(!(await p.evaluate(() => !!window.__game._rev)), 'shop: the preview ends and the car voice is restored');
+    await p.waitForTimeout(6600); ok(!(await p.evaluate(() => !!window.__game._rev)), 'shop: the preview ends and the car voice is restored');
     // [modshop] the EXHAUST row: each choice's HEAR plays its exhaust level (career.js exhaustOf), fitting one plays it too
     const exh = await p.evaluate(async () => { const out = {}; document.querySelector('.ms-row[data-row="exhaust"]').click(); await new Promise((r) => setTimeout(r, 400));
       for (const [opt, want] of [['x1', 'catback'], ['x2', 'ti'], ['x3', 'straight']]) { const el = document.querySelector(`.ms-opt[data-opt="${opt}"]`); if (!el) { out[want] = 'missing'; continue; } const hb = el.querySelector('.ms-hear'); window.__game._revMod = null; hb && hb.click(); await new Promise((r) => setTimeout(r, 200)); out[want] = (window.__game._revMod || {}).exhaust || 'stock'; }
