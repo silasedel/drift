@@ -250,10 +250,13 @@ export class Scatter {
       // clustered far copy at ~12 %: full detail only from 60 m behind to 150 m ahead of the car
       let lods = src.lods, autoLod = false;
       if (!dist && lods && lods.length === 1 && lods[0].geometry && triCount(lods[0].geometry) > 2500) { lods = [lods[0], { geometry: clusterLod(lods[0].geometry, Math.max(300, triCount(lods[0].geometry) * 0.12)) }]; lodDist = Math.min(lodDist, 150); autoLod = true; }
+      // [perf2] a distance-picked rock scan (Mount Koora's 7k-triangle boulders) is full detail within 80 m, a clustered ~22 % copy beyond
+      const rockFar = dist && lods && lods.length === 1 && lods[0].geometry && triCount(lods[0].geometry) > 2000 && /rock|boulder|stone/i.test(mat.name || '') && !(mat.alphaTest > 0) ? Math.min(dist[1], 80) : 0;
+      if (rockFar) lods = [lods[0], { geometry: clusterLod(lods[0].geometry, triCount(lods[0].geometry) * 0.22) }];
       // [kperf] scatter.probeLod (a map's opt-in: NATURE[id].probeLod): a heavy distance-picked piece (Karst's banyans, 17k
       // triangles a crown) is seen by the car's reflection probe as a clustered copy at ~12 %, as the chunked ones above are
-      const probeGeo = dist && this.probeLod && lods && lods.length === 1 && lods[0].geometry && triCount(lods[0].geometry) > 2500 ? clusterLod(lods[0].geometry, Math.max(300, triCount(lods[0].geometry) * 0.12)) : null;
-      k = { id, lods, material: mat, chunks: Array.from({ length: this.nChunks }, () => ({ list: [], n: 0 })), cast, range, lodDist, back, dist, maxInst, autoLod, probeGeo };
+      const probeGeo = dist && this.probeLod !== false && lods && (lods.length === 1 || rockFar) && lods[0].geometry && triCount(lods[0].geometry) > 2500 ? clusterLod(lods[0].geometry, Math.max(300, triCount(lods[0].geometry) * 0.12)) : null;
+      k = { id, lods, material: mat, chunks: Array.from({ length: this.nChunks }, () => ({ list: [], n: 0 })), cast, range, lodDist, back, dist, maxInst, autoLod, probeGeo, rockFar };
       this.keys.set(id, k);
     }
     return k;
@@ -388,9 +391,9 @@ export class Scatter {
         m.count = 0; m.frustumCulled = false; m.castShadow = cast; m.receiveShadow = true;
         this.group.add(m); return m;
       };
-      const two = k.lods.length > 1 && k.lodDist < 1e8;
+      const two = k.lods.length > 1 && (k.lodDist < 1e8 || k.rockFar);
       k.mesh0 = mk(k.lods[0].geometry, k.cast);
-      k.mesh1 = two ? mk(k.lods[k.lods.length - 1].geometry, !!k.autoLod && k.cast) : null;   // [perf] the clustered far rocks still cast (cheap)
+      k.mesh1 = two ? mk(k.lods[k.lods.length - 1].geometry, !!(k.autoLod || k.rockFar) && k.cast) : null;   // [perf] the clustered far rocks still cast (cheap)
       if (two && k.autoLod) { k.meshP = mk(k.lods[1].geometry, false); k.meshP.userData.probeOnly = true; k.mesh0.userData.noProbe = true; }
       if (k.probeGeo && !k.meshP) { k.meshP = mk(k.probeGeo, false); k.meshP.userData.probeOnly = true; k.mesh0.userData.noProbe = true; }   // [kperf]   // [perf] the car probe sees the near ones as the far copy (reflect.js)
     }
@@ -422,17 +425,18 @@ export class Scatter {
       if (!k.mesh0) continue;
       if (!k.dist && !chunkChanged) continue;
       const c0 = Math.max(0, Math.floor((s - (k.back ?? 240)) / CHUNK)), c1 = Math.min(this.nChunks - 1, Math.floor((s + k.range) / CHUNK));
-      const nearC = k.mesh1 ? Math.floor((s + k.lodDist) / CHUNK) : 1e9, nearB = k.autoLod ? Math.floor((s - 60) / CHUNK) : -1e9;
+      const rf2 = k.rockFar ? k.rockFar * k.rockFar : 0;
+      const nearC = k.mesh1 && !rf2 ? Math.floor((s + k.lodDist) / CHUNK) : 1e9, nearB = k.autoLod ? Math.floor((s - 60) / CHUNK) : -1e9;
       const d0 = k.dist ? k.dist[0] * k.dist[0] : 0, d1 = k.dist ? k.dist[1] * k.dist[1] : 0, cap = k.mesh0.instanceMatrix.count;
       let n0 = 0, n1 = 0;
-      const put = (mesh, at, ch) => {
+      const put = (mesh, at, ch, r0 = d0, r1 = d1) => {
         const M = mesh.instanceMatrix.array, C = mesh.instanceColor.array, D = ch.data;
         let w = at;
         for (let i = 0; i < ch.n; i++) {
           const o = i * 19;
           if (w >= cap) break;
           if (k.dist) {
-            const dx = D[o + 12] - fx, dz = D[o + 14] - fz, dd = dx * dx + dz * dz; if (dd < d0 || dd > d1) continue;
+            const dx = D[o + 12] - fx, dz = D[o + 14] - fz, dd = dx * dx + dz * dz; if (dd < r0 || dd > r1) continue;
             if (W.on) { const vx = D[o + 12] - W.x, vz = D[o + 14] - W.z, v2 = vx * vx + vz * vz;
               if (v2 > near2 && vx * W.fx + vz * W.fz < cosW * Math.sqrt(v2)) { const tx = vx + W.sx, tz = vz + W.sz; if (tx * W.fx + tz * W.fz < cosW * Math.hypot(tx, tz)) continue; } }
           }
@@ -448,11 +452,12 @@ export class Scatter {
       for (let r2 = 0; r2 <= c1 - c0; r2++) for (const j of r2 ? [cc + r2, cc - r2] : [cc]) {
         if (j < c0 || j > c1) continue;
         const ch = k.chunks[j]; if (!ch.n) continue;
-        if (j <= nearC && j >= nearB) n0 += put(k.mesh0, n0, ch); else n1 += put(k.mesh1, n1, ch);
+        if (rf2) { n0 += put(k.mesh0, n0, ch, d0, rf2); n1 += put(k.mesh1, n1, ch, rf2, d1); }
+        else if (j <= nearC && j >= nearB) n0 += put(k.mesh0, n0, ch); else n1 += put(k.mesh1, n1, ch);
       }
-      if (tr.loop && !k.mesh1) for (const s2 of [s - tr.lapLength, s + tr.lapLength]) {   // [nat] closed lap: what lies just across the join is close by eye, a lap away by index
+      if (tr.loop && (!k.mesh1 || rf2)) for (const s2 of [s - tr.lapLength, s + tr.lapLength]) {   // [nat] closed lap: what lies just across the join is close by eye, a lap away by index
         const a0 = Math.max(0, Math.floor((s2 - (k.back ?? 240)) / CHUNK)), a1 = Math.min(this.nChunks - 1, Math.floor((s2 + k.range) / CHUNK));
-        for (let j = a0; j <= a1; j++) { if (j >= c0 && j <= c1) continue; const ch = k.chunks[j]; if (ch.n) n0 += put(k.mesh0, n0, ch); }
+        for (let j = a0; j <= a1; j++) { if (j >= c0 && j <= c1) continue; const ch = k.chunks[j]; if (ch.n && rf2) { n0 += put(k.mesh0, n0, ch, d0, rf2); n1 += put(k.mesh1, n1, ch, rf2, d1); } else if (ch.n) n0 += put(k.mesh0, n0, ch); }
       }
       k.mesh0.count = n0; k.mesh0.instanceMatrix.needsUpdate = true; k.mesh0.instanceColor.needsUpdate = true;
       if (k.meshP) { const P = k.meshP; P.instanceMatrix.array.set(k.mesh0.instanceMatrix.array.subarray(0, n0 * 16)); P.instanceColor.array.set(k.mesh0.instanceColor.array.subarray(0, n0 * 3)); P.count = n0; P.instanceMatrix.needsUpdate = true; P.instanceColor.needsUpdate = true; }

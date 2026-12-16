@@ -777,6 +777,7 @@ export class Game {
   toMenu() { this.applyDueTier(); this.state = 'menu'; this.run = null; this.hud.show(false); this.touch.show(false); document.body.classList.remove('ingame'); this.audio.suspend && this.audio.suspend(false); this.audio.pauseMusic && this.audio.pauseMusic(false); this.parkCar(); this.cam.init = false; this.saveSoon(); this.menus.showMain(); this.intro && this.intro.play('light'); }   // [intro] the light version
   halt() { this.halted = true; this.state = 'halted'; this.audio.suspend && this.audio.suspend(true); this.hud.show(false); this.touch.show(false); this.canvas.style.display = 'none'; }
   // [fin] after the finish: no throttle, clutch in, a light drag of the brake, the wheel left where it was at the line
+  isModded() { return !!(this.career && this.career.modded(this.save.car)); }   // [lbcar]
   coastDrive(R, inp) { if (R.finSteer == null) R.finSteer = clamp(inp.steer || 0, -1, 1) * 0.6; return { steer: R.finSteer, throttle: 0, brake: 0.12, handbrake: 0, clutch: true }; }
   finish() {
     const def = MAPS[this.mapId], sc = this.scoring, R = this.run; if (R.finished) return;
@@ -784,10 +785,10 @@ export class Game {
     if (R.circuit) { this.finishLaps(def, sc, R); return; }   // [lap]
     const lapBest = R.loop && !def.laps && R.laps.length ? Math.max(...R.laps.map((l) => l.score)) : null, score = lapBest ?? sc.score, t = def.targets || {};   // [lb] loop maps (ended from pause) score their best lap, like bests and the per-lap targets
     const stars = lapBest !== null ? (score >= t.gold ? 3 : score >= t.silver ? 2 : score >= t.bronze ? 1 : 0) : sc.stars(def.targets), prev = R.loop ? R.best0 : this.save.bests[this.mapId], isBest = !prev || score > prev.score;   // [lb]
-    if (isBest && !R.free && (!R.loop || def.laps)) this.save.bests[this.mapId] = { score: sc.score, stars, time: +sc.stats.time.toFixed(2) };   // [lb] loop bests are saved in lapDone()
+    if (isBest && !R.free && (!R.loop || def.laps)) this.save.bests[this.mapId] = { score: sc.score, stars, time: +sc.stats.time.toFixed(2), car: this.save.car, modded: this.isModded() };   // [lb] loop bests are saved in lapDone()
     this.saveSoon();
     const i = MAP_ORDER.indexOf(this.mapId);
-    this.results = { practice: !!R.free, map: this.mapId, mapName: def.name, car: this.save.car, score, laps: R.loop ? R.laps.slice() : undefined, best: prev ? prev.score : null, isBest, stars, targets: def.targets, time: sc.stats.time, longestChain: sc.stats.longestChain, bestAngle: Math.round(sc.stats.bestAngle), topSpeedKmh: Math.round(sc.stats.topSpeed), hits: sc.stats.hits, drifts: sc.stats.drifts, wallTaps: sc.stats.wallTaps, links: sc.stats.links, next: MAP_ORDER[i + 1] || null };   // [lb] score + laps
+    this.results = { practice: !!R.free, map: this.mapId, mapName: def.name, car: this.save.car, modded: this.isModded(), score, laps: R.loop ? R.laps.slice() : undefined, best: prev ? prev.score : null, isBest, stars, targets: def.targets, time: sc.stats.time, longestChain: sc.stats.longestChain, bestAngle: Math.round(sc.stats.bestAngle), topSpeedKmh: Math.round(sc.stats.topSpeed), hits: sc.stats.hits, drifts: sc.stats.drifts, wallTaps: sc.stats.wallTaps, links: sc.stats.links, next: MAP_ORDER[i + 1] || null };   // [lb] score + laps
     this.payRun(R.free ? null : driftPay(def, score, isBest));   // [career]
     this.audio.play('bank', { intensity: 1 }); this.hud.toast(R.free ? 'SESSION OVER' : 'RUN COMPLETE', R.free ? '' : score.toLocaleString('en-US') + ' PTS', 2.2);   // [lb] score ([ui] none on practice maps)
   }
@@ -797,7 +798,7 @@ export class Game {
     const times = R.laps.map((l) => l.time).filter((t) => t > 0), best = times.length ? Math.min(...times) : null, prev = R.lapBest0 ? R.lapBest0.time : null;
     const isBest = best !== null && (prev === null || best < prev), i = MAP_ORDER.indexOf(this.mapId);
     this.saveSoon();
-    this.results = { lapMode: true, practice: false, map: this.mapId, mapName: def.name, car: this.save.car, score: 0, bestLap: best, lastLap: times.length ? times[times.length - 1] : null, prevBestLap: prev, laps: R.laps.slice(), isBest, stars: 0, time: sc.stats.time, longestChain: sc.stats.longestChain, bestAngle: Math.round(sc.stats.bestAngle), topSpeedKmh: Math.round(sc.stats.topSpeed), hits: sc.stats.hits, drifts: sc.stats.drifts, wallTaps: sc.stats.wallTaps, links: sc.stats.links, next: MAP_ORDER[i + 1] || null };
+    this.results = { lapMode: true, practice: false, map: this.mapId, mapName: def.name, car: this.save.car, modded: this.isModded(), score: 0, bestLap: best, lastLap: times.length ? times[times.length - 1] : null, prevBestLap: prev, laps: R.laps.slice(), isBest, stars: 0, time: sc.stats.time, longestChain: sc.stats.longestChain, bestAngle: Math.round(sc.stats.bestAngle), topSpeedKmh: Math.round(sc.stats.topSpeed), hits: sc.stats.hits, drifts: sc.stats.drifts, wallTaps: sc.stats.wallTaps, links: sc.stats.links, next: MAP_ORDER[i + 1] || null };
     this.payRun(lapPay(this.mapId, times));   // [career] circuits pay by lap time against the targets, not by drift points
     this.audio.play('bank', { intensity: 1 }); this.hud.toast('SESSION OVER', best !== null ? 'BEST LAP ' + fmtLap(best) : '', 2.2);
   }

@@ -131,7 +131,7 @@ export async function dressCoast(level, A) {
   await instProp(level, A, 'flower_bush', grounds.flowers, { chunk: 300, far: 700, dither: [520, 690], cover: true });
   await instProp(level, A, 'rr_sage', grounds.sage, { chunk: 300, far: 600, dither: [450, 590], cover: true });
   await instProp(level, A, 'lighthouse', lighthouses, { chunk: 5000, far: 6000 });
-  const nS = await instProp(level, A, 'bush', shrubs, { chunk: 90, far: 900, dither: [700, 890], cover: true });   // [polishN] out to 900 m, dissolving from 700 m (was a hard edge at 300 m: the sage scrub popped in ahead), coverage mips
+  const nS = await instProp(level, A, 'bush', shrubs, { thin: [0.34, 1.55], lodDist: 100, chunk: 90, far: 900, dither: [700, 890], cover: true });   // [polishN] out to 900 m, dissolving from 700 m (was a hard edge at 300 m: the sage scrub popped in ahead), coverage mips
   // [assets] the fan palms are the HD Mexican fan palms (user downloads) at fuller crowns: tall Malibu robusta and the shorter one,
   // mixed per palm (same layout and heights as the old palm_fan: 19.5 m and 14 m models scaled to its 17 m)
   const pT = [], pS = []; palms.forEach((r, i) => { if (hash(i * 3.17 + 0.5) < 0.62) { r[4] *= 0.87; pT.push(r); } else { r[4] *= 1.2; pS.push(r); } });

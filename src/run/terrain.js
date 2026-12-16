@@ -1201,6 +1201,9 @@ export class Terrain {
     // [perf] the city ground too (Night City): the clipmap under the streets, lots and blocks was drawn first and shaded, then
     // overdrawn; drawn last it fails the depth test there. Same-page A/B at medium 1280x720: GPU 12.08 -> 11.29 ms, stills identical
     this.mesh.matrixAutoUpdate = true;
+    // [perf2] the car's reflection probe (a 192-256 px face) sees the ground as a clipmap of half the density over the same area
+    // (reflect.js layers: the full one is noProbe): 250k -> 65k triangles in every probe face
+    if (this.clipN % 4 === 0) { const p = this.probeMesh = new THREE.Mesh(buildClipGeometry(this.cell * 2, this.clipN / 2, this.clipLevels), mat); p.frustumCulled = false; p.receiveShadow = true; p.castShadow = false; p.renderOrder = this.mesh.renderOrder; p.name = 'terrain:probe'; p.userData.probeOnly = true; p.layers.set(8); this.mesh.userData.noProbe = true; this.mesh.add(p); }
     this.snap = this.cell * (1 << (this.clipLevels - 1));
   }
   update(camera, t = 0) {
@@ -1211,6 +1214,7 @@ export class Terrain {
   dispose() {
     for (const rt of [this.hRT, this.sRT, this.nRT, this.mRT, this.gRT]) rt && rt.dispose();
     if (this.layerArr) { this.layerArr.col.dispose(); this.layerArr.nrm.dispose(); this.layerArr = null; }
+    if (this.probeMesh) this.probeMesh.geometry.dispose();
     if (this.mesh) { this.mesh.geometry.dispose(); this.material.dispose(); }
     ATMOS.uniforms.uAtShadow.value.x = 0;
     this.heights = null; this.masks = null;

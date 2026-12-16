@@ -236,6 +236,7 @@ export function buildGrassField(level) {
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e7);
     const mesh = new THREE.Mesh(g, material(terrain, cfg, ring, last, TQ.fade));
     mesh.frustumCulled = false; mesh.castShadow = false; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.name = 'grassfield:' + k;
+    mesh.layers.set(5);   // [perf2] reflect.js FOLIAGE_LAYER: the main view only (its far-off bounds hid it from classify(): ~270k triangles in every car-probe face and wet-road mirror frame)
     group.add(mesh); meshes.push(mesh);
   });
   level.root.add(group);

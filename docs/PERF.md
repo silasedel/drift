@@ -574,3 +574,27 @@ the skip), the volumetric low cloud banks (~0.7 ms over), the banyans in the sha
 within the shadow box's reach) and the fern clumps in the main view. Each further cut changes the look (the rock's near
 copy out to 190 m, the cloud banks' 3 km reach, the banyans' mesh range and impostor hand-over, the ferns' 300 m reach, or a
 lower-poly banyan / fern asset), so they are left to the map's owner.
+
+## [perf2] Fewer triangles on every map, 2026-12-15
+
+Triangles a frame (main + probe / mask + shadow, thousands, medium, mean of three course points; draw calls unchanged):
+
+| map | before | after | map | before | after |
+|---|---|---|---|---|---|
+| Vineyard Hills | 8657 | 4457 | Harbor Yard | 2563 | 2259 |
+| Lone Star | 3165 | 2011 | Volcano Island | 4316 | 3773 |
+| Skyreach Circuit | 3222 | 2204 | Sakura Pass | 4107 | 3298 |
+| Mount Koora | 5114 | 3750 | Karst Peaks | 4218 | 3685 |
+| Coastal Cliffs | 3906 | 2914 | Red Rock | 3971 | 3460 |
+| Skyreach Valley | 2380 | 1822 | Highland Pass | 3477 | 2928 |
+| Glacier Pass | 2477 | 1905 | Proving Ground | 4328 | 3650 |
+| Airfield | 1928 | 1384 | Night City | 6142 | 5868 |
+
+- Car reflection probe: no blade grass, the ground as a half-density clipmap (`terrain:probe`), heavy scattered meshes as
+  their clustered copies on every map.
+- Car motion-blur mask: vertices welded at 7 mm (220k -> 138k triangles).
+- Vineyard: olive trunks in three steps (22 m, 120 m), near cypresses cast with their lighter version.
+- Coast: sage scrub past 100 m with a third of the cards, each larger (`thinCards`).
+- Water barriers and tire stacks: one mesh per neighborhood, so they are culled; Koora's boulders get a far version at 80 m.
+
+Stills before / after match (mean pixel difference 1-4 of 255, the moving clouds, smoke and wind).

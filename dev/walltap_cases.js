@@ -23,10 +23,11 @@ export const CASES = [
   { name: 'rear kiss 70', beta: 32, psi: 2, close: 1.0, kmh: 70, gap: 0.15, expect: 'tap' },
   { name: 'rear kiss 95', beta: 30, psi: 1.5, close: 1.4, kmh: 95, gap: 0.15, expect: 'tap' },
   { name: 'rear kiss 70, 50 deg', beta: 50, psi: 2, close: 1.0, kmh: 70, gap: 0.15, expect: 'tap' },
-  { name: 'rear too hard 60', beta: 32, psi: 6, close: 3.0, kmh: 60, gap: 0.2, expect: 'crash', why: 'TOO HARD' },
+  { name: 'rear firm 60', beta: 32, psi: 6, close: 3.0, kmh: 60, gap: 0.2, expect: 'tap' },   // [tap4] (was too hard)
+  { name: 'rear too hard 80', beta: 32, psi: 6, close: 4.6, kmh: 80, gap: 0.2, expect: 'crash', why: 'TOO HARD' },
   { name: 'rear too hard 95', beta: 30, psi: 5, close: 4.0, kmh: 95, gap: 0.2, expect: 'crash', why: 'TOO HARD' },
   { name: 'front hit 60', beta: 0, psi: 20, kmh: 60, gap: 0.4, nose: true, expect: 'crash', why: 'FRONT HIT' },
-  { name: 'front hit 25', beta: 0, psi: 10, kmh: 25, gap: 0.3, nose: true, expect: 'crash', why: 'FRONT HIT' },
+  { name: 'front hit 40', beta: 0, psi: 12, kmh: 40, gap: 0.3, nose: true, expect: 'crash', why: 'FRONT HIT' },
   { name: 'side swipe drifting 60', beta: 30, psi: 30, kmh: 60, gap: 0.3, flank: true, expect: 'crash' },
   { name: 'side scrape gripping 60', beta: 0, psi: 1.2, kmh: 60, gap: 0.1, nose: true, expect: 'scrape' },
   { name: 'side scrape gripping 100', beta: 0, psi: 0.6, kmh: 100, gap: 0.1, nose: true, expect: 'scrape' },

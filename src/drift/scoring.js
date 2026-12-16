@@ -16,7 +16,7 @@
 //            part at more than HARD_VN, or the contact took more than CRASH_LOSS of the speed (within ~0.3 s), or kicked the yaw rate by
 //            more than CRASH_YAW within ~0.15 s, or the car spun out before the event closed. Decided the moment it happens: the drift is
 //            lost and the HUD says why (CRASH · FRONT HIT / TOO HARD / LOST SPEED / SPUN OUT).
-//   WALL TAP only the rear 30 % touched (bumper, rear quarter), the car was drifting when it touched (angle, speed),
+//   WALL TAP the rear 30 % touched (bumper, rear quarter; the flank may brush too, no harder than the rear [tap4]), the car was drifting when it touched (angle, speed),
 //            at TAP_VN_MIN..HARD_VN m/s, for at most TAP_TIME in contact, keeping its speed (loss under TAP_LOSS) and its
 //            rotation (yaw kick under TAP_YAW). Decided when the event closes (EV_GAP after the last touch): WALL TAP +X,
 //            the drift goes on. (+X falls with each tap in one drift and needs fresh road: a repeat within 30 m is a
@@ -32,7 +32,7 @@
 //     the first lap, and the new-ground rule ([prog]) pays nothing for ground already covered;
 //   - weaving down a straight: TRANSITION needs both slides to really turn the car's course (a wiggle on a straight is
 //     not one), it is x2 once per drift (it never stacks), and straight-line sliding scores under half;
-//   - leaning on a wall: a WALL TAP needs a rear-only contact (a side-swipe of the whole flank is not one), real angle
+//   - leaning on a wall: a WALL TAP needs the rear to take the contact (a side-swipe of the whole flank is not one), real angle
 //     and speed, a short touch, pays less each time in one drift and needs fresh road between taps; a drift earns
 //     nothing while the body is against a wall ([tap]: it used to be lost as a WALL GRIND after ~0.4 s);
 //   - hard cornering without sliding: the slide has to be past the tires' grip angle.
@@ -43,6 +43,9 @@
 //                backwards and all the way round to facing forward again, still rolling, and carries on. 720 SPIN for two
 //                turns. [trick2] It has to be clean: a crash before it, during it or within SPIN_HOLD s of facing forward again and
 //                it never counted (it is announced and paid only once that time has passed with the car pointing forward).
+//                [trick3] And it has to be a drift all the way round: it starts from a running drift (SPIN_FROM s of it), the car
+//                stays over SPIN_V m/s, on the road and sliding through the whole turn (not over SPIN_GRACE s without), and
+//                the nose comes the full 360 degrees back to the direction of travel.
 //   REVERSE ENTRY  the "backwards entry" (Tanner Foust, Formula Drift): travelling backwards (over 135 deg) at speed for at
 //                least BACK_HELD s, then swung on round into a drift (or for BACK_T s and swung back the way it came).
 //                CLEAN when it never dropped under SPIN_CLEAN_V and drives out with at least half its entry speed. A rotation that passes backwards without holding it is a 360 SPIN.
@@ -66,19 +69,19 @@ const TAP_PTS = 400;
 // [trick] points (added to the drift) and limits
 export const TRICK = { SPIN: 2500, SPIN2: 6000, REVERSE: 1600, REVERSE_CLEAN: 2600, FEINT: 200, MANJI: 500, DIRT: 300,
   GAP: 60, SPIN_MIN: 4, SPIN_CLEAN_V: 7, SPIN_MAXT: 4.5, BACK_T: 0.4, BACK_HELD: 0.7,
-  SPIN_HOLD: 0.5, CRASH_CD: 1.5, FLICK_YAW: 14, FLICK_R: 0.75, FLICK_AGO: 1.2, FEINT_ANGLE: 30 };   // [score2] the first tap of a drift (then 400 / n)
+  SPIN_HOLD: 0.5, SPIN_FROM: 0.4, SPIN_V: 7, SPIN_GRACE: 0.15, CRASH_CD: 1.5, FLICK_YAW: 14, FLICK_R: 0.75, FLICK_AGO: 1.2, FEINT_ANGLE: 30 };   // [score2] the first tap of a drift (then 400 / n)
 // [tap] the contact verdict's bands (m/s are the touching point's speed into the wall, along its normal; see the header)
 export const TAP = {
-  HARD_VN: 2.55,   // [tap3] 2.25 -> 2.55     // tap ceiling = crash floor, every part
-  FRONT_VN: 1.15,   // [tap3] 1.0 -> 1.15    // the nose meets the wall harder than a brush: crash
+  HARD_VN: 3.8,    // [tap4] 2.55 -> 3.8     // tap ceiling = crash floor, every part
+  FRONT_VN: 1.6,   // [tap4] 1.15 -> 1.6    // the nose meets the wall harder than a brush: crash
   TAP_VN_MIN: 0.15,  // a tap is a real touch, not a resting one
-  TAP_TIME: 0.6,     // s in contact: longer is a wall ride (SCRAPE)   [tap2] 0.45 -> 0.6, a bit more generous
-  TAP_LOSS: 0.18, CRASH_LOSS: 0.3,   // [tap2] tap 0.10 -> 0.15   // share of the speed the contact took
-  TAP_YAW: 2.45, CRASH_YAW: 2.8,     // [tap2] tap 1.8 -> 2.2     // rad/s of yaw-rate change the contact caused within ~0.15 s (a clean tail tap kicks ~0.6 x its vn)
+  TAP_TIME: 0.9,     // s in contact: longer is a wall ride (SCRAPE)   [tap4] 0.6 -> 0.9
+  TAP_LOSS: 0.3, CRASH_LOSS: 0.42,   // [tap4] 0.18 / 0.3 -> 0.3 / 0.42   // share of the speed the contact took
+  TAP_YAW: 3.6, CRASH_YAW: 4.0,     // [tap4] 2.45 / 2.8 -> 3.6 / 4.0     // rad/s of yaw-rate change the contact caused within ~0.15 s (a clean tail tap kicks ~0.6 x its vn)
   RAW_CRASH: 1.5,    // a hit with no contact point (vehicle.hardHit: a swept push-back, a light pole)
   TAP_HOLD: 0.5,     // [tap2] s a tap waits before it pays: a crash inside it cancels the tap (never both)
   EV_GAP: 0.25,      // s: touches closer than this are one event; the verdict of a clean event comes this long after its last touch
-  TAP_ANGLE: 15, TAP_SPEED: 8,      // [tap2] 18 deg / 9 m/s -> 15 / 8      // degrees, m/s: drifting for real when it touched
+  TAP_ANGLE: 12, TAP_SPEED: 7,      // [tap4] 15 deg / 8 m/s -> 12 / 7      // degrees, m/s: drifting for real when it touched
 };
 
 export class Scoring {
@@ -171,7 +174,7 @@ export class Scoring {
     if (ev.gap >= T.EV_GAP) {   // closed
       if (!ev.verdict) {
         const P = ev.parts, loss = ev.loss / Math.max(1, ev.v0);
-        const tap = ev.drifting && P.rear !== undefined && P.side === undefined && P.front === undefined && ev.vn >= T.TAP_VN_MIN
+        const tap = ev.drifting && P.rear !== undefined && (P.side === undefined || P.side <= P.rear) && P.front === undefined && ev.vn >= T.TAP_VN_MIN
           && ev.touchT <= T.TAP_TIME && loss <= T.TAP_LOSS && ev.yaw <= T.TAP_YAW;
         this.judge(ev, tap ? 'tap' : 'scrape', '', v);
       }
@@ -290,10 +293,11 @@ export class Scoring {
     // the spin window: opens when a drift (or one just ended) goes past the drift range at speed
     this.crashAgo += dt;
     if (!this.spinW && this.crashAgo > T.CRASH_CD && ab > 105 * DEG && speed > 6 && (this.chain > 0 || this.driftAgo < 0.6) && ctx.onRoad >= 1) {
-      this.spinW = { t: 0, back: 0, v0: Math.max(speed, this.lastDriftV || speed), vmin: speed };
+      this.spinW = { t: 0, back: 0, from: this.driftAgo < 0.4 && this.driftTime >= T.SPIN_FROM, bad: 0, v0: Math.max(speed, this.lastDriftV || speed), vmin: speed };
     }
-    const W = this.spinW;
+    const W = this.spinW, lost = speed < T.SPIN_V || ctx.onRoad < 2 || !(v.slip[2] > 0.95 || v.slip[3] > 0.95);   // [trick3] not drifting right now
     if (W) {
+      W.bad = lost ? W.bad + dt : W.bad;
       W.t += dt; if (speed < W.vmin) W.vmin = speed; if (ab > 135 * DEG && speed > 6) W.back += dt;
       this.chainT = 1;   // held: neither banked nor lost while it is in progress
       if (speed < T.SPIN_MIN || W.t > T.SPIN_MAXT || ctx.onRoad === 0 && W.t > 0.7) { this.spinW = null; if (this.chain > 0) this.lose('SPIN · DRIFT LOST'); else this.chainT = 0; return; }
@@ -301,7 +305,8 @@ export class Scoring {
         this.spinW = null; const H = this.spinHold;
         const turns = Math.abs(Math.round(this.slipU / 360)), clean = W.vmin >= T.SPIN_CLEAN_V && speed >= 0.5 * W.v0;
         W.turns = turns; this.lastSpin = { turns, back: +W.back.toFixed(2), vmin: +(W.vmin * 3.6).toFixed(0), v0: +(W.v0 * 3.6).toFixed(0), out: +(speed * 3.6).toFixed(0), clean };   // (rigs read it)
-        if (turns >= 1 && (H || W.back < T.BACK_HELD)) this.spinHold = { t: T.SPIN_HOLD, age: 0, n: (H && H.dir === Math.sign(this.slipU) ? H.n : 0) + turns, dir: Math.sign(this.slipU) };   // [trick2] paid below, once it is clean
+        const dir = Math.sign(this.slipU), more = H && H.full && H.dir === dir;   // [trick3] straight on out of a full turn into the next
+        if (turns >= 1 && (H || W.back < T.BACK_HELD)) this.spinHold = (more || W.from) && W.bad + (more ? H.bad : 0) <= T.SPIN_GRACE ? { t: T.SPIN_HOLD, age: 0, n: (more ? H.n : 0) + turns, dir, full: false, bad: W.bad + (more ? H.bad : 0) } : null;   // [trick2] paid below, once it is clean
         else if (turns === 1) { if (this.trick(clean ? 'CLEAN REVERSE ENTRY' : 'REVERSE ENTRY', clean ? T.REVERSE_CLEAN : T.REVERSE, v)) S.reverses++; }   // held backwards, then swung on round
         else if (W.back >= T.BACK_T) { if (this.trick(clean ? 'CLEAN REVERSE ENTRY' : 'REVERSE ENTRY', clean ? T.REVERSE_CLEAN : T.REVERSE, v)) S.reverses++; }
         this.slipU = sl;
@@ -310,7 +315,14 @@ export class Scoring {
     // [trick2] a finished spin waits until the car has faced forward for SPIN_HOLD s without a crash; still turning the same
     // way into another one makes it a 720. A crash, or losing the drift, cancels it (judge(), lose()).
     const P = this.spinHold;
-    if (P && !this.spinW) { this.chainT = 1; P.age += dt; if (ab < 60 * DEG) P.t -= dt; if (P.t <= 0 || P.age > 2) this.paySpin(v); }
+    if (P && !this.spinW) {
+      this.chainT = 1; P.age += dt;
+      if (!P.full) {   // [trick3] the last part of the circle: still sliding until the nose points where the car is going
+        if (lost) P.bad += dt;
+        if (P.bad > T.SPIN_GRACE || P.age > 1.5) this.spinHold = null;
+        else if (ab < 60 * DEG && sl * P.dir > -5) P.full = true;
+      } else { if (ab < 60 * DEG) P.t -= dt; if (P.t <= 0 || P.age > 2.5) this.paySpin(v); }
+    }
     // the flick: remember the last moment the car was yawing hard while (nearly) straight, and which way
     // (per direction: the swing into the slide itself is a yaw too, the other way, and must not overwrite the flick's)
     // [trick2] a swing counts once it has turned the nose FLICK_YAW degrees in one go and peaked over FLICK_R: a lane change or

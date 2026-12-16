@@ -114,6 +114,7 @@ export async function buildDriftContent(level, progress) {
     for (const c of road.corners) { const side = c.dir === 'L' ? -1 : 1, i = c.apex; addCone(i * track.ds, side * (road.rw[i] - 0.35)); }
   }
   if (level.props) { buildTires(level); level.props.finalize(); }   // [props] tire stacks from the dressing; settle the bodies
+  try { if (level.road && level.road.buildDeckMargins) level.road.buildDeckMargins(); } catch (e) { console.warn('[float] deck margins skipped', e); }   // [float] the deck out to the barrier where nothing was drawn there
   try { cullInstanced(level); } catch (e) { console.warn('[perf] instanced culling skipped', e); }   // [perf] instanced sets outside a camera are skipped (instcull.js)
   try { await applyBakedGI(level); } catch (e) { console.warn('[gi] baked lighting skipped', e); }   // [gi] baked sky occlusion + bounce on the ground and the road (run/lightmap.js)
   progress(0.9, 'Warming tires');

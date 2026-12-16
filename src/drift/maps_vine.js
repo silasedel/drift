@@ -46,7 +46,8 @@ export function vineMap({ S, A, course, ends, terrain, common, sun, LEVELS, MAPS
       riverDepth: 0, tree: { thresh: 2, slopeMax: 0, line: 0 } },
     terrain: { ...terrain, margin: 560, fieldR: 760 },   // [vine2] fieldR 440 -> 760 (as Coastal Cliffs): where the valley field ended, ~440 m out all round, the far ground jumped up in a 45-69 deg ring wall 75-90 m high
     shadowExtent: 75,
-    road: { closureProps: false, barrier: 'guardrail', railOffset: 2.4, railMode: () => 'hide', shoulder: 'grass', centre: 'dash', lineColor: 0xe6e2d6, kerbs: false, cornerMaxR: 130,
+    road: { deckMargins: [[1168, 1276, -1], [1168, 1276, 1]],   // [float] dev/margin_scan.js
+      closureProps: false, barrier: 'guardrail', railOffset: 2.4, railMode: () => 'hide', shoulder: 'grass', centre: 'dash', lineColor: 0xe6e2d6, kerbs: false, cornerMaxR: 130,
       ...ends(PRE, POST), tex: { asphalt: 'asphalt', rail: 'metal_rail', concrete: 'concrete' },
       detail: 2, dust: [0.44, 0.37, 0.27] },   // [env2] anti-tiled asphalt + macro wear on the country road (the plain tile read as smooth CG plastic), pale clay dust at the edges, no altitude ash
     track: { stats: { km: 3.3, corners: 17 }, ds: 2, smooth: 16, lead: 40, tail: 60, start: { x: 0, z: 0, y: 60, heading: 10 },

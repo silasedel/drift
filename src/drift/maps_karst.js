@@ -59,7 +59,8 @@ export function defineKarst(MAPS) {
     biome: { ...base.biome, warp: 0.08, wallRough: 8, terraceH: 12, mtnAmp: 0, rimFar: 150, sea: null,
       side: { up: [-0.8, 0.6], rise: 0.62, fall: 1.15, crest: 240, floor: KARST_FLOOR, cut: 1.9, fill: 1.25, shoulder: 1.8, detail: 18, spur: 16, edge: 360, surface: karstSurface, vary: karstVerge, gallery: KARST_GALLERY, sky: KARST_SKY } },
     terrain: { cell: 1, margin: 520, fieldR: 440, smoothFar: 1 }, shadowExtent: 70,
-    road: { closureProps: false, barrier: 'guardrail', railOffset: 0.55, barrierShow: ['karst-drawn-by-dress'], shoulder: 'grass', centre: 'none', lineColor: 0xd8d4c4, kerbs: false, ...ends(PRE, POST),
+    road: { deckMargins: [[3836, 4094, -1], [4510, 4610, -1], [4912, 4942, -1], [6284, 6594, -1], [6904, 6946, -1], [8450, 8500, -1], [2166, 2174, 1], [2242, 2242, 1], [2610, 2612, 1], [2736, 2748, 1], [2900, 2982, 1], [4912, 4942, 1], [5376, 5386, 1], [5430, 5430, 1], [6904, 6950, 1], [7948, 7948, 1], [8450, 8500, 1], [9318, 9318, 1]],   // [float] dev/margin_scan.js
+      closureProps: false, barrier: 'guardrail', railOffset: 0.55, barrierShow: ['karst-drawn-by-dress'], shoulder: 'grass', centre: 'none', lineColor: 0xd8d4c4, kerbs: false, ...ends(PRE, POST),
       tex: { asphalt: 'asphalt_worn', rail: 'metal_rail', concrete: 'concrete' }, detail: 1,
       railMode: karstRail, drains: false, fallOff: true, railTidy: { minRun: 30, fillGap: 24, end: 6 } },
     track: { stats: { km: 9.48, corners: 58 }, ds: 2, smooth: 12, lead: 40, tail: 60, start: { x: 0, z: 0, y: 640, heading: -110 },

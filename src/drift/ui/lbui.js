@@ -16,6 +16,9 @@ const where = () => (lb.label ? ' · ' + lb.label : '');   // [lb2] '' online; T
 const same = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();   // [lb2] a player is one name, any case
 const dateOf = (iso) => { const t = Date.parse(iso); if (!t) return ''; const d = new Date(t); return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
 const carNameOf = (M, id) => { const c = M.cars().find((x) => x.id === id); return c ? c.name : String(id || ''); };
+// [lbcar] what the board stores for a run's car: its name, with (modded) after it when any part or tune is fitted
+const runCar = (M, id, modded) => { const n = id ? carNameOf(M, id) : ''; return n && modded ? n.slice(0, 31) + ' (modded)' : n.slice(0, 40); };
+const carHtml = (c) => esc(c || '').replace(/ \(modded\)$/, ' <u>(modded)</u>');
 // [lb3] a run's time: m:ss (the board ranks by score; the time sits beside it, quieter)
 const fmtRun = (t) => { t = Number(t); if (!(t > 0)) return ''; const m = Math.floor(t / 60), s = Math.floor(t - m * 60); return `${m}:${s < 10 ? '0' : ''}${s}`; };
 const refocus = (M) => { if (!M.focusEl || !M.focusEl.isConnected) M.focusAuto(); };
@@ -28,7 +31,7 @@ export function postRun(M, r) {
   const row = r.lapMode ? (r.bestLap > 0 ? { map: lapBoard(r.map), score: lapToScore(r.bestLap) } : null) : r.score > 0 ? { map: r.map, score: Math.round(r.score) } : null;
   if (!row) return;
   r._lbSent = true;
-  lb.submit({ ...row, name: c.name, car: carNameOf(M, r.car), time: r.lapMode ? 0 : r.time }).catch(() => { r._lbSent = false; });
+  lb.submit({ ...row, name: c.name, car: runCar(M, r.car, r.modded), time: r.lapMode ? 0 : r.time }).catch(() => { r._lbSent = false; });
 }
 
 /** results screen: fetch the map's top 5; if the run places, ask for a name, then show the board with the player's row lit */
@@ -45,7 +48,7 @@ export function resultsBoard(M, panel, r, before) {
   const me = () => cleanName(lb.lastName()).name;
   const head = () => `<div class="lbp-h">LEADERBOARD${where() ? `<em>${where().replace(' · ', '')}</em>` : ''}</div>`;
   const note = (t) => { box.innerHTML = head() + `<span class="lb-note">${esc(t)}</span>`; refocus(M); };
-  const rowHtml = (row, i, cls) => `<div class="lbp-r${cls ? ' ' + cls : ''}${row ? '' : ' empty'}"${row && row.car ? ` title="${esc(row.car + (dateOf(row.created_at) ? ' · ' + dateOf(row.created_at) : ''))}"` : ''}>${i < 3 ? medalHtml(i, 'lbp-m') : `<em>${i + 1}</em>`}<span>${row ? esc(row.name) : '—'}</span><i class="lbp-t">${row && !r.lapMode ? fmtRun(row.time) : ''}</i><b>${row ? val(row.score) : ''}</b></div>`;
+  const rowHtml = (row, i, cls) => `<div class="lbp-r${cls ? ' ' + cls : ''}${row ? '' : ' empty'}"${row && row.car ? ` title="${esc(row.car + (dateOf(row.created_at) ? ' · ' + dateOf(row.created_at) : ''))}"` : ''}>${i < 3 ? medalHtml(i, 'lbp-m') : `<em>${i + 1}</em>`}<span>${row ? esc(row.name) : '—'}${row && row.car ? `<small>${carHtml(row.car)}</small>` : ''}</span><i class="lbp-t">${row && !r.lapMode ? fmtRun(row.time) : ''}</i><b>${row ? val(row.score) : ''}</b></div>`;
   const rowsHtml = (list, mine) => pad10(list, TOP_RESULTS).map((row, i) => rowHtml(row, i, !row ? '' : i === mine ? 'new' : same(row.name, me()) ? 'mine' : '')).join('');
   const board = (list, mine = -1) => {
     if (!box.isConnected) return;
@@ -59,11 +62,11 @@ export function resultsBoard(M, panel, r, before) {
     // falls, as its own lit row; only past 10th place does it sit under the gap, with that real place
     let L = list, at = mine;
     if (at < 0) {
-      const sc = Math.round(r.score), row = { name: lb.lastName() || 'YOU', score: sc, car: '', created_at: '', time: r.time };
+      const sc = Math.round(r.score), row = { name: lb.lastName() || 'YOU', score: sc, car: runCar(M, r.car, r.modded), created_at: '', time: r.time };
       at = list.findIndex((x) => x.score < sc); if (at < 0) at = list.length;
       L = [...list.slice(0, at), row, ...list.slice(at)];
     }
-    const you = at >= TOP_RESULTS ? `<div class="lbp-gap"></div><div class="lbp-r new"><em>${at + 1 > RANKED ? '—' : at + 1}</em><span>${esc(L[at].name)}</span><i class="lbp-t">${r.lapMode ? '' : fmtRun(L[at].time)}</i><b>${val(L[at].score)}</b></div>` : '';
+    const you = at >= TOP_RESULTS ? `<div class="lbp-gap"></div><div class="lbp-r new"><em>${at + 1 > RANKED ? '—' : at + 1}</em><span>${esc(L[at].name)}${L[at].car ? `<small>${carHtml(L[at].car)}</small>` : ''}</span><i class="lbp-t">${r.lapMode ? '' : fmtRun(L[at].time)}</i><b>${val(L[at].score)}</b></div>` : '';
     box.innerHTML = head() + rowsHtml(L, at < TOP_RESULTS ? at : -1) + you;
     refocus(M);
   };
@@ -75,7 +78,7 @@ export function resultsBoard(M, panel, r, before) {
     const score = Math.round(r.score), name = cleanName(lb.lastName()).name, rank = list.filter((x) => x.score > score).length + 1;   // [lb4] every run ranks, the player's own others too
     if (rank <= RANKED && !r._lbSent) {
       r._lbSent = true;
-      try { await lb.submit({ map: r.map, name, score, car: carNameOf(M, r.car), time: r.lapMode ? 0 : r.time }); list = (await lb.top(r.map, RANKED).catch(() => null)) || [...list, { name, score, car: '' }].sort((a, b) => b.score - a.score); }
+      try { await lb.submit({ map: r.map, name, score, car: runCar(M, r.car, r.modded), time: r.lapMode ? 0 : r.time }); list = (await lb.top(r.map, RANKED).catch(() => null)) || [...list, { name, score, car: runCar(M, r.car, r.modded) }].sort((a, b) => b.score - a.score); }
       catch (e) { r._lbSent = false; }
     }
     const mine = list.findIndex((x) => same(x.name, name) && x.score === score);
@@ -85,7 +88,7 @@ export function resultsBoard(M, panel, r, before) {
     ranked(list, rank, mine);
   };
   { const nm = cleanName(lb.lastName()), b = !r.lapMode && M.g && M.g.save && M.g.save.bests && M.g.save.bests[r.map];   // [lbm] the personal best is on the board too
-    if (nm.ok && b && b.score > 0 && Math.round(b.score) !== Math.round(r.score)) lb.seed(r.map, nm.name, b.score, carNameOf(M, b.car)); }
+    if (nm.ok && b && b.score > 0 && Math.round(b.score) !== Math.round(r.score)) lb.seed(r.map, nm.name, b.score, runCar(M, b.car, b.modded)); }
   if (cleanName(lb.lastName()).ok) { auto(); return; }
   if (r._lb) { board(r._lb.list, r._lb.mine); return; }   // results shown again for the same run
   note('LOADING…');
@@ -122,7 +125,7 @@ export function resultsBoard(M, panel, r, before) {
       if (await lb.nameTaken(c.name)) { err.textContent = 'THAT NAME IS TAKEN. PICK ANOTHER.'; input.focus(); return; }   // [names]
       r._lbSent = true; send.disabled = skip.disabled = input.disabled = true; err.textContent = 'SENDING…';
       lb.rememberName(c.name);
-      const row = { map: r.map, name: c.name, score: Math.round(r.score), car: carNameOf(M, r.car) };
+      const row = { map: r.map, name: c.name, score: Math.round(r.score), car: runCar(M, r.car, r.modded) };
       try { await lb.submit(row); } catch (e) {
         r._lbSent = false; send.disabled = skip.disabled = input.disabled = false; form.style.display = '';   // auto-submit failed: show the form so it can be retried
         err.textContent = /HTTP|fetch|network|abort|Failed/i.test(String(e && e.message)) ? OFFLINE : String((e && e.message) || OFFLINE);
@@ -155,7 +158,7 @@ export function boardsPage(M) {
     card.innerHTML = `<div class="fm-card-h"><b>${esc(m.name)}</b><span>${esc(m.difficulty || '')}${m.loop ? (m.laps ? ` · ${m.laps} LAPS` : ' · BEST LAP') : ''}</span></div><div class="lb-note">LOADING…</div>`;
     lb.top(lap ? lapBoard(id) : id, TOP_PAGE).then((list) => {
       if (t !== token || !card.isConnected) return;
-      const rows = pad10(list, TOP_PAGE).map((row, i) => `<div class="lb-row${row && me && same(row.name, me) ? ' me' : ''}${row ? '' : ' empty'}">${i < 3 ? medalHtml(i, 'lb-m') : `<em>${i + 1}</em>`}<span class="n">${row ? esc(row.name) : '—'}</span><span class="c">${row ? esc(row.car || '') : ''}</span><span class="d">${row ? esc(dateOf(row.created_at)) : ''}</span><span class="t">${row && !lap ? fmtRun(row.time) : ''}</span><b>${!row ? '' : lap ? fmtLap(scoreToLap(row.score)) : num(row.score)}</b></div>`).join('');
+      const rows = pad10(list, TOP_PAGE).map((row, i) => `<div class="lb-row${row && me && same(row.name, me) ? ' me' : ''}${row ? '' : ' empty'}">${i < 3 ? medalHtml(i, 'lb-m') : `<em>${i + 1}</em>`}<span class="n">${row ? esc(row.name) : '—'}</span><span class="c">${row ? carHtml(row.car) : ''}</span><span class="d">${row ? esc(dateOf(row.created_at)) : ''}</span><span class="t">${row && !lap ? fmtRun(row.time) : ''}</span><b>${!row ? '' : lap ? fmtLap(scoreToLap(row.score)) : num(row.score)}</b></div>`).join('');
       card.querySelector('.lb-note').outerHTML = `<div class="lb-table"><div class="lb-row hd"><em>#</em><span class="n">NAME</span><span class="c">CAR</span><span class="d">DATE</span><span class="t">${lap ? '' : 'TIME'}</span><b>${lap ? 'LAP TIME' : 'SCORE'}</b></div>${rows}</div>`;   // all 10 places, empty ones dimmed
     }).catch(() => { if (t === token && card.isConnected) card.querySelector('.lb-note').textContent = OFFLINE; });
   };

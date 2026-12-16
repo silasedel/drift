@@ -84,5 +84,8 @@ export async function buildOverpasses(level, A) {
   const me = new THREE.Mesh(g, mat); me.castShadow = me.receiveShadow = true; me.name = 'isl5:decks'; grp.add(me);
   level.root.add(grp);
   // the deck is solid ground for a wheel that strays onto the shoulder strip (past it, the guardrail)
+  { const prev = road.opts.edgeY, out = road.railOff + 0.45;   // [float] (it was only said here: the wheels sank 0.3 m into the drawn strip)
+    const on = spans.map((S) => [(S.a - 5) * tr.ds, (S.b + 5) * tr.ds]);
+    road.opts.edgeY = (s, d, yRoad, ...r) => (d < out && on.some((o) => s >= o[0] && s <= o[1]) ? yRoad - 0.03 : prev ? prev(s, d, yRoad, ...r) : null); }
   return stats;
 }

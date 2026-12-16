@@ -510,14 +510,18 @@ function syncTires(b) {
 export function buildTires(level) {
   const W = level.props, L = W && W.tireSpawns; if (!L || !L.length) return 0;
   const part = L[0].part, total = L.reduce((a, o) => a + o.n, 0);
-  const im = new THREE.InstancedMesh(part.geometry, part.material, total); im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.name = 'props:tires';
+  // [perf2] one mesh per 60 m cell, each skipped where a camera or shadow map does not see it (instcull.js)
+  const cells = new Map(); for (const o of L) { const k = Math.floor(o.x / 60) + ',' + Math.floor(o.z / 60); (cells.get(k) || cells.set(k, []).get(k)).push(o); }
+  for (const list of cells.values()) {
+  const im = new THREE.InstancedMesh(part.geometry, part.material, list.reduce((a, o) => a + o.n, 0)); im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.name = 'props:tires';
   level.root.add(im);
   let i = 0;
-  for (const o of L) {
+  for (const o of list) {
     const H = o.H, slots = [];
     for (let k = 0; k < o.n; k++) slots.push({ i: i++, yaw: Math.random() * 6.283, ox: (Math.random() - 0.5) * 0.03, oz: (Math.random() - 0.5) * 0.03 });
     W.add({ kind: o.n > 1 ? 'stack' : 'tire', shape: 'circle', r: o.r || 0.33, cr: o.r || 0.33, hh: o.n * H / 2, chh: o.n * H / 2, cyl: true, x: o.x, y: o.y, z: o.z, yaw: o.yaw || 0, m: KINDS.tire.m * o.n, n: o.n, tH: H, slots, mesh: im, canFly: true, sync: syncTires });
   }
   im.computeBoundingSphere();
+  }
   return total;
 }

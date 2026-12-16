@@ -593,6 +593,8 @@ export class Career {
   state(id) { const B = this.creative ? this.save.creative.cars : this.save.career.cars; return B[id] || (B[id] = blank()); }
   peek(id) { const B = this.creative ? this.save.creative.cars : this.save.career.cars; return B[id] || null; }
   installed(id) { const s = this.peek(id); return (s && s.mods) || {}; }
+  /** [lbcar] any part fitted, or a tuning value changed: the leaderboard says (modded). Paint alone does not count */
+  modded(id) { const s = this.peek(id); return !!s && (Object.values(s.mods || {}).some(Boolean) || Object.values(s.tune || {}).some((v) => v != null)); }
   paint(id) { const s = this.peek(id); return (s && s.paint) || null; }
   ownsPart(id, part) { return this.creative || !!(this.save.career.cars[id] && this.save.career.cars[id].parts[part]); }
   ownsPaint(car, hex, finish) { if (this.creative) return true; const f = factoryPaint(car); if (paintKey(hex, finish) === paintKey(f.hex, f.finish)) return true; const s = this.save.career.cars[car.id]; return !!(s && s.paints[paintKey(hex, finish)]); }

@@ -29,7 +29,7 @@ export class Impacts {
     const L = this.level, out = [], skip = new Set();
     if (L.scatter && L.scatter.group) L.scatter.group.traverse((o) => skip.add(o));
     for (const m of L.postMeshes || []) skip.add(m);
-    if (this.blocks) skip.add(this.blocks.mesh);
+    if (this.blocks) for (const m of this.blocks.meshes) skip.add(m);
     L.root.traverse((o) => {
       if (!o.isInstancedMesh || skip.has(o) || o.userData.chunked) return;
       const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere();
@@ -182,17 +182,20 @@ export class Impacts {
     if (!list.length) return;
     const geo = waterBarrierGeometry(), tex = barrierTexture();
     const mat = new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: 0.55, metalness: 0, envMapIntensity: 0.8, side: THREE.DoubleSide });   // (double-sided: the hand-built parts light right whichever way they wind)
-    const im = new THREE.InstancedMesh(geo, mat, list.length); im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.name = 'impacts:water-barriers';
+    // [perf2] one mesh per row of up to 40 (a gap over 30 m starts a new one), each skipped where a camera or shadow map does not
+    // see it (instcull.js): all ~500 (600 triangles each) were drawn in every pass from anywhere on the lap
+    const rows = []; list.forEach((o, i) => { const r = rows[rows.length - 1], q = i && list[i - 1]; if (!r || r.length >= 40 || Math.hypot(o.x - q.x, o.z - q.z) > 30) rows.push([o]); else r.push(o); });
+    const meshes = rows.map((r) => { const im = new THREE.InstancedMesh(geo, mat, r.length); im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.name = 'impacts:water-barriers'; return im; });
+    const at = []; rows.forEach((r, k) => r.forEach((o, i) => at.push([meshes[k], i])));
     const RED = new THREE.Color(0xb8231b), WHITE = new THREE.Color(0xe9e6de), W = propsFor(this.level);
-    const sync = (b) => { this._blockMatrix(im, b); im.userData.dirty = true; };
+    const sync = (b) => { this._blockMatrix(b.mesh, b); b.mesh.userData.dirty = true; };
     const tick = (h, b) => { b.tw += (-60 * b.tilt - 7 * b.tw) * h; b.tilt += b.tw * h; if (Math.abs(b.tilt) < 0.003 && Math.abs(b.tw) < 0.02) { b.tilt = 0; b.tw = 0; return false; } return true; };   // rocks on its base and settles
     const onCarHit = (dv, b) => { if (dv > 1.5) { b.sq = Math.min(0.16, b.sq + dv * 0.012); b.tw += (dv * 0.25) * (Math.random() < 0.5 ? 1 : -1); b.dirt = Math.min(0.35, b.dirt + 0.08); this._blockColor(b); } };
     const onReset = (b) => { b.tilt = b.tw = 0; };
-    const items = list.map((o, i) => W.add({ kind: 'block', shape: 'box', hx: 0.74, hz: 0.3, hh: 0.5, i, x: o.x, y: o.y, z: o.z, yaw: o.yaw, tilt: 0, tw: 0, sq: 0, dirt: 0, col: (o.red ? RED : WHITE).clone().multiplyScalar(0.92 + Math.random() * 0.1), clampRoad: true, mesh: im, sync, tick, onCarHit, onReset }));
-    for (const it of items) { this._blockMatrix(im, it); im.setColorAt(it.i, it.col); }
-    im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true;
-    this.level.root.add(im);
-    this.blocks = { mesh: im, items };
+    const items = list.map((o, i) => W.add({ kind: 'block', shape: 'box', hx: 0.74, hz: 0.3, hh: 0.5, i: at[i][1], x: o.x, y: o.y, z: o.z, yaw: o.yaw, tilt: 0, tw: 0, sq: 0, dirt: 0, col: (o.red ? RED : WHITE).clone().multiplyScalar(0.92 + Math.random() * 0.1), clampRoad: true, mesh: at[i][0], sync, tick, onCarHit, onReset }));
+    for (const it of items) { this._blockMatrix(it.mesh, it); it.mesh.setColorAt(it.i, it.col); }
+    for (const im of meshes) { im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; this.level.root.add(im); }
+    this.blocks = { meshes, items };
   }
   _blockMatrix(im, it) {
     const y = it.cy !== undefined ? it.cy - it.hh : it.y;
@@ -201,7 +204,7 @@ export class Impacts {
   }
   // [props] the car against the barriers, tire stacks and cones: propphys.js (an impulse between the two masses)
   collideBlocks(v) { if (this.level.props) this.level.props.collideCar(v); }
-  _blockColor(it) { const im = this.blocks.mesh; _c.copy(it.col).multiplyScalar(1 - it.dirt); im.setColorAt(it.i, _c); im.instanceColor.needsUpdate = true; }
+  _blockColor(it) { const im = it.mesh; _c.copy(it.col).multiplyScalar(1 - it.dirt); im.setColorAt(it.i, _c); im.instanceColor.needsUpdate = true; }
 
   // ------------------------------------------------------------------ per frame
   update(dt) {

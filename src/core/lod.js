@@ -1,6 +1,20 @@
 // [perf] Level-of-detail helpers shared by the prop kit (src/drift/dress_kit.js) and the scatter (src/run/scatter.js).
 import * as THREE from 'three';
 
+/** [perf2] A far version of a card plant: keeps `keep` of its cards (connected pieces), each grown about its own center so the
+ *  plant keeps its bulk. For alpha-cut shrubs, where vertex clustering would tear the cards apart. */
+export function thinCards(geo, keep = 0.3, grow = 1.6) {
+  const P = geo.attributes.position, n = P.count, I = geo.index ? geo.index.array : Uint32Array.from({ length: n }, (_, i) => i), par = Int32Array.from({ length: n }, (_, i) => i);
+  const find = (i) => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; };
+  for (let t = 0; t < I.length; t += 3) { const a = find(I[t]); par[find(I[t + 1])] = a; par[find(I[t + 2])] = a; }
+  const cards = new Map(); for (let i = 0; i < n; i++) { const r = find(i); (cards.get(r) || cards.set(r, []).get(r)).push(i); }
+  if (cards.size < 8) return geo;
+  const g = geo.clone(), Q = g.attributes.position, on = new Uint8Array(n); let k = 0, acc = 0;
+  for (const v of cards.values()) { k++; acc += keep; if (acc < 1) continue; acc -= 1; let x = 0, y = 0, z = 0; for (const i of v) { x += P.getX(i) / v.length; y += P.getY(i) / v.length; z += P.getZ(i) / v.length; }
+    for (const i of v) { on[i] = 1; Q.setXYZ(i, x + (P.getX(i) - x) * grow, Math.max(0, y + (P.getY(i) - y) * grow), z + (P.getZ(i) - z) * grow); } }
+  const J = []; for (let t = 0; t < I.length; t += 3) if (on[I[t]]) J.push(I[t], I[t + 1], I[t + 2]);
+  g.setIndex(J); g.computeBoundingSphere(); return g;
+}
 export const triCount = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
 /** [perf] A cheap far version of a mesh by vertex clustering: vertices snap to a grid sized so about `target` triangles remain, each
  *  cell keeps the average position and normal (uv of its first vertex), triangles that collapse are dropped. Good enough for rocks and

@@ -1054,13 +1054,22 @@ export class Road {
     // [td] kerb: same cross-section as the mesh (ramps up from the tarmac, no step to trip on)
     const kw = this.kerbW[sd][i] + (this.kerbW[sd][i + 1] - this.kerbW[sd][i]) * f, d = at - rw, hasK = kw > 0.12;
     if (hasK && d <= kw) { out.y = yRoad + this.kerbY(d, kw); out.kind = 'kerb'; out.grip = GRIP.kerb * this.roadGrip; out.onRoad = true; return out; }
-    // shoulder: falls away to the ground over 1.6 m; on the high side of a cambered section it is the embankment top, in the plane of the road
-    const top = hasK ? this.kerbY(kw, kw) : 0, k = clamp((hasK ? d - kw : d) / 1.6, 0, 1);
+    // shoulder: falls away to the ground over 0.7 m; on the high side of a cambered section it is the embankment top, in the plane of the road
+    const top = hasK ? this.kerbY(kw, kw) : 0, k = clamp((hasK ? d - kw : d) / 0.7, 0, 1);   // [float] 0.7 m (was 1.6): the drawn ground stands ~0.25 m under the asphalt's edge there, and a wheel 0.3 m out hung 0.2 m over it
     // [damfix] edgeHang: a wheel out over a sheer edge (Sakura's dam crest) hangs (game.js: the car stands on the wheels still on
     // the edge until its middle goes over and it tips off), with no grip on nothing
-    if (this.opts.edgeY) { const e = this.opts.edgeY(out.s, d, yRoad, this.track, this.terrain, x, z); if (e !== null) { out.y = e; out.kind = 'concrete'; out.grip = GRIP.concrete * this.roadGrip; out.onRoad = false; if (this.opts.edgeHang && this.opts.edgeHang(out.s, d, yRoad, e)) { out.hole = true; out.grip = 0.02; } return out; } }   // [isl3] a map's own edge profile (the jetty's rounded deck edge)
-    const yT = this.terrain ? this.terrain.height(x, z) : yRoad, low = this.opts.fallOff && d > 2.2 ? yT : Math.max(yT, yRoad - 0.35), high = clamp((out.t * tb < 0 ? lift : 0) / 0.12, 0, 1);
-    out.y = yRoad + top * (1 - k) + (low + (yRoad - low) * high - yRoad) * k; out.kind = this.shoulderKind; out.grip = this.shoulderGrip; out.onRoad = false;
+    this._sd = sd; if (this.opts.edgeY) { const e = this.opts.edgeY(out.s, d, yRoad, this.track, this.terrain, x, z); if (e !== null) { out.y = e; out.kind = 'concrete'; out.grip = GRIP.concrete * this.roadGrip; out.onRoad = false; if (this.opts.edgeHang && this.opts.edgeHang(out.s, d, yRoad, e)) { out.hole = true; out.grip = 0.02; } return out; } }   // [isl3] a map's own edge profile (the jetty's rounded deck edge)
+    // [float] past the shoulder the ground is the drawn ground: the shelf (no lower than 0.35 m under the road) hands over to the
+    // terrain between 1.2 and 2.2 m, and on the high side of a cambered section the ground is the embankment as buildVerge()
+    // draws it: the road's plane to just past the barrier, then the batter down to the terrain. Both used to carry on for good:
+    // the plane on every banked bend's outside (12 m over the slope at 26 m out on Sakura Pass), the shelf on maps without
+    // fallOff (32 m over the Coast's cliff foot), and a car out there drove on nothing. holdGround: a map whose ground is its
+    // dressing, with the terrain pushed under it (Night City), keeps the shelf.
+    const yT = this.terrain ? this.terrain.height(x, z) : yRoad, shelf = Math.max(yT, yRoad - 0.35), far = this.terrain && !this.opts.holdGround ? clamp((d - 1.2) / 1, 0, 1) : 0;
+    const low = shelf + (yT - shelf) * far, high = out.t * tb < 0 ? clamp((lift - 0.01) / 0.04, 0, 1) : 0;   // (buildVerge draws from 0.015 m of lift)
+    let yV = yRoad;
+    if (high > 0 && this.terrain && !this.opts.holdGround) { const u = d - this.ro[i] - (this.opts.barrier === 'guardrail' ? 0.75 : 1); if (u > 0) yV = Math.max(low, yRoad - Math.abs(tb) * u - Math.min(u, 0.18) - Math.max(0, u - 0.18) / 0.8); }
+    out.y = yRoad + top * (1 - k) + (low + (yV - low) * high - yRoad) * k; out.kind = this.shoulderKind; out.grip = this.shoulderGrip; out.onRoad = false;
     if (this.lip && !hasK) { const u = (d - this.lip.at) / this.lip.w; if (u > 0 && u < 1 && this.lipOn(i, sd)) { out.y += this.lipY(u); out.kind = 'concrete'; out.grip = GRIP.concrete * this.roadGrip; } }   // [isl4] the edge lip
     return out;
   }
@@ -1106,6 +1115,35 @@ export class Road {
   deckEdge(s0, s1, tMax) {
     const prev = this.opts.edgeY, tr = this.track;
     this.opts.edgeY = (s, d, yRoad, trk, T, x, z) => (s >= s0 && s <= s1 && tr.val('rw', s) + d < tMax ? yRoad : prev ? prev(s, d, yRoad, trk, T, x, z) : null);
+  }
+  // [float] opts.deckMargins: [[s0, s1, side]] stretches where nothing was drawn between the asphalt and the barrier (a bridge or a
+  // road cut into a cliff whose ground lies far below: the guardrail's posts stood in the air and a wheel past the edge line rode
+  // on nothing; found by dev/margin_scan.js). A concrete deck edge fills it: flush with the road out to just past the barrier,
+  // with a fascia and a soffit, and it is the car's ground (deckEdge). Called after the dressing (world.js): the barrier lines are
+  // final by then.
+  buildDeckMargins() {
+    const L = this.opts.deckMargins; if (!L || !this.rails || !this.rails[0]) return 0;
+    const ds = this.ds, pos = [], uv = [], idx = [], p = {}, c = {}; let n = 0;
+    const edge = this.deckOut = [new Float32Array(this.n), new Float32Array(this.n)];
+    for (const [s0, s1, sd] of L) {
+      const k = sd < 0 ? 0 : 1, R = this.rails[k], i0 = Math.max(0, Math.round((s0 - 3) / ds)), i1 = Math.min(this.n - 1, Math.round((s1 + 3) / ds)); let prev = -1;
+      for (let i = i0; i <= i1; i++) {
+        this.pt(i, 0, 0, c); const rw = this.rw[i], drawn = this.railVis && this.railVis[k][i];
+        const t = Math.max(rw + 0.1, Math.min(rw + 4, Math.hypot(R[i * 2] - c.x, R[i * 2 + 1] - c.z) + (drawn ? 0.4 : 0.12))), a = pos.length / 3; edge[k][i] = t - rw;
+        let run = 0, lt = rw, ly = 0;
+        for (const [q, dy] of [[rw - 0.05, -0.012], [t, -0.012], [t, -0.5], [rw - 0.6, -0.62]]) { this.pt(i, sd * q, 0, p); run += Math.hypot(q - lt, dy - ly); lt = q; ly = dy; pos.push(p.x, p.y + dy, p.z); uv.push(i * ds / 3, run / 3); }
+        if (prev >= 0) for (let j = 0; j < 3; j++) { const v0 = prev + j, v1 = v0 + 1, v2 = a + j, v3 = v2 + 1; if (sd < 0) idx.push(v0, v2, v1, v1, v2, v3); else idx.push(v0, v1, v2, v1, v3, v2); }
+        prev = a;
+      }
+      n++;
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(pos.length).fill(1), 3)); g.setIndex(idx);
+    const flat = g.toNonIndexed(); flat.computeVertexNormals(); g.dispose();   // hard edges
+    const T = this.opts.tex || {}, m = this.deckMat || stdMat(T.concrete, { color: T.concrete ? 0xa8a59c : 0x8e8c86, roughness: T.concrete ? 1 : 0.88 }); if (!this.deckMat) m.side = THREE.DoubleSide;
+    const mesh = new THREE.Mesh(flat, m); mesh.receiveShadow = mesh.castShadow = true; mesh.name = 'deck-margin'; this.group.add(mesh); this.deckMesh = mesh;
+    const prevY = this.opts.edgeY; this.opts.edgeY = (s, d, yRoad, ...r) => { const i = Math.round(s / ds), k = this._sd ? 1 : 0; return i >= 0 && i < this.n && edge[k][i] > 0 && d < edge[k][i] ? yRoad : prevY ? prevY(s, d, yRoad, ...r) : null; };
+    return n;
   }
   // [td] closed circuits: fold a distance back into the lap once it is 8 m past the line (hysteresis, so it cannot flutter).
   // Returns s unchanged on an open road. Positions do not move when s wraps: the arrays overlap exactly.

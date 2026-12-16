@@ -12204,7 +12204,7 @@
    "credit": null,
    "resembles": "2011 Audi R18 TDI LMP1 (3.7 L 120-degree V6 TDI, single VTG turbo); the 2012 R18 ultra is its lighter evolution. Plain livery",
    "tris": 218718,
-   "bytes": 8193124,
+   "bytes": 8746676,
    "dims": {
     "length": 4.65,
     "width": 2.006,
@@ -12420,6 +12420,13 @@
     ]
    ],
    "materials": [
+    [
+     "^badge:(HR_Logo|EM_Number)",
+     {
+      "metalness": 0,
+      "roughness": 3
+     }
+    ],
     [
      "^lamp_tail:R18Tail$",
      {

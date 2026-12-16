@@ -930,6 +930,21 @@ const shown = (o) => { for (; o; o = o.parent) { if (o.visible === false) return
 // [cam] rebuilt whenever the mod parts change (carmods.js dressCar hands the model a new ud._modParts list each time): a part
 // bought mid-session (tips, diffuser, lip, skirts, wheels) was missing from the cached mask, counted as road and streaked with
 // it; a removed one left a sharp hole in the blur. Each entry also says whether its node spins (model.wheels).
+// [perf2] the mask's vertices snapped to a 7 mm grid (under a pixel at the chase camera) and welded, collapsed triangles dropped:
+// the whole car (~220k triangles) was drawn into the mask every frame for its outline
+function weldMask(pos, idx, cell) {
+  const n = pos.length / 3, remap = new Uint32Array(n), out = new Float32Array(n * 3); let size = 1; while (size < n * 2) size <<= 1;
+  const tab = new Int32Array(size).fill(-1), key = new Int32Array(n * 3); let m = 0;
+  for (let i = 0; i < n; i++) {
+    const a = Math.round(pos[i * 3] / cell), b = Math.round(pos[i * 3 + 1] / cell), c = Math.round(pos[i * 3 + 2] / cell);
+    let h = (Math.imul(a, 73856093) ^ Math.imul(b, 19349663) ^ Math.imul(c, 83492791)) & (size - 1), k;
+    while ((k = tab[h]) >= 0 && (key[k * 3] !== a || key[k * 3 + 1] !== b || key[k * 3 + 2] !== c)) h = (h + 1) & (size - 1);
+    if (k < 0) { k = tab[h] = m++; key[k * 3] = a; key[k * 3 + 1] = b; key[k * 3 + 2] = c; out[k * 3] = a * cell; out[k * 3 + 1] = b * cell; out[k * 3 + 2] = c * cell; } remap[i] = k;
+  }
+  const I = m > 65535 ? new Uint32Array(idx.length) : new Uint16Array(idx.length); let t = 0;
+  for (let i = 0; i < idx.length; i += 3) { const a = remap[idx[i]], b = remap[idx[i + 1]], c = remap[idx[i + 2]]; if (a !== b && b !== c && a !== c) { I[t++] = a; I[t++] = b; I[t++] = c; } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(out.slice(0, m * 3), 3)); g.setIndex(new THREE.BufferAttribute(I.slice(0, t), 1)); return g;
+}
 function carMaskParts(model) {
   const ud = model.userData || (model.userData = {}); if (ud._mbMask && ud._mbMaskRev === ud._modParts) return ud._mbMask;
   if (ud._mbMask) for (const [, g] of ud._mbMask) g.dispose();
@@ -959,8 +974,7 @@ function carMaskParts(model) {
         pos[pv * 3] = e[0] * x + e[4] * y + e[8] * z + e[12]; pos[pv * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; pos[pv * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]; } }
       if (g.index) { const I = g.index.array; for (let i = 0; i < g.index.count; i++) idx[pi++] = base + I[i]; } else for (let i = 0; i < P.count; i++) idx[pi++] = base + i;
     }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(new THREE.BufferAttribute(idx, 1));
-    out.push([node, geo, spin]);
+    out.push([node, weldMask(pos, idx, 0.007), spin]);
   }
   return (ud._mbMask = out);
 }

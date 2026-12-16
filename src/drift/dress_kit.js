@@ -1,7 +1,7 @@
 // Shared building blocks for the procedural map sets (city, island, coast, sakura). [td]
 // Everything goes into instanced meshes; lights are a small pool that fades from lamp to lamp with the camera.
 import * as THREE from 'three';
-import { clusterLod, triCount } from '../core/lod.js';
+import { clusterLod, thinCards, triCount } from '../core/lod.js';
 import { chainCompile } from '../run/atmos.js';
 import { bleedTexture, coverageMips } from './dress_util.js';   // [polishN]
 
@@ -58,6 +58,8 @@ export async function instProp(level, A, name, list, opts = {}) {
   if (!lodParts.length && opts.chunk && opts.autoLod !== false && tris > 800) {
     lodParts = parts.map((p) => ({ geometry: clusterLod(p.geometry, Math.max(300, triCount(p.geometry) * 0.12)), material: p.material })); autoLod = true;
   }
+  // [perf2] opts.thin [share, grow]: card shrubs further than lodDist show fewer, larger cards (Coastal Cliffs' sage scrub: 2,500 in view, 0.6 M triangles twice a frame)
+  if (!lodParts.length && opts.chunk && opts.thin) { lodParts = parts.map((p) => ({ geometry: thinCards(p.geometry, opts.thin[0], opts.thin[1]), material: p.material })); autoLod = true; }
   const material = (part) => {
     let mat = opts.tintAll ? Object.assign(part.material.clone(), { color: new THREE.Color(opts.tintAll) }) : part.material;
     if (opts.glow) mat = Object.assign(mat.clone(), { emissive: new THREE.Color(opts.glowColor ?? 0xffd9a8), emissiveMap: mat.map || null, emissiveIntensity: opts.glow });   // night buildings: the facade's own pattern glows, brightest where it is palest

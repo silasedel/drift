@@ -92,3 +92,18 @@
 .lb-row.hd .c, .lb-row.hd .d { font-family: var(--body); font-style: normal; font-weight: 700; font-size: 0.66rem; letter-spacing: 0.24em; color: var(--mute); }
 @media (max-width: 640px) { .lb-row { grid-template-columns: 2.2rem minmax(0, 1fr) minmax(0, 0.8fr) 3.4rem 6rem; } .lb-row .d { display: none; } }
 @media (max-width: 420px) { .lb-row { grid-template-columns: 2.2rem minmax(0, 1fr) 3.4rem 6rem; } .lb-row .c { display: none; } }
+/* [lbcar] the car a run was driven in: under the name on the results board, its own column on the LEADERBOARDS page */
+.lbp-r span small { display: block; overflow: hidden; text-overflow: ellipsis; margin-top: 0.05rem; font-weight: 600; font-size: 0.6rem; line-height: 1.15; letter-spacing: 0.05em; color: var(--mute); }
+.lbp-r.new span small { color: rgba(255, 255, 255, 0.82); }
+.lbp-r u, .lb-row u { text-decoration: none; color: var(--amber); }
+.lbp-r.new u { color: #fff; }
+.lb-page { max-width: 56rem; }
+.lb-row { grid-template-columns: 2.6rem minmax(0, 0.8fr) minmax(0, 1.5fr) 4.2rem 4rem 7.5rem; }
+@media (max-width: 640px) { .lb-row { grid-template-columns: 2.2rem minmax(0, 0.8fr) minmax(0, 1.2fr) 3.4rem 5rem; } }
+@media (max-width: 420px) { .lb-row { grid-template-columns: 2.2rem minmax(0, 1fr) 3.4rem 5rem; } .lb-row .n { white-space: normal; } }
+/* phones: the car on a second line under the name */
+@media (max-width: 420px) {
+  .lb-row { row-gap: 0.05rem; }
+  .lb-row .c { display: block; grid-column: 2 / -1; grid-row: 2; font-size: 0.62rem; letter-spacing: 0.08em; }
+  .lb-row.hd .c, .lb-row .c:empty { display: none; }
+}

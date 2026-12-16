@@ -16,6 +16,7 @@ import { buildBridge, weatheredStone, riverMaterial, archRing, archSoffit, band,
 import { cableGeo } from './dress_util.js';
 import { roadWear } from './road_decals.js';
 import { ENV4_OFF } from './env4.js';   // [env4]
+import { clusterLod } from '../core/lod.js';
 import { oliveVariants } from './vine_olive4.js';   // [env4] the olives from a real model (billboard-cloud crown, decimated bole)
 
 const ROOT = () => ((import.meta.env && import.meta.env.DEV) ? '/' : ((import.meta.env && import.meta.env.BASE_URL) || './'));
@@ -150,7 +151,7 @@ export async function dressVine(level, A) {
     // [vine2] the bridge itself: vine_bridge.js (rubble spandrels and piers, voussoir arches, cutwaters, string course, coping, ivy)
     const wY = c.y - B.drop + 1.6, leafM = leafMaterial(await loadTex('vine_leaf2_col.png', true), null, { color: 0x6f8a58, sunDir: (level.def.env && level.def.env.sunDir) || new THREE.Vector3(0, 1, 0), transl: 0.35, alphaTest: 0.45 });
     const rubB = weatheredStone(await pbr(A, 'vine_rubble'), { waterY: wY, top: c.y - 0.9, moss: 0.9 }), ashB = weatheredStone(await pbr(A, 'vine_ashlar'), { waterY: wY, top: c.y + 1.2, moss: 0.7, macro: 0.8 });
-    bridgeRubble = rubB; bridgeAshlar = ashB;
+    bridgeRubble = rubB; bridgeAshlar = ashB; road.deckMat = rubB;   // [float] the strip between the asphalt and the parapet, at road level (the bridge's own deck lies 0.8 m lower)
     level.root.add(buildBridge({ c, half, wd, drop: B.drop, waterY: wY, deckLen: 0, rubbleM: rubB, ashlarM: ashB, leafM }));
     void yaw; void yD; void yBed;
     const riverT = { value: 0 }; level.updaters.push((dt) => { riverT.value += dt || 0.016; });   // [vine2] the ripples drift
@@ -637,7 +638,16 @@ export async function dressVine(level, A) {
     stats.olives = lodInstances(level, 'olives', oliveItems, olV, { chunk: 60, near: 110 + 50 * q, far: reach + 300, castNear: true, castFar: false, hideBelow: 52 });
   } else {
     const ol4 = ENV4_OFF ? null : await oliveVariants({ root: ROOT(), loadTex, sunDir: sunW, sunColor: sunC });   // [env4]
-    stats.olives = lodInstances(level, 'olives', oliveItems, ol4 || olV, { chunk: 100, near: 75 + 20 * q, far: reach + 300, castNear: true, castFar: false }); stats.olive4 = !!ol4;
+    // [perf2] the modelled bole (3.4k triangles) only near the road's edge, in small chunks; its 0.5k version from there on. The
+    // crowns keep their distance. One set with the crowns' 100 m chunks drew ~850 full boles: 2.9 M of Vineyard's 5.9 M triangles.
+    if (ol4) {
+      const part = (k) => ol4.map((v) => ({ near: [v.near[k]], far: [v.far[k]] }));
+      stats.olives = lodInstances(level, 'olives', oliveItems, part(1), { chunk: 100, near: 75 + 20 * q, far: reach + 300, castNear: true, castFar: false });
+      const bark = part(0), tiny = ol4.map((v) => clusterLod(v.far[0].geometry, 70));
+      lodInstances(level, 'olive-boles-near', oliveItems, bark.map((v) => ({ near: v.near, far: null })), { chunk: 60, near: 22, far: 23, castNear: true });
+      lodInstances(level, 'olive-boles', oliveItems, bark.map((v, i) => ({ near: v.far, far: [{ geometry: tiny[i], material: v.far[0].material }] })), { chunk: 60, near: 120, far: reach + 300, castNear: true, castFar: false, hideBelow: 22 });
+    } else stats.olives = lodInstances(level, 'olives', oliveItems, olV, { chunk: 100, near: 75 + 20 * q, far: reach + 300, castNear: true, castFar: false });
+    stats.olive4 = !!ol4;
   }
   if (bales.length) {
     const st = await A.loadTexSet('grass_dry').catch(() => null), bm = new THREE.MeshStandardMaterial({ map: st && st.map, normalMap: st && st.normalMap, color: 0xe8c890, roughness: 0.95 });
@@ -676,7 +686,11 @@ export async function dressVine(level, A) {
   stats.cypress5 = !!cyp5; let cypP = null;
   if (cyp5) {
     const items = cypItems.map((it) => ({ ...it, v: 0 })), n0 = 55 + 15 * q;
-    stats.cypressNear = lodInstances(level, 'cypress-near', items, [{ near: cyp5.lod0, far: null }], { chunk: 60, near: n0, far: n0 + 1, castNear: true }).count;
+    stats.cypressNear = lodInstances(level, 'cypress-near', items, [{ near: cyp5.lod0, far: null }], { chunk: 60, near: n0, far: n0 + 1, castNear: false }).count;
+    // [perf2] the near cypresses (21k triangles) cast through their lighter version, drawn into the shadow maps only (reflect.js CASTER_LAYER): 0.9 M of the map's 2.3 M shadow triangles
+    lodInstances(level, 'cypress-near-cast', items, [{ near: cyp5.lod1, far: null }], { chunk: 60, near: n0, far: n0 + 1, castNear: true });
+    for (const g of level.root.children) if (g.name === 'vine:cypress-near-cast') g.traverse((o) => { if (o.isMesh) { o.layers.set(7); o.layers.enable(8); } });   // ... and the car's reflection probe sees them (layer 8)
+    else if (g.name === 'vine:cypress-near') g.traverse((o) => { if (o.isMesh) o.userData.noProbe = true; });
     stats.cypress = lodInstances(level, 'cypress', items, [{ near: cyp5.lod1, far: cyp5.far }], { chunk: 60, near: 230 + 70 * q, far: 2500, castNear: true, castFar: false, hideBelow: n0 });
   } else if (cypP = await cypPack()) { cypV.forEach((V, k) => { V.near = [...cypP, { geometry: (() => { const cg = cypressGeo2(k + 1, true).core.clone(); cg.applyMatrix4(new THREE.Matrix4().makeScale(0.7, 1, 0.7)); return cg; })(), material: cypMat }]; }); stats.cypress = lodInstances(level, 'cypress', cypItems, cypV, { chunk: 100, near: 85 + 15 * q, far: 2500, castNear: true, castFar: true }); }
   else stats.cypress = lodInstances(level, 'cypress', cypItems, cypV, { chunk: 200, near: 160 + 60 * q, far: 2500, castNear: true, castFar: true });
