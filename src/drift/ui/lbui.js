@@ -16,9 +16,11 @@ const where = () => (lb.label ? ' · ' + lb.label : '');   // [lb2] '' online; T
 const same = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();   // [lb2] a player is one name, any case
 const dateOf = (iso) => { const t = Date.parse(iso); if (!t) return ''; const d = new Date(t); return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
 const carNameOf = (M, id) => { const c = M.cars().find((x) => x.id === id); return c ? c.name : String(id || ''); };
-// [lbcar] what the board stores for a run's car: its name, with (modded) after it when any part or tune is fitted
-const runCar = (M, id, modded) => { const n = id ? carNameOf(M, id) : ''; return n && modded ? n.slice(0, 31) + ' (modded)' : n.slice(0, 40); };
-const carHtml = (c) => esc(c || '').replace(/ \(modded\)$/, ' <u>(modded)</u>');
+// [lbcar] a run's car on the boards: its plain name (the chassis code and build notes in brackets left out, also from rows
+// already posted), then (modded) when any part or tune is fitted. Stored in 40 characters: a long name ends on a whole word.
+const MOD = ' (modded)', plain = (c) => { const s = String(c || ''), m = s.endsWith(MOD), n = (m ? s.slice(0, -MOD.length) : s).replace(/\s*\([^)]*(\)|$)/g, '').trim(); return n && m ? n + MOD : n; };
+const runCar = (M, id, modded) => { let n = id ? plain(carNameOf(M, id)) : ''; const max = modded ? 40 - MOD.length : 40; if (n.length > max) n = n.slice(0, max + 1).replace(/\s+\S*$/, ''); return n && modded ? n + MOD : n; };
+const carHtml = (c) => esc(plain(c)).replace(/ \(modded\)$/, ' <u>(modded)</u>');
 // [lb3] a run's time: m:ss (the board ranks by score; the time sits beside it, quieter)
 const fmtRun = (t) => { t = Number(t); if (!(t > 0)) return ''; const m = Math.floor(t / 60), s = Math.floor(t - m * 60); return `${m}:${s < 10 ? '0' : ''}${s}`; };
 const refocus = (M) => { if (!M.focusEl || !M.focusEl.isConnected) M.focusAuto(); };
@@ -48,7 +50,7 @@ export function resultsBoard(M, panel, r, before) {
   const me = () => cleanName(lb.lastName()).name;
   const head = () => `<div class="lbp-h">LEADERBOARD${where() ? `<em>${where().replace(' · ', '')}</em>` : ''}</div>`;
   const note = (t) => { box.innerHTML = head() + `<span class="lb-note">${esc(t)}</span>`; refocus(M); };
-  const rowHtml = (row, i, cls) => `<div class="lbp-r${cls ? ' ' + cls : ''}${row ? '' : ' empty'}"${row && row.car ? ` title="${esc(row.car + (dateOf(row.created_at) ? ' · ' + dateOf(row.created_at) : ''))}"` : ''}>${i < 3 ? medalHtml(i, 'lbp-m') : `<em>${i + 1}</em>`}<span>${row ? esc(row.name) : '—'}${row && row.car ? `<small>${carHtml(row.car)}</small>` : ''}</span><i class="lbp-t">${row && !r.lapMode ? fmtRun(row.time) : ''}</i><b>${row ? val(row.score) : ''}</b></div>`;
+  const rowHtml = (row, i, cls) => `<div class="lbp-r${cls ? ' ' + cls : ''}${row ? '' : ' empty'}"${row && row.car ? ` title="${esc(plain(row.car) + (dateOf(row.created_at) ? ' · ' + dateOf(row.created_at) : ''))}"` : ''}>${i < 3 ? medalHtml(i, 'lbp-m') : `<em>${i + 1}</em>`}<span>${row ? esc(row.name) : '—'}${row && row.car ? `<small>${carHtml(row.car)}</small>` : ''}</span><i class="lbp-t">${row && !r.lapMode ? fmtRun(row.time) : ''}</i><b>${row ? val(row.score) : ''}</b></div>`;
   const rowsHtml = (list, mine) => pad10(list, TOP_RESULTS).map((row, i) => rowHtml(row, i, !row ? '' : i === mine ? 'new' : same(row.name, me()) ? 'mine' : '')).join('');
   const board = (list, mine = -1) => {
     if (!box.isConnected) return;
