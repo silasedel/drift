@@ -495,6 +495,7 @@ export function lodInstances(level, name, items, variants, { chunk = 96, near = 
     });
     { let k = 0; for (const c of chunks) if (c.F === F && c.hasFar) { F.attr.array.set(c.arr, k * 16); if (F.cols && c.cols) F.cols.array.set(c.cols, k * 3); k += c.n; } }   // every instance written once (reflect.js sizes the set by its instances)
   }
+  for (const F of FAR) if (F.meshes.length) (level.viewSets || (level.viewSets = [])).push({ ms: F.meshes, move: 30 });   // [viewcull]
   const refill = (F) => {
     let k = 0; const A = F.attr.array, C = F.cols && F.cols.array;
     for (const c of chunks) if (c.F === F && c.hasFar && (c.state === 1 || (c.state === 0 && !c.near.length))) { A.set(c.arr, k * 16); if (C && c.cols) C.set(c.cols, k * 3); k += c.n; }

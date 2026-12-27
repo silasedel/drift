@@ -390,7 +390,7 @@ async function buildTunnels(level, A) {
   const lists = [[], [], []]; for (const t of trees) lists[t[7] < 0.035 ? 0 : t[7] < 0.2 ? 1 : 2].push(t.slice(0, 7));
   await instProp(level, A, 'cherry_a', lists[0], { chunk: 60, far: 380, cast: false }); await instProp(level, A, 'pine_c', lists[1], { chunk: 60, far: 600, lod: 'pine_c_lod', lodDist: 110 }); await instProp(level, A, 'bush', lists[2].map((t) => [...t.slice(0, 4), t[4] * 1.4, null, t[6]]), { chunk: 60, far: 300 });
   // ---- inside: the sky light on the car and everything else fades with the depth into the tunnel
-  const hemi = level.hemi, scn = level.scene, h0 = hemi ? hemi.intensity : 1, e0 = scn ? scn.environmentIntensity : 1; let kNow = 1, tint0 = null, air0 = null;
+  const hemi = level.hemi, scn = level.scene, h0 = hemi ? hemi.intensity : 1, e0 = level.env.envIntensity ?? (level.env.hdrSky ? 1 : 0.5); let kNow = 1, tint0 = null, air0 = null;
   level.updaters.push((dt) => {
     const s = level.focusS ?? -1e9, R = skyRuns.find((r) => s > r.s0 - 2 && s < r.s1 + 2), want = R ? R.sky(s) : 1;
     kNow += (want - kNow) * Math.min(1, (dt || 0.016) * 3);

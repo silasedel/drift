@@ -1,6 +1,7 @@
 // Shared building blocks for the procedural map sets (city, island, coast, sakura). [td]
 // Everything goes into instanced meshes; lights are a small pool that fades from lamp to lamp with the camera.
 import * as THREE from 'three';
+import { Puffs } from '../run/puffs.js';
 import { clusterLod, thinCards, triCount } from '../core/lod.js';
 import { chainCompile } from '../run/atmos.js';
 import { bleedTexture, coverageMips } from './dress_util.js';   // [polishN]
@@ -96,7 +97,8 @@ export async function instProp(level, A, name, list, opts = {}) {
   // the car's reflection probe sees the near ones through the far version too (reflect.js layers: probeOnly / noProbe)
   const probeM = lodParts.length ? band(lodParts, true) : [];
   for (const im of probeM) { im.castShadow = false; im.userData.probeOnly = true; } if (probeM.length) for (const im of nearM) im.userData.noProbe = true;
-  const far2 = (opts.far || 400) ** 2, lod2 = lodParts.length ? ((opts.lodDist || (autoLod ? 130 : 260)) * ((level.q && level.q.lodK) || 1)) ** 2 : Infinity;   // [gapE] level.q.lodK: laptop tiers switch to the far version sooner
+  const far2 = (opts.far || 400) ** 2, lod2 = lodParts.length ? ((opts.lodDist || (autoLod ? 130 : 260)) * ((level.q && level.q.lodK) || 1) * (level.q && level.q.lodK && tris > 8000 ? 0.72 : 1)) ** 2 : Infinity;   // [viewcull] and the 14,000-triangle rock scans sooner still (~40 m)
+    // [gapE] level.q.lodK: laptop tiers switch to the far version sooner
   const fill = (meshes, idx, k, bb) => {
     for (const im of meshes) {
       const A1 = im.instanceMatrix.array, C1 = CS && im.instanceColor ? im.instanceColor.array : null;
@@ -120,6 +122,7 @@ export async function instProp(level, A, name, list, opts = {}) {
   };
   level.updaters.push((dt, t, cam) => { if (!cam) return; acc += dt || 0.016; if (acc < 0.25 && last.distanceToSquared(cam.position) < 36) return; acc = 0; sort(cam); });
   for (const im of [...nearM, ...farM, ...probeM]) im.userData.chunked = true;   // [coll] impacts.js bends posts through MS, not these
+  for (const im of [...nearM, ...farM]) (level.viewSets || (level.viewSets = [])).push({ ms: [im], move: 12 });   // [viewcull]
   (level.instSets || (level.instSets = [])).push({ name, n, MS, dirty: () => { acc = 1; last.set(1e9, 0, 0); } });
   sort({ position: new THREE.Vector3(list[0][0], list[0][1], list[0][2]) });
   return list.length;
@@ -146,9 +149,13 @@ export function litBoxes(level, boxes, name = 'kit:lit') {
 export function steam(level, points, o = {}) {
   if (!points.length || typeof document === 'undefined') return;
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, 'rgba(255,255,255,0.8)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.3)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-  const tex = new THREE.CanvasTexture(c), puffs = [], per = o.per || 4;
-  for (const p of points) for (let k = 0; k < per; k++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: o.color ?? 0xffffff, transparent: true, opacity: 0, depthWrite: false, fog: o.fog ?? true })); sp.userData = { p, k: k / per + hash(p[0] + k) }; level.root.add(sp); puffs.push(sp); }
-  level.updaters.push((dt, t) => { for (const sp of puffs) { const p = sp.userData.p, u = ((t || 0) * (o.speed || 0.25) + sp.userData.k) % 1, r = p[3] * (0.5 + u * 1.6); sp.position.set(p[0] + u * p[4] * (o.drift ?? 0.25), p[1] + u * p[4], p[2] + Math.sin(sp.userData.k * 9) * p[3] * 0.3); sp.scale.set(r, r, 1); sp.material.opacity = (o.alpha ?? 0.35) * Math.sin(Math.min(1, u * 4) * Math.PI / 2) * (1 - u); } });
+  const tex = new THREE.CanvasTexture(c), puffs = [], per = o.per || 4, col = new THREE.Color(o.color ?? 0xffffff);
+  for (const p of points) for (let k = 0; k < per; k++) puffs.push({ p, k: k / per + hash(p[0] + k) });
+  const S = new Puffs(level, tex, puffs.length, { fog: o.fog ?? true, name: 'kit:steam' });   // [puffs] one draw for all of them
+  level.updaters.push((dt, t, cam) => {
+    for (let i = 0; i < puffs.length; i++) { const { p, k } = puffs[i], u = ((t || 0) * (o.speed || 0.25) + k) % 1, r = p[3] * (0.5 + u * 1.6); S.set(i, p[0] + u * p[4] * (o.drift ?? 0.25), p[1] + u * p[4], p[2] + Math.sin(k * 9) * p[3] * 0.3, r, r, (o.alpha ?? 0.35) * Math.sin(Math.min(1, u * 4) * Math.PI / 2) * (1 - u), col.r, col.g, col.b); }
+    S.commit(cam);
+  });
 }
 /** Unlit lamp faces. glows: [x, y, z, radius, hex, gain?] */
 /** Mist lying in the low ground beside the road wherever the track's dropL / dropR channel is on: soft sheets part-way down the drop. [td] */
@@ -333,7 +340,7 @@ export function poolStandIns(level, root) {
         if (!fs.includes(GP) || !fs.includes('#include <lights_fragment_end>')) return;
         Object.assign(sh.uniforms, { uPoolOn: POOL.on, uPoolGz: POOL.gz, tPool: POOL.tPool, uPoolGrid: POOL.grid });
         sh.fragmentShader = fs.replace('#include <common>', '#include <common>\n' + POOL_GLSL)
-          .replace(GP, `${GP}\n\t\tif ( uPoolOn > 0.5 && abs( pointLight.decay - ${POOL_DECAY} ) < 1e-5 ) directLight.color = vec3( 0.0 );`)
+          .replace(GP, `${GP}\n\t\tif ( uPoolOn > 0.5 && abs( pointLight.decay - ${POOL_DECAY} ) < 1e-5 ) { directLight.color = vec3( 0.0 ); directLight.visible = false; }`)
           .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + POOL_ADD);
       }, 'poolLit');
       const key = m.customProgramCacheKey; m.customProgramCacheKey = function () { return key.call(this) + (this.userData.poolSkip ? '|poolSkip' : ''); };

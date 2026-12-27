@@ -174,12 +174,23 @@ const ATMOS_SHADOW_GLSL = /* glsl */`
     return mix(1.0, atTap4(tAtLamp, vec3(p.xy, p.z - uAtFarC.w), uAtFarC.z * 1.5), (1.0 - smoothstep(0.38, 0.5, m)) * uAtLamp.w);
   }
 `;
+// [lightcull] three shades every point and spot light of the scene on every pixel, also the ones that are switched off (pools
+// waiting for the car, flashes) or whose reach ends short of the pixel: Volcano Island's 14 and Night City's 16 were half of the
+// whole frame. A light that adds nothing here now leaves right after one distance test (getDistanceAttenuation is 0 past the
+// light's distance, so the picture is the same) and its shadow lookups and BRDF are skipped.
+{ const C = THREE.ShaderChunk, OUT = (n) => `{ vec3 lcV = ${n}.position - geometryPosition; if ( ${n}.color == vec3( 0.0 ) || ( ${n}.distance > 0.0 && dot( lcV, lcV ) >= ${n}.distance * ${n}.distance ) ) { light.direction = vec3( 0.0, 1.0, 0.0 ); light.color = vec3( 0.0 ); light.visible = false; return; } }\n\t\t`;
+  let P = C.lights_pars_begin, F = C.lights_fragment_begin;
+  for (const n of ['pointLight', 'spotLight']) { const v = `vec3 lVector = ${n}.position - geometryPosition;`; if (P.includes(v)) P = P.replace(v, OUT(n) + v); else console.warn('[lightcull] ' + n + ' info not recognized'); }
+  const RE = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
+  if (F.includes(RE)) F = F.split(RE).join('if ( directLight.visible ) { ' + RE + ' }'); else console.warn('[lightcull] light loop not recognized');
+  C.lights_pars_begin = P; C.lights_fragment_begin = F; }
+
 const LIGHTS = THREE.ShaderChunk.lights_fragment_begin.replace(
   'getDirectionalLightInfo( directionalLight, directLight );',
   'getDirectionalLightInfo( directionalLight, directLight );\n\t\tdirectLight.color *= atVis * atUWSun(vAtW);'
 ).replace(
   'getPointLightInfo( pointLight, geometryPosition, directLight );',
-  'getPointLightInfo( pointLight, geometryPosition, directLight );\n\t\tdirectLight.color *= atLampVis( pointLight.position, vAtW );'
+  'getPointLightInfo( pointLight, geometryPosition, directLight );\n\t\tif ( directLight.visible ) directLight.color *= atLampVis( pointLight.position, vAtW );'
 );
 
 // [pr2] PCSS with compare samplers. three's PCF reads the shadow map through a sampler2DShadow (hardware 2x2 compare), so the

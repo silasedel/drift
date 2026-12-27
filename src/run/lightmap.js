@@ -195,7 +195,7 @@ function px(img, u, v, c) {
   return ((at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) + (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy) / 255;
 }
 function propValues(mesh, G, out) {
-  const { T, skyMax, sky, bou, hgt } = G, n = mesh.instanceMatrix.count, M = new THREE.Matrix4(), p = new THREE.Vector3();
+  const { T, skyMax, sky, bou, hgt } = G, n = Math.min(mesh.instanceMatrix.count, mesh.count), M = new THREE.Matrix4(), p = new THREE.Vector3();
   const edge = 8 / Math.max(T.w, T.h), sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   for (let i = 0; i < n; i++) {
     mesh.getMatrixAt(i, M); p.set(0, 0, 0).applyMatrix4(M).applyMatrix4(mesh.matrixWorld);
@@ -215,7 +215,7 @@ function applyProps(level, G) {
   let n = 0; const seen = new Set(), geos = new Set(), list = [], pre = (level.def && level.def.id ? level.def.id : '~') + ':';
   level.root.updateMatrixWorld(true);
   level.root.traverse((o) => {
-    if (!o.isInstancedMesh || o.isSkinnedMesh) return;
+    if (!o.isInstancedMesh || o.isSkinnedMesh || o.userData.shadowTwin) return;
     const mats = (Array.isArray(o.material) ? o.material : [o.material]).filter((m) => m && (m.isMeshStandardMaterial || m.isMeshPhysicalMaterial) && giMaterialOk(m));
     if (!mats.length) return;
     const nm = ((o.name || '') + ' ' + (o.parent ? o.parent.name || '' : '') + ' ' + mats.map((m) => m.name || '').join(' ')).split(pre).join(' ');   // 'vine:walls' is the Vine map, not a vine
@@ -228,8 +228,9 @@ function applyProps(level, G) {
     }
     geos.add(o.geometry);
     const a = new THREE.InstancedBufferAttribute(new Float32Array(o.instanceMatrix.count * 4), 4);
+    for (let i = 3; i < a.array.length; i += 4) a.array[i] = 1;   // (instances not placed yet: unchanged light)
     propValues(o, G, a.array); o.geometry.setAttribute('aGIp', a);
-    list.push({ o, a, ver: o.instanceMatrix.version });
+    const E = o.userData.giE = { o, a, ver: o.instanceMatrix.version, n: o.count }; list.push(E);
     for (const m of mats) if (!seen.has(m)) { seen.add(m); hookProp(m); }
     n++;
   });
@@ -238,7 +239,7 @@ function applyProps(level, G) {
   if (list.length) level.updaters.push(() => {
     for (let c = 0; c < 4 && c < list.length; c++) {
       const e = list[k = (k + 1) % list.length];
-      if (e.o.instanceMatrix.version !== e.ver && e.o.instanceMatrix.count * 4 === e.a.array.length) { e.ver = e.o.instanceMatrix.version; propValues(e.o, G, e.a.array); e.a.needsUpdate = true; }
+      if ((e.o.instanceMatrix.version !== e.ver || e.o.count > e.n) && e.o.instanceMatrix.count * 4 === e.a.array.length) { e.ver = e.o.instanceMatrix.version; e.n = e.o.count; propValues(e.o, G, e.a.array); e.a.needsUpdate = true; }
     }
   });
   return n;

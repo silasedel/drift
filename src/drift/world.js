@@ -12,7 +12,7 @@ import { impactsFor } from './impacts.js';   // [coll] breakaway posts, guardrai
 import { addPropColliders } from './hitbox.js';   // [hitbox]
 import { propsFor, buildTires } from './propphys.js';   // [props] barriers, tire stacks and cones as rigid bodies
 import { setupCurveMirrors } from './curvemirror.js';   // [coll]
-import { cullInstanced } from './instcull.js';   // [perf]
+import { cullInstanced, batchRails } from './instcull.js';   // [perf]
 import { LAYERS, REAL_PAL, REAL_BIOME, prepareGround } from './ground.js';   // [tg] prepareGround
 import { applyBakedGI } from '../run/lightmap.js';   // [gi]
 
@@ -71,7 +71,7 @@ export async function buildDriftContent(level, progress) {
   const scatter = level.scatter = new Scatter(level, level.q);
   if (def.biome.flora) scatter.buildFlora(def.biome.flora);
   level.miniXY = null;   // [mm] the Level object is reused: a map's own minimap projection (THE RING) must not carry over to the next map
-  level.cones = []; level.solids = []; level.softPosts = []; level.instSets = []; level.bendRanges = []; level.impacts = null; level.props = null; level.farPlane = 0; level.lampHeads = []; level.lamps = [];   // [hd] softPosts
+  level.cones = []; level.solids = []; level.softPosts = []; level.instSets = []; level.viewSets = []; level.bendRanges = []; level.impacts = null; level.props = null; level.farPlane = 0; level.lampHeads = []; level.lamps = [];   // [hd] softPosts
   for (const g of road.gantryLegs || []) level.solids.push(g);   // [hlpolish3] the start / finish gantry legs (road.js) collide
   // far scenery wrapped around the horizon
   const backdrop = await loadBackdrop(def.backdrop || def.like || def.id, env);   // [td] def.backdrop: a map can name its own horizon
@@ -117,6 +117,7 @@ export async function buildDriftContent(level, progress) {
   try { if (level.road && level.road.buildDeckMargins) level.road.buildDeckMargins(); } catch (e) { console.warn('[float] deck margins skipped', e); }   // [float] the deck out to the barrier where nothing was drawn there
   try { cullInstanced(level); } catch (e) { console.warn('[perf] instanced culling skipped', e); }   // [perf] instanced sets outside a camera are skipped (instcull.js)
   try { await applyBakedGI(level); } catch (e) { console.warn('[gi] baked lighting skipped', e); }   // [gi] baked sky occlusion + bounce on the ground and the road (run/lightmap.js)
+  try { level.railBatches = batchRails(level); } catch (e) { console.warn('[railbatch] skipped', e); }   // after the baked light: it is matched piece by piece and merges with them
   progress(0.9, 'Warming tires');
 }
 const _cp = new THREE.Vector3();

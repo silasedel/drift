@@ -5,6 +5,7 @@
 // so at 10 km a card never turns more than ~9 degrees off the line of sight), a hard alpha test with mip-scaled coverage
 // (no stipple or dither) and the map's own atmosphere (atmos.js fog) for the aerial perspective.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { chainCompile } from '../run/atmos.js';
 
 // uv rects in far_islands.png (x, y, w, h as fractions) and the pixel size of each
@@ -34,13 +35,15 @@ export function farIslandCards(level, seaY) {
           float lod = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy)))); diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + 0.35 * lod)); }
         #include <alphatest_fragment>`);
     }, 'gapB-far-cards');
+    const geos = [];
     for (const [az, d, h, k, mirror] of place) {
       const [u, v, w, hh, pw, ph] = atlas[k], width = h * pw / ph, x = cx + Math.cos(az) * d, z = cz + Math.sin(az) * d;
       const g = new THREE.PlaneGeometry(width, h); g.translate(0, h / 2 - h * 1.5 / ph, 0);   // the waterline row sits just under the sea surface
       const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) { let a = uv.getX(i); if (mirror) a = 1 - a; uv.setXY(i, u + a * w, 1 - (v + hh) + uv.getY(i) * hh); }
-      const m = new THREE.Mesh(g, mat); m.position.set(x, seaY, z); m.rotation.y = Math.atan2(cx - x, cz - z);   // face the island
-      m.castShadow = m.receiveShadow = false; m.frustumCulled = false; m.renderOrder = -1; m.name = 'gapB:far-card'; grp.add(m);
+      g.rotateY(Math.atan2(cx - x, cz - z)); g.translate(x, seaY, z); geos.push(g);   // face the island
     }
+    const m = new THREE.Mesh(mergeGeometries(geos), mat); for (const g of geos) g.dispose();   // one mesh per picture (was a draw call per card)
+    m.castShadow = m.receiveShadow = false; m.frustumCulled = false; m.renderOrder = -1; m.name = 'gapB:far-cards'; grp.add(m);
   }
   level.root.add(grp); level.farPlane = Math.max(level.farPlane || 0, 14000);
   return PLACE.length + PLACE2.length;

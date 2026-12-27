@@ -57,7 +57,7 @@ export class Level {
       const mats = new Set(), texs = new Set();
       const grab = (v) => { if (v && v.isTexture && !v.isRenderTargetTexture) texs.add(v); };
       this.root.traverse((o) => {
-        if (o.geometry) o.geometry.dispose();
+        if (o.geometry) { o.geometry.dispose(); if (o.geometry.attributes.aGIp) o.geometry.deleteAttribute('aGIp'); }   // [gi] a prop's geometry is kept for the next map: this one's baked light per instance is not
         if ((o.isInstancedMesh || o.isBatchedMesh) && o.dispose) o.dispose();   // [stab] instanceMatrix / instanceColor buffers (geometry.dispose() leaves them: ~576 GL buffers leaked per map load)
         if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => mats.add(m));
       });
@@ -155,8 +155,9 @@ export class Level {
     // envTint [r,g,b] / envSat (0..1) push it toward a cool skylight while the sun stays warm
     const G = this.sky.uniforms.uGrade && this.sky.uniforms.uGrade.value, et = this.env.envTint || [1, 1, 1];
     if (G) G.set(et[0], et[1], et[2], this.env.envSat ?? 1);
+    const hz = this.sky.uniforms.uHz, hz0 = hz ? hz.value.x : 0; if (hz) hz.value.x = 0;   // not the horizon haze: its strip is still the last map's here (Volcano Island after the Vineyard was lit orange)
     this.envRT = this.pmrem.fromScene(envScene, 0.03, 0.1, 5000);
-    if (G) G.set(1, 1, 1, 1);
+    if (G) G.set(1, 1, 1, 1); if (hz) hz.value.x = hz0;
     gl.toneMapping = prevTM;
     this.scene.environment = this.envRT.texture;
     this.scene.environmentIntensity = this.env.envIntensity ?? 0.5;

@@ -5,6 +5,7 @@
 // waterline, and the steam plume over the crater. [isl]
 import { farIslandCards } from './island_far.js';   // [gapB]
 import * as THREE from 'three';
+import { Puffs } from '../run/puffs.js';
 import { frame, hash, instProp as instKit, steam } from './dress_kit.js';
 import { dressJump } from './island_jump.js';   // [isl4]
 import { dressTrestle } from './island_trestle.js';   // [isl4] the Old Trestle
@@ -28,21 +29,17 @@ function puffTexture() {
 }
 function plume(level, x, y, z) {
   if (typeof document === 'undefined') return;
-  const tex = puffTexture(), N = 46, puffs = [];
-  for (let k = 0; k < N; k++) {
-    const m = new THREE.SpriteMaterial({ map: tex, color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, fog: true, rotation: hash(k * 3.1) * 6.28 });
-    const sp = new THREE.Sprite(m); sp.userData.k = k / N + hash(k * 7.7) * 0.02; sp.renderOrder = 4; level.root.add(sp); puffs.push(sp);
-  }
+  const N = 46, S = new Puffs(level, puffTexture(), N, { renderOrder: 4, name: 'isl:plume' }), K = [], rot = [];   // [puffs]
+  for (let k = 0; k < N; k++) { K.push(k / N + hash(k * 7.7) * 0.02); rot.push(hash(k * 3.1) * 6.28); }
   const wind = new THREE.Vector2(0.8, 0.35).normalize(), col = new THREE.Color();
-  level.updaters.push((dt, t) => {
-    for (const sp of puffs) {
-      const u = ((t || 0) * 0.006 + sp.userData.k) % 1, e = Math.pow(u, 0.8), k = sp.userData.k * 37;
+  level.updaters.push((dt, t, cam) => {
+    for (let i = 0; i < N; i++) {
+      const u = ((t || 0) * 0.006 + K[i]) % 1, e = Math.pow(u, 0.8), k = K[i] * 37;
       const r = 26 + e * 210, h = e * 420, side = e * e * 380;
-      sp.position.set(x + wind.x * side + Math.sin(k) * 14 * (1 + e * 3), y + 6 + h, z + wind.y * side + Math.cos(k * 1.3) * 14 * (1 + e * 3));
-      sp.scale.set(r, r * 0.86, 1);
-      sp.material.opacity = 0.7 * Math.min(1, u * 9) * Math.pow(1 - u, 1.6);
-      sp.material.color.copy(col.setRGB(0.78 + 0.22 * e, 0.77 + 0.22 * e, 0.76 + 0.22 * e));
+      col.setRGB(0.78 + 0.22 * e, 0.77 + 0.22 * e, 0.76 + 0.22 * e);
+      S.set(i, x + wind.x * side + Math.sin(k) * 14 * (1 + e * 3), y + 6 + h, z + wind.y * side + Math.cos(k * 1.3) * 14 * (1 + e * 3), r, r * 0.86, 0.7 * Math.min(1, u * 9) * Math.pow(1 - u, 1.6), col.r, col.g, col.b, rot[i]);
     }
+    S.commit(cam);
   });
 }
 

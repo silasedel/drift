@@ -128,6 +128,7 @@ export class Impacts {
     for (const R of this.rails) {
       if (R.kind !== 'guardrail') continue;
       const bx = R.box; if (px < bx.min.x || px > bx.max.x || pz < bx.min.z || pz > bx.max.z) continue;
+      if (R.mesh.userData.unbatch) R.mesh.userData.unbatch();   // [railbatch]
       if (!R.fine && !this._refine(R)) continue;
       const G = R.mesh.geometry, A = G.attributes.position.array, O = R.orig; let lo = 1e9, hi = -1;
       for (let i = 0, n = A.length / 3; i < n; i++) {

@@ -239,7 +239,7 @@ export class Renderer {
     // If the browser does not give it back within 4 s, reload (the save lives in localStorage).
     this.lost = false;
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; try { this.onLost && this.onLost(); } catch (er) { /* keep going */ } clearTimeout(this.lostT); this.lostT = setTimeout(() => { if (this.lost) location.reload(); }, 4000); }, false);
-    canvas.addEventListener('webglcontextrestored', () => { this.lost = false; clearTimeout(this.lostT); if (this.photoreal) { this.pipe.cfg = null; this.pipe.disposeTargets(); this.pipe.resetHistory(); } this.resize(); try { this.onRestored && this.onRestored(); } catch (er) { /* keep going */ } }, false);
+    canvas.addEventListener('webglcontextrestored', () => { this.lost = false; clearTimeout(this.lostT); if (this.photoreal) { this.pipe.cfg = null; if (this.pipe.gradeRT) { this.pipe.gradeRT.dispose(); this.pipe.gradeRT = null; } this.pipe.gradeOk = false; this.pipe.disposeTargets(); this.pipe.resetHistory(); } this.resize(); try { this.onRestored && this.onRestored(); } catch (er) { /* keep going */ } }, false);
     this.applyQuality(qualityName);
     window.addEventListener('resize', () => this.resize());
     window.visualViewport && window.visualViewport.addEventListener('resize', () => this.resize());

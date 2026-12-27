@@ -7,6 +7,7 @@
 // most ~25 degrees off the line of sight), keep their coverage at every mip (no thinning silhouettes) and take the
 // map's fog for the aerial perspective, plus a cool haze toward the horizon colour with distance.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { chainCompile } from '../run/atmos.js';
 
 // uv rects in near_islands.webp (u, v from the top, w, h as fractions; pixel width, height)
@@ -46,7 +47,7 @@ export function nearIslandCards(level, seaY) {
         { float d = length(vNW.xz - cameraPosition.xz); float k = smoothstep(2500.0, 9000.0, d) * 0.45;   // aerial perspective: the far ones paler and bluer
           diffuseColor.rgb = mix(diffuseColor.rgb * mix(1.0, 0.86, k), uHaze, k); }`);
   }, 'isl5-near-cards');
-  const grp = new THREE.Group(); grp.name = 'isl5:near-island-cards'; let n = 0;
+  const geos = []; let n = 0;
   for (const [az, d, cards] of PLACE) {
     const bx = cx + Math.cos(az) * d, bz = cz + Math.sin(az) * d;
     if (T && bx > T.ox && bx < T.ox + T.sx && bz > T.oz && bz < T.oz + T.sz && T.height(bx, bz) > seaY - 4) continue;   // never on the main island's own ground
@@ -56,10 +57,12 @@ export function nearIslandCards(level, seaY) {
       const g = new THREE.PlaneGeometry(width, h); g.translate(0, h / 2 - h * 3 / ph, 0);   // the waterline row a few pixels under the sea
       const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) { let a = uv.getX(i); if (mirror) a = 1 - a; uv.setXY(i, u + a * w, 1 - (v + hh) + uv.getY(i) * hh); }
       const x = bx + tx * along - fx * depth, z = bz + tz * along - fz * depth;
-      const m = new THREE.Mesh(g, mat); m.position.set(x, seaY, z); m.rotation.y = Math.atan2(cx - x, cz - z);
-      m.castShadow = m.receiveShadow = false; m.frustumCulled = false; m.renderOrder = -1; m.name = 'isl5:near-card'; grp.add(m); n++;
+      g.rotateY(Math.atan2(cx - x, cz - z)); g.translate(x, seaY, z); geos.push(g); n++;
     }
   }
-  level.root.add(grp); level.farPlane = Math.max(level.farPlane || 0, 14000);
+  if (geos.length) {   // one mesh for all the cards (was a draw call each)
+    const m = new THREE.Mesh(mergeGeometries(geos), mat); m.castShadow = m.receiveShadow = false; m.frustumCulled = false; m.renderOrder = -1; m.name = 'isl5:near-cards'; level.root.add(m); for (const g of geos) g.dispose();
+  }
+  level.farPlane = Math.max(level.farPlane || 0, 14000);
   return n;
 }

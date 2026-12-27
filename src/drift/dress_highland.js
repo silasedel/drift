@@ -15,6 +15,7 @@
 //   rules        the step hook: THE LADDER chain (consecutive hairpins drifted through their apex) and the bridge bonuses
 import { bodyBox } from './hitbox.js';   // [hitbox]
 import * as THREE from 'three';
+import { Puffs } from '../run/puffs.js';
 import { BRIDGES as HB, DYKE, PARAPET, HIGHLAND_NATURE, GROVES } from './highland_kit.js';
 import { highlandRail, wallAt } from './maps_highland.js';
 import { hash, instProp } from './dress_kit.js';
@@ -813,16 +814,13 @@ function hillFog(level) {
     const o = (y * 256 + x) * 4; im.data[o] = im.data[o + 1] = im.data[o + 2] = 255; im.data[o + 3] = a * a * 255;
   }
   g.putImageData(im, 0, 0); const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  const grp = new THREE.Group(); grp.name = 'highland:hillfog'; let N = 0;
+  const N = 26, S = new Puffs(level, tex, N, { renderOrder: 2, name: 'highland:hillfog' }), F = [], col = new THREE.Color(0xd8dde2);   // [puffs]
   const hi = tr.bounds.maxY;
-  for (let k = 0; k < 26; k++) {
+  for (let k = 0; k < N; k++) {
     const s = tr.s0 + (k + 0.5) / 26 * (tr.s1 - tr.s0), x0 = tr.x(s) + up[0] * (320 + hash(k) * 360), z0 = tr.z(s) + up[1] * (320 + hash(k) * 360), y = Math.max(T.height(x0, z0), hi) + 30 + hash(k * 3) * 60;
-    const m = new THREE.SpriteMaterial({ map: tex, color: 0xd8dde2, transparent: true, opacity: 0.2 + hash(k * 7) * 0.14, depthWrite: false, fog: true });
-    const sp = new THREE.Sprite(m); sp.position.set(x0, y, z0); sp.scale.set(420 + hash(k * 5) * 300, 120 + hash(k * 9) * 70, 1); sp.userData.v = [(hash(k * 11) - 0.5) * 1.6, x0];
-    sp.renderOrder = 2; grp.add(sp); N++;
+    F.push([x0, y, z0, 420 + hash(k * 5) * 300, 120 + hash(k * 9) * 70, 0.2 + hash(k * 7) * 0.14, (hash(k * 11) - 0.5) * 1.6]);
   }
-  level.root.add(grp);
-  level.updaters.push((dt) => { for (const sp of grp.children) sp.position.x += sp.userData.v[0] * (dt || 0.016); });
+  level.updaters.push((dt, t, cam) => { for (let i = 0; i < N; i++) { const f = F[i]; f[0] += f[6] * (dt || 0.016); S.set(i, f[0], f[1], f[2], f[3], f[4], f[5], col.r, col.g, col.b); } S.commit(cam); });
   return N;
 }
 

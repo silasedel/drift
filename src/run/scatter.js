@@ -249,7 +249,7 @@ export class Scatter {
       // [perf] a heavy single-LOD piece placed by chunk (the roadside boulder scans: 6k triangles each on Volcano Island) gets a
       // clustered far copy at ~12 %: full detail only from 60 m behind to 150 m ahead of the car
       let lods = src.lods, autoLod = false;
-      if (!dist && lods && lods.length === 1 && lods[0].geometry && triCount(lods[0].geometry) > 2500) { lods = [lods[0], { geometry: clusterLod(lods[0].geometry, Math.max(300, triCount(lods[0].geometry) * 0.12)) }]; lodDist = Math.min(lodDist, 150); autoLod = true; }
+      if (!dist && lods && lods.length === 1 && lods[0].geometry && triCount(lods[0].geometry) > 2500) { lods = [lods[0], { geometry: clusterLod(lods[0].geometry, Math.max(300, triCount(lods[0].geometry) * 0.12)) }]; lodDist = Math.min(lodDist, this.level.q && this.level.q.lodK ? 70 : 150); autoLod = true; }
       // [perf2] a distance-picked rock scan (Mount Koora's 7k-triangle boulders) is full detail within 80 m, a clustered ~22 % copy beyond
       const rockFar = dist && lods && lods.length === 1 && lods[0].geometry && triCount(lods[0].geometry) > 2000 && /rock|boulder|stone/i.test(mat.name || '') && !(mat.alphaTest > 0) ? Math.min(dist[1], 80) : 0;
       if (rockFar) lods = [lods[0], { geometry: clusterLod(lods[0].geometry, triCount(lods[0].geometry) * 0.22) }];

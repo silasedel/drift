@@ -13,6 +13,7 @@ import { ATMOS, chainCompile } from '../run/atmos.js';
 import { tunnelBars, tunnelLight } from './tunnel_lights.js';
 import { instProp } from './dress_kit.js';
 
+const CAR_MATS = new WeakSet();   // the car's materials outlive the level: patched once per session, not once per visit
 export const TUBE = {
   WALL: 0.95,    // paved edge to the wall face / parapet face (m): a concrete margin with a drain
   ROOF: 6.3,     // the covered box: clear height over the road
@@ -423,17 +424,17 @@ export async function dressTube(level, A, seaY) {
   const uw = await dressSea(level, A, seaY, root, { ig0, ig1, a, iOf, boxPts });
 
   // ---- the light: the sky fades in the boxes; in the glass the sun comes down through the water (atmos.js uAtUW)
-  { const hemi = level.hemi, scn = level.scene, h0 = hemi ? hemi.intensity : 1, hc0 = hemi ? hemi.color.clone() : null, hg0 = hemi ? hemi.groundColor.clone() : null, e0 = scn ? scn.environmentIntensity : 1;
+  { const hemi = level.hemi, scn = level.scene, h0 = hemi ? hemi.intensity : 1, hc0 = hemi ? hemi.color.clone() : null, hg0 = hemi ? hemi.groundColor.clone() : null, e0 = level.env.envIntensity ?? (level.env.hdrSky ? 1 : 0.5);
     const U = ATMOS.uniforms, pq = {}, ax = new THREE.Vector3(), tint = new THREE.Color(0.62, 0.9, 0.95), gtint = new THREE.Color(0.22, 0.36, 0.34); let kSky = 1, kUW = 0, tint0 = null;
     // the sun under the sea: dimmed and tinted for the camera's depth (so the car, which is lit by its own shaders, takes it too);
     // the world's materials add the depth difference and the caustic net (atmos.js atUWSun)
     const sun = level.sun, sun0 = sun ? { c: sun.color.clone(), i: sun.intensity } : null, sunC = new THREE.Color();
     // caustics on the car: its materials are its own (no atmosphere patch), so the same caustic net is added to them here, gated by
     // the same uniform (off everywhere but in the glass). Patched once per car model, when it first shows up (the countdown).
-    const carMats = new WeakSet(); let carRoot = null, carLook = 0;
+    const carMats = CAR_MATS; let carRoot = null, carLook = 0;
     const patchCar = (o) => { o.traverse((m) => { if (!m.isMesh) return; for (const mt of [].concat(m.material)) { if (!mt || carMats.has(mt) || !mt.isMeshStandardMaterial || mt.transparent) continue; carMats.add(mt);
       const prev = mt.onBeforeCompile, prevKey = mt.customProgramCacheKey, own = Object.prototype.hasOwnProperty.call(mt, 'customProgramCacheKey') ? prevKey : null;
-      mt.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); if (sh.fragmentShader.includes('uAtUW,')) return;
+      mt.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); if (sh.vertexShader.includes('vCwP') || sh.fragmentShader.includes('uAtUW,')) return;   // already in: a second visit to the island, or a material copied from a patched one (the doubled patch did not compile: no paint, chrome or lamps)
         sh.uniforms.uAtUW = U.uAtUW; sh.uniforms.uAtSunDir = U.uAtSunDir;
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCwP;').replace('#include <project_vertex>', '#include <project_vertex>\nvCwP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
@@ -443,7 +444,7 @@ export async function dressTube(level, A, seaY) {
           if (uAtUW.x > 0.0 && vCwP.y < uAtUW.y) { float d = uAtUW.y - vCwP.y; vec2 q = vCwP.xz + uAtSunDir.xz / max(uAtSunDir.y, 0.2) * d;
             float cs = cwC(mod(q * 1.45, 6.2831853) - 250.0, uAtUW.z * 0.55) * 0.6 + cwC(mod(q * 0.8 + 1.7, 6.2831853) - 250.0, uAtUW.z * 0.4 + 3.0) * 0.4;
             float k = mix(1.0, 0.62 + cs * uAtUW.w * 0.74, uAtUW.x); reflectedLight.directDiffuse *= k; reflectedLight.directSpecular *= mix(1.0, 0.8 + cs * 1.2, uAtUW.x); }`); };
-      mt.customProgramCacheKey = function () { return (own ? own.call(this) : (prevKey ? prevKey.call(this) : '')) + '|isltubeCar'; };
+      mt.customProgramCacheKey = function () { const k = String(own ? own.call(this) : (prevKey ? prevKey.call(this) : '')); return k.endsWith('|isltubeCar') ? k : k + '|isltubeCar'; };
       mt.needsUpdate = true; } }); };
     level.tubeUW = () => kUW;
     level.updaters.push((dt, t, cam) => {

@@ -60,7 +60,7 @@ class Drawn {
     this.proxy = new THREE.Mesh(new THREE.BufferGeometry(), PROXY_MAT); this.proxy.raycast = acceleratedRaycast;
     this.road = L.road; this.surfaceMeshes = new Set();
     // the road's own surface pieces (not barriers / posts): flat, horizontal: a level ray from above can only graze them
-    this.road.group && this.road.group.traverse((o) => { if (o.isMesh && !o.userData.rail && !o.userData.railPosts) { const gb = o.geometry.boundingBox || (o.geometry.computeBoundingBox(), o.geometry.boundingBox); if (gb.max.y - gb.min.y < 0.5 && !o.isInstancedMesh) this.surfaceMeshes.add(o); } });
+    this.road.group && this.road.group.traverse((o) => { if (o.isMesh && !o.userData.rail && !o.userData.railBatch && !o.userData.railPosts) { const gb = o.geometry.boundingBox || (o.geometry.computeBoundingBox(), o.geometry.boundingBox); if (gb.max.y - gb.min.y < 0.5 && !o.isInstancedMesh) this.surfaceMeshes.add(o); } });
   }
   build() {
     const L = this.L, carRoot = this.G.model && this.G.model.root; this.grid.clear(); this.big.length = 0; this.entries.length = 0; this.skipped = {}; this.kept = {};

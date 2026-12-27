@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SetCull, VC } from '../run/viewcull.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // [perf] Frustum culling for the map's instanced sets. Most dressing builds its InstancedMeshes with frustumCulled = false
@@ -42,7 +43,7 @@ export function cullInstanced(level) {
   if (!scene) return 0;
   // one Level (and scene) serves every map: the check below is installed once and always walks the current map's list
   const S = scene.userData.instCull || (scene.userData.instCull = { list: [] });
-  S.list = []; S.level = level;
+  S.list = []; S.level = level; S.cull = null;
   if (!level.root || def.id === 'ring') return 0;
   const skipUnder = new Set([level.scatter && level.scatter.group].filter(Boolean));
   const camRel = (m) => { const f = m && m.onBeforeCompile; return !!(f && /cameraPosition|uCam/.test(String(f))); };
@@ -59,10 +60,17 @@ export function cullInstanced(level) {
     const prev = scene.onBeforeRender;
     const check = function (...a) {
       if (S.level) syncSplit(S.level, a[2]);
+      if (S.cull && a[2] === VC.cam && S.cull.f !== VC.frame) { S.cull.f = VC.frame; S.cull.update(VC.cam); const L = S.level; S.cull.shadows([L.sun && L.sun.castShadow ? L.sun : null, L.farSun, L.lampSpot]); }
       for (const e of S.list) { const m = e.m, v = m.instanceMatrix.version; if (v !== e.v || m.count !== e.n) { e.v = v; e.n = m.count; m.boundingSphere = null; } }
       return prev.apply(this, a);
     };
     check.instCull = true; scene.onBeforeRender = check;
+  }
+  // [viewcull] the split sets' own instances, in view first
+  if (VC.on) {
+    const SC = S.cull = new SetCull(); for (const e of level._split || []) for (const p of e.parts) SC.add(p.m, p.idx);
+    for (const v of level.viewSets || []) SC.add(v.ms, null, v.move);
+    for (const k of level.scatter && level.scatter.keys ? level.scatter.keys.values() : []) for (const m of [k.mesh0, k.mesh1]) if (m) SC.add(m, null, 12);
   }
   level.instCulled = list.length;
   return list.length;
@@ -114,20 +122,26 @@ const mats = (o) => (Array.isArray(o.material) ? o.material : [o.material]);
 const triCount = (g) => (g.index ? g.index.count : g.attributes.position ? g.attributes.position.count : 0) / 3;
 const off = () => /[?&]nosplit\b/.test(typeof location !== 'undefined' ? location.search : '');
 
-export function splitInstanced(level, { cell = 600, minTris = 24000, minRadius = 400 } = {}) {
+export function splitInstanced(level, { cell = 600, minTris = 24000, minRadius = 100 } = {}) {
   const def = level.def || {}, S = level._split = []; if (!level.root || def.id === 'ring' || off()) return 0;
-  const skip = new Set([level.scatter && level.scatter.group].filter(Boolean)), take = [];
+  const skip = new Set([level.scatter && level.scatter.group].filter(Boolean)), take = [], refill = new Map();
   level.root.updateMatrixWorld(true);
   level.root.traverse((o) => {
-    if (!o.isInstancedMesh || o.userData.noCull || o.userData.chunked || o.userData.railPosts || o.userData.noSplit || o.children.length || o.count < 4 || o.morphTexture) return;
+    if (!o.isInstancedMesh || o.userData.noCull || o.userData.chunked || o.userData.railPosts || o.userData.noSplit || o.children.length || o.instanceMatrix.count < 4 || o.morphTexture) return;
     if (o.instanceMatrix.usage !== THREE.StaticDrawUsage || o.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender) return;
     for (let p = o.parent; p; p = p.parent) if (skip.has(p)) return;
+    if (o.count < o.instanceMatrix.count) {   // [viewcull] a set its map refills round the camera: never split (its slots change hands), its instances sorted by view in place
+      if (triCount(o.geometry) * o.instanceMatrix.count >= minTris && !/bamboo-(stump|shaken)/.test(o.name || '')) { const l = refill.get(o.instanceMatrix) || refill.set(o.instanceMatrix, []).get(o.instanceMatrix); l.push(o); }
+      if (!o.userData.split) return;
+    }
+    if (o.count < 4) return;
     if (o.userData.split) { o.computeBoundingSphere(); take.push(o); return; }
     if (triCount(o.geometry) * o.count < minTris || mats(o).some((m) => !m || m.isShaderMaterial || /cameraPosition|uCam/.test(String(m.onBeforeCompile || '')))) return;
     if (mats(o).some((m) => m.transparent && m.depthWrite)) return;                            // sorted among themselves: left whole
     o.computeBoundingSphere(); if (!(o.boundingSphere.radius >= minRadius)) return;
     take.push(o);
   });
+  for (const l of refill.values()) if (!l.some((o) => take.includes(o)) && l.every((o) => o.instanceColor === l[0].instanceColor)) (level.viewSets || (level.viewSets = [])).push({ ms: l, move: 12 });
   for (const src of take) {
     const A = src.instanceMatrix.array, n = src.count, cells = new Map(), O = src.userData.split || {}, cs = O.cell || cell;
     for (let i = 0; i < n; i++) { const k = Math.floor(A[i * 16 + 12] / cs) + ',' + Math.floor(A[i * 16 + 14] / cs); (cells.get(k) || cells.set(k, []).get(k)).push(i); }
@@ -136,7 +150,7 @@ export function splitInstanced(level, { cell = 600, minTris = 24000, minRadius =
     for (const l of [...cells.entries()].sort((a, b) => { const [ax, az] = a[0].split(',').map(Number), [bx, bz] = b[0].split(',').map(Number); return ax >> 1 === bx >> 1 ? az - bz || ax - bx : ax - bx; }).map((e) => e[1])) {
       if (acc && acc.length * per < (O.min ?? 5000)) acc.push(...l); else lists.push(acc = l.slice());
     }
-    if (lists.length < 2) continue;
+    if (lists.length < 2 && !(VC.on && per * n >= 40000)) continue;   // [viewcull] a heavy set in one piece still gets its instances sorted by view
     const inst = Object.entries(src.geometry.attributes).filter(([, a]) => a.isInstancedBufferAttribute), parts = [];
     for (const idx of lists) {
       let g = src.geometry;
@@ -195,5 +209,29 @@ export function windowDraws(level, { minTris = 12000, block = 384 } = {}) {
     o.onBeforeRender = (r, sc, cam) => set(cam); o.onAfterRender = all;
     o.onBeforeShadow = (r, ob, cam, shCam) => set(shCam); o.onAfterShadow = all;
   });
+  return n;
+}
+
+// [railbatch] The barrier is swept in 120 m pieces (road.js) so a dent refines one piece only: 40-60 draws a frame of the same
+// material on the rail maps, twice with their shadows. Drawn here five neighbors at a time from one merged mesh; the pieces stay
+// in the scene hidden (impacts.js and scrapes.js work on them), and the first dent in a batch puts its own pieces back.
+export function batchRails(level, { per = 5 } = {}) {
+  const grp = level.road && level.road.group; if (!grp || /[?&]norailbatch\b/.test(typeof location !== 'undefined' ? location.search : '')) return 0;
+  const sets = new Map(); let n = 0;
+  for (const m of grp.children) {
+    if (!m.isMesh || m.isInstancedMesh || !m.userData.rail || !m.visible || m.children.length || !m.geometry.index) continue;
+    const R = m.userData.rail, k = m.material.uuid + '|' + R.kind + R.P + '|' + Object.keys(m.geometry.attributes).sort().join() + '|' + m.castShadow + m.receiveShadow + '|' + (R.side ?? '');
+    (sets.get(k) || sets.set(k, []).get(k)).push(m);
+  }
+  const near = (a, b) => { const A = a.geometry.boundingSphere, B = b.geometry.boundingSphere; return A.center.distanceTo(B.center) < (A.radius + B.radius) * 1.6; };
+  for (const list of sets.values()) for (let i = 0; i < list.length;) {
+    for (const m of list) if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+    let e = i + 1; while (e < list.length && e - i < per && near(list[e - 1], list[e])) e++;
+    const ms = list.slice(i, e); i = e; if (ms.length < 2) continue;
+    const g = mergeGeometries(ms.map((m) => m.geometry)); if (!g) continue;
+    const b = new THREE.Mesh(g, ms[0].material); b.name = 'road:rails'; b.castShadow = ms[0].castShadow; b.receiveShadow = ms[0].receiveShadow; b.userData.railBatch = true; grp.add(b); n++;
+    const undo = () => { if (!b.parent) return; b.parent.remove(b); g.dispose(); for (const m of ms) { m.visible = true; delete m.userData.unbatch; } };
+    for (const m of ms) { m.visible = false; m.userData.unbatch = undo; }
+  }
   return n;
 }

@@ -24,6 +24,7 @@ import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import { CloudLayer } from './clouds.js';   // [clouds]
 import { ENV4_OFF } from '../drift/env4.js';   // [env4]
+import { VC } from '../run/viewcull.js';   // [viewcull]
 import { VOL_FS, VOL_RES_FS, volNoise } from './volumetrics.js';   // [vol2]
 
 const VS = /* glsl */`varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
@@ -429,13 +430,14 @@ const TAA_FS = /* glsl */`
       float w = (o.x > 0.5 ? f.x : 1.0 - f.x) * (o.y > 0.5 ? f.y : 1.0 - f.y) * (1.0 / (1.0 + 8.0 * r * r) + 1.0e-4);
       ws += w; return texture2D(tAH, tuv) * w;
     }
-    vec4 ahAt(vec2 uv){
+    vec4 ahAt(vec2 uv, bool even){
+      if (even) return texture2D(tAH, uv);
       vec2 hp = uv * uAhSize - 0.5, t = floor(hp), f = hp - t; float z0 = linD(rawD(uv)), ws = 0.0;
       vec4 a = ahTap(t, f, vec2(0.0, 0.0), z0, ws) + ahTap(t, f, vec2(1.0, 0.0), z0, ws) + ahTap(t, f, vec2(0.0, 1.0), z0, ws) + ahTap(t, f, vec2(1.0, 1.0), z0, ws);
       return a / max(ws, 1.0e-6);
     }
   #else
-    vec4 ahAt(vec2 uv){ return texture2D(tAH, uv); }
+    vec4 ahAt(vec2 uv, bool even){ return texture2D(tAH, uv); }
   #endif
   #ifdef USE_VOL
     vec4 volTap(vec2 t, vec2 f, vec2 o, float z0, inout float ws){   // [vol2] the same depth-aware upsample, wider tolerance (light has no hard detail)
@@ -444,7 +446,8 @@ const TAA_FS = /* glsl */`
       float w = (o.x > 0.5 ? f.x : 1.0 - f.x) * (o.y > 0.5 ? f.y : 1.0 - f.y) * (1.0 / (1.0 + 8.0 * r * r) + 1.0e-4);
       ws += w; return texture2D(tVol, tuv) * w;
     }
-    vec4 volAt(vec2 uv){
+    vec4 volAt(vec2 uv, bool even){
+      if (even) return texture2D(tVol, uv);
       vec2 hp = uv * uVolSize - 0.5, t = floor(hp), f = hp - t; float z0 = linD(rawD(uv)), ws = 0.0;
       vec4 a = volTap(t, f, vec2(0.0, 0.0), z0, ws) + volTap(t, f, vec2(1.0, 0.0), z0, ws) + volTap(t, f, vec2(0.0, 1.0), z0, ws) + volTap(t, f, vec2(1.0, 1.0), z0, ws);
       return a / max(ws, 1.0e-6);
@@ -453,14 +456,22 @@ const TAA_FS = /* glsl */`
   void main(){
     vec3 cr = texture2D(tCur, vUv).rgb; bool bad0 = badC(cr);
     vec3 c0 = san(cr);
+    // [taafast] no depth edge within 2.5 px (most of the picture): the depth-aware upsamples below would weigh their four texels
+    // like a plain filtered read does, so that one read is used instead (18 reads and their weights per pixel become 6)
+    bool even = false;
+    #if defined(AH_UP) || defined(USE_VOL)
+      { float z0 = linD(rawD(vUv)); vec2 e = uTexel * 2.5;
+        vec4 zn = vec4(linD(rawD(vUv + vec2(-e.x, -e.y))), linD(rawD(vUv + vec2(e.x, -e.y))), linD(rawD(vUv + vec2(-e.x, e.y))), linD(rawD(vUv + e))); zn = abs(zn - z0);
+        even = max(max(zn.x, zn.y), max(zn.z, zn.w)) < 0.25 * (0.02 * z0 + 0.05); }
+    #endif
     #ifdef USE_AH
-      vec4 ah = ahAt(vUv); ah.rgb = san(ah.rgb); ah.a = ah.a >= 0.0 && ah.a <= 1.0 ? ah.a : 1.0;   // [nan] (NaN fails both tests)
+      vec4 ah = ahAt(vUv, even); ah.rgb = san(ah.rgb); ah.a = ah.a >= 0.0 && ah.a <= 1.0 ? ah.a : 1.0;   // [nan] (NaN fails both tests)
       float aom = mix(1.0, ah.a, uTaa.z * (1.0 - 0.45 * smoothstep(0.35, 1.6, dot(c0, vec3(0.2126, 0.7152, 0.0722)) * uTaa.w)));
     #else
       vec4 ah = vec4(0.0, 0.0, 0.0, 1.0); float aom = 1.0;
     #endif
     #ifdef USE_VOL
-      vec4 vol = volAt(vUv); ah.rgb += san(vol.rgb); aom *= vol.a >= 0.0 && vol.a <= 1.0 ? vol.a : 1.0;   // [vol2]
+      vec4 vol = volAt(vUv, even); ah.rgb += san(vol.rgb); aom *= vol.a >= 0.0 && vol.a <= 1.0 ? vol.a : 1.0;   // [vol2]
     #endif
     #define CUR(o) tm(san(texture2D(tCur, vUv + (o) * uTexel).rgb) * aom + ah.rgb)
     vec3 c = tm(c0 * aom + ah.rgb);
@@ -750,6 +761,11 @@ const COMPOSITE_FS = /* glsl */`
   #include <tonemapping_pars_fragment>
   varying vec2 vUv; varying float vExp; varying vec4 vAE;
   uniform sampler2D tScene, tAH, tBloom;
+  #define LUT_N 48.0
+  #ifdef GRADE_LUT
+  uniform highp sampler3D tGrade;
+  #endif
+  uniform float uSlice;
   uniform sampler2D tFx;                                      // [fx] soft particles (src/drift/fx/stage.js), premultiplied, laid over the lit scene
   uniform float uTime, uVignette, uAberration, uGrain, uFlash, uDamage, uRadial, uFade, uAspect;
   uniform vec3 uFlashColor;
@@ -825,27 +841,17 @@ const COMPOSITE_FS = /* glsl */`
   }
   // Hable / Uncharted 2 curve (kept as a reference operator)
   vec3 hable(vec3 x){ const float A = 0.22, B = 0.30, C = 0.10, D = 0.20, E = 0.01, F = 0.30; return ((x * (A * x + C * B) + D * E) / (x * (A * x + B) + D * F)) - E / F; }
-  void main(){
-    vec2 uv = vUv, c = uv - 0.5;
-    float r = length(c * vec2(uAspect, 1.0));
-    // (uRadial, the old 8-tap zoom blur, is accepted but ignored here: it stepped visibly; speed now blurs per pixel in the motion pass)
-    vec3 col = sceneAt(uv);
-    if (uAberration > 0.0005) col = fringe(col, uv, c * uAberration * r);
-    col = min(max(col, vec3(0.0)), vec3(6.0e4));
-    if (uDebug == 1) col = vec3(texture2D(tAH, uv).a) / vExp * 0.8;
-    if (uDebug == 2) col = texture2D(tAH, uv).rgb;
-    col *= vExp * uWhite;
-    #ifdef USE_BLOOM
-      // [pr2] energy-conserving: each pixel loses the share of its light that the glow spreads around (the prefilter's own
-      // response to it), so a highlight's glow is its light redistributed, not light added on top
-      if (uDebug == 3) col = texture2D(tBloom, uv).rgb;
-      else if (uDebug == 0) { vec3 c = col; float br = max(c.r, max(c.g, c.b)); c *= min(1.0, uBloomPre.z / max(br, 1e-4)); br = min(br, uBloomPre.z);
-        float soft = clamp(br - uBloomPre.x + uBloomPre.y, 0.0, 2.0 * uBloomPre.y); soft = soft * soft / (4.0 * uBloomPre.y + 1e-4);
-        col = max(col - c * max(soft, br - uBloomPre.x) / max(br, 1e-4) * uBloomStr, vec3(0.0)) + texture2D(tBloom, uv).rgb * uBloomStr; }
-    #endif
-    if (uDebug == 0) col += flare(uv);
-    // natural lens falloff (in scene light, before the film curve)
-    float vg = r * uVignette; col *= 1.0 / (1.0 + 0.55 * vg * vg * vg * vg + 0.22 * vg * vg);
+  // [gradelut] the table's axes: log2 of the exposed scene light, finer toward black
+  const float LUT_K = 0.004, LUT_MAX = 64.0;
+  vec3 lutUv(vec3 c){ return (log2(min(c, vec3(LUT_MAX)) + LUT_K) - log2(LUT_K)) / (log2(LUT_MAX + LUT_K) - log2(LUT_K)) * (LUT_N - 1.0) / LUT_N + 0.5 / LUT_N; }
+  vec3 lutColor(vec3 t){ return max(exp2(t * (log2(LUT_MAX + LUT_K) - log2(LUT_K)) + log2(LUT_K)) - LUT_K, vec3(0.0)); }
+  vec3 encode(vec3 col){ col = clamp(col, 0.0, 1.0); return mix(pow(col, vec3(0.41666)) * 1.055 - 0.055, col * 12.92, vec3(lessThanEqual(col, vec3(0.0031308)))); }
+  vec3 overlay(vec3 col, float r){
+    col = mix(col, vec3(1.0, 0.12, 0.08), uDamage * smoothstep(0.35, 0.95, r) * 0.75);
+    col = mix(col, uFlashColor * 1.4, uFlash);
+    col *= 1.0 - uFade;
+    return col; }
+  vec3 grade(vec3 col){
     if (uTone == 0) col = ACESFilmicToneMapping(col);
     else if (uTone == 1) col = AgXToneMapping(col);
     else if (uTone == 2) col = NeutralToneMapping(col);
@@ -869,11 +875,41 @@ const COMPOSITE_FS = /* glsl */`
     col = max(col + uShadowTint * ((1.0 - smoothstep(0.0, 0.35, l)) * clamp(max(l * 25.0, uTintFlat), 0.0, 1.0)), col * 0.75) + uHighTint * smoothstep(0.4, 1.0, l);
     col = col * (1.0 - uLift) + uLift;
     col = pow(max(col, vec3(0.0)), vec3(0.95));   // [dark2] every map: the darks opened up a touch (0.05 -> 0.058, mid grey +3%, white stays white)
-    col = mix(col, vec3(1.0, 0.12, 0.08), uDamage * smoothstep(0.35, 0.95, r) * 0.75);
-    col = mix(col, uFlashColor * 1.4, uFlash);
-    col *= 1.0 - uFade;
-    col = clamp(col, 0.0, 1.0);
-    col = mix(pow(col, vec3(0.41666)) * 1.055 - 0.055, col * 12.92, vec3(lessThanEqual(col, vec3(0.0031308))));
+    return col; }
+  #ifdef GRADE_BAKE
+  void main(){ gl_FragColor = vec4(encode(grade(lutColor(vec3((gl_FragCoord.xy - 0.5) / (LUT_N - 1.0), uSlice)))), 1.0); }
+  #else
+  void main(){
+    vec2 uv = vUv, c = uv - 0.5;
+    float r = length(c * vec2(uAspect, 1.0));
+    // (uRadial, the old 8-tap zoom blur, is accepted but ignored here: it stepped visibly; speed now blurs per pixel in the motion pass)
+    vec3 col = sceneAt(uv);
+    if (uAberration > 0.0005) col = fringe(col, uv, c * uAberration * r);
+    col = min(max(col, vec3(0.0)), vec3(6.0e4));
+    if (uDebug == 1) col = vec3(texture2D(tAH, uv).a) / vExp * 0.8;
+    if (uDebug == 2) col = texture2D(tAH, uv).rgb;
+    col *= vExp * uWhite;
+    #ifdef USE_BLOOM
+      // [pr2] energy-conserving: each pixel loses the share of its light that the glow spreads around (the prefilter's own
+      // response to it), so a highlight's glow is its light redistributed, not light added on top
+      if (uDebug == 3) col = texture2D(tBloom, uv).rgb;
+      else if (uDebug == 0) { vec3 c = col; float br = max(c.r, max(c.g, c.b)); c *= min(1.0, uBloomPre.z / max(br, 1e-4)); br = min(br, uBloomPre.z);
+        float soft = clamp(br - uBloomPre.x + uBloomPre.y, 0.0, 2.0 * uBloomPre.y); soft = soft * soft / (4.0 * uBloomPre.y + 1e-4);
+        col = max(col - c * max(soft, br - uBloomPre.x) / max(br, 1e-4) * uBloomStr, vec3(0.0)) + texture2D(tBloom, uv).rgb * uBloomStr; }
+    #endif
+    if (uDebug == 0) col += flare(uv);
+    // natural lens falloff (in scene light, before the film curve)
+    float vg = r * uVignette; col *= 1.0 / (1.0 + 0.55 * vg * vg * vg * vg + 0.22 * vg * vg);
+    // [gradelut] tone curve + grade depend on the color alone: read from a baked 3D table where there is one (one filtered read
+    // instead of ~15 pow / log per pixel); the screen overlays (damage, flash, fade) are mixed in display-linear light as before
+    #ifdef GRADE_LUT
+      col = texture(tGrade, lutUv(col)).rgb;
+      if (uDamage > 0.0 || uFlash > 0.0 || uFade > 0.0) {
+        col = mix(pow((col + 0.055) / 1.055, vec3(2.4)), col / 12.92, vec3(lessThanEqual(col, vec3(0.04045))));
+        col = encode(overlay(col, r)); }
+    #else
+      col = encode(overlay(grade(col), r));
+    #endif
     #ifdef FINAL
       float g = hash(uv * 1000.0 + fract(uTime * 7.13)) - 0.5;
       col += g * uGrain * (1.0 - 0.6 * col) + (hash(uv * 811.0 + 0.37) - 0.5) / 255.0;
@@ -888,6 +924,7 @@ const COMPOSITE_FS = /* glsl */`
       gl_FragColor = vec4(col, dot(col, vec3(0.3, 0.59, 0.11)));          // luma for FXAA
     #endif
   }
+  #endif
 `;
 
 const GRAIN_GLSL = /* glsl */`uniform float uTime, uGrain; float ghash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -1059,7 +1096,8 @@ export class PhotoPipeline {
     this.mDown = mkAE(BLOOM_DOWN_FS, this.downU);
     this.upU = { tSrc: { value: null }, tCur: { value: null }, uTexel: { value: new THREE.Vector2() }, uScatter: { value: 0.6 } };
     this.mUp = mk(BLOOM_UP_FS, this.upU);
-    this.mComp = mkAE(COMPOSITE_FS, this.fx);
+    this.fx.tGrade = { value: null }; this.fx.uSlice = { value: 0 };
+    this.mComp = mkAE(COMPOSITE_FS, this.fx); this.mCompLut = mkAE(COMPOSITE_FS, this.fx, { GRADE_LUT: 1 }); this.mBake = mkAE(COMPOSITE_FS, this.fx, { GRADE_BAKE: 1 });   // [gradelut]
     this.prevVPmb = new THREE.Matrix4(); this.prevQ = new THREE.Quaternion(); this.prevProj = new THREE.Matrix4();
     // [mblur] motion blur: velocity (full res), tile max (x then y), neighbour max, reconstruction gather (see VEL_FS ... RECON_FS)
     const wh = { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, wa = { value: Array.from({ length: 4 }, () => new THREE.Vector4()) };
@@ -1216,7 +1254,7 @@ export class PhotoPipeline {
     else def.CS_N = 0;
     this.mAH = mk(AOHAZE_FS(A ? this.atmosGlsl : null), this.ahU, def);
     const d = {}; if (this.useAH && !taa) d.USE_AH = 1; if (q.bloom) d.USE_BLOOM = 1; if (!P.fxaa && !taa) d.FINAL = 1;
-    this.mComp.defines = d; this.mComp.needsUpdate = true;
+    this.mComp.defines = d; this.mComp.needsUpdate = true; this.mCompLut.defines = { ...d, GRADE_LUT: 1 }; this.mCompLut.needsUpdate = true;
     this.mTaa.defines = { ...(this.useAH ? (P.ahUp ? { USE_AH: 1, AH_UP: 1 } : { USE_AH: 1 }) : {}), ...(volOn ? { USE_VOL: 1 } : {}) }; this.mTaa.needsUpdate = true;   // [render] AH_UP: depth-aware upsample of AO / haze
     this.mDof.defines = { DOF_N: Math.max(8, P.dof | 0) }; this.mDof.needsUpdate = true;
     this.mRec.defines = { MB_P: Math.max(2, Math.ceil((P.mb | 0) / 2)), WHEEL_N: (P.mb | 0) >= 20 ? 32 : (P.mb | 0) >= 16 ? 24 : (P.mb | 0) >= 12 ? 16 : 10, MB_PERP: (P.mb | 0) >= 20 ? '1.0' : '2.0' }; this.mRec.needsUpdate = true;   // [mblur] P.mb = taps (pairs x 2)   // [cam] MB_PERP: probe spacing along the streak (px), 1 on the top tiers
@@ -1289,6 +1327,22 @@ export class PhotoPipeline {
     const R = this.volRU, a = T.volH[this.vi], b = T.volH[1 - this.vi];
     R.tRaw.value = T.vol.texture; R.tHist.value = a.texture; R.uVolR.value.x = cut || !this.volValid ? 1 : this.P.volBlend ?? 0.08;
     this.pass(this.mVolRes, b); this.vi = 1 - this.vi; this.volValid = true; this.taaU.tVol.value = b.texture;
+  }
+  // [gradelut] which composite to draw: the one that reads the baked tone / grade table, once the grade has stood still for a
+  // frame (48 slices of 48 x 48, drawn once per look); while it changes, and in the dev views, the one that computes it per pixel
+  compMat() {
+    const f = this.fx, h = f.uShadowTint.value, i = f.uHighTint.value, l = f.uLook.value;
+    if (f.uDebug.value || this.noGradeLut) return this.mComp;
+    const v = [f.uTone.value, f.uSaturation.value, f.uContrast.value, f.uLift.value, f.uTintFlat.value, h.r, h.g, h.b, i.r, i.g, i.b, l.x, l.y, l.z, l.w], k = this.gradeV || (this.gradeV = []);
+    let same = k.length === v.length; for (let n = 0; n < v.length; n++) if (k[n] !== v[n]) { same = false; k[n] = v[n]; }
+    if (!same) { this.gradeOk = false; return this.mComp; }
+    if (!this.gradeOk) {
+      const gl = this.gl, N = 48, rt = this.gradeRT || (this.gradeRT = new THREE.WebGL3DRenderTarget(N, N, N, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false }));
+      f.tGrade.value = null; this.quad.material = this.mBake;
+      for (let z = 0; z < N; z++) { f.uSlice.value = z / (N - 1); gl.setRenderTarget(rt, z); this.quad.render(gl); }
+      f.tGrade.value = rt.texture; this.gradeOk = true;
+    }
+    return this.mCompLut;
   }
   pass(mat, target) { const gl = this.gl; this.quad.material = mat; gl.setRenderTarget(target); this.quad.render(gl); }
   // [cam] the blur's source sampled with anisotropic filtering (RECON_FS tap()): a mip-filtered sampler with only level 0
@@ -1405,7 +1459,7 @@ export class PhotoPipeline {
     if (this.timing) { this.timing.frames++; this.mark('scene'); }
     if (A) A.uniforms.uAtFog2.value.w = (P.haze | 0) > 0 && L.haze > 0 ? 1 : 0;   // sun in-scatter comes (shadowed) from the haze pass in this view
     // ---- camera: has it been cut? (teleport, reset, new shot) Then the history is refilled with a burst of jittered sub-frames.
-    cam.updateMatrixWorld();
+    cam.updateMatrixWorld(); VC.cam = cam; VC.frame++;   // [viewcull] the main view
     const pos = _v1.setFromMatrixPosition(cam.matrixWorld), dir = cam.getWorldDirection(_v2);
     let cut = !this.havePrev || (taa && !this.histValid);
     if (this.havePrev) {
@@ -1443,7 +1497,9 @@ export class PhotoPipeline {
       if (k > 0) gl.shadowMap.autoUpdate = false;
       gl.setRenderTarget(T.scene); gl.autoClear = true;
       if (this.occluders && this.occluders.length) { this.occPrepass(scene, cam); gl.autoClear = false; }   // [perf] depth of the big occluders first
-      gl.render(scene, cam);
+      // [lightcull] the prepass has just walked the whole scene's matrices and nothing moved since: not a second time
+      { const mw = scene.matrixWorldAutoUpdate; if (this.occluders && this.occluders.length) scene.matrixWorldAutoUpdate = false;
+        try { gl.render(scene, cam); } finally { scene.matrixWorldAutoUpdate = mw; } }
       this.drawCarMask(cam);                                    // [mb] with this sub-frame's jitter, against its depth
       if (r.overlayEnabled) { gl.autoClear = false; gl.clearDepth(); gl.render(r.overlayScene, r.overlayCamera); }
       gl.autoClear = false; pe[8] = e8; pe[9] = e9;
@@ -1548,13 +1604,13 @@ export class PhotoPipeline {
     // ---- composite, then sharpen (TAA) or FXAA to the screen
     fx.tScene.value = src.texture; fx.uTime.value = t; fx.uTone.value = L.tone;
     if (T.ldr) {
-      this.pass(this.mComp, T.ldr); this.mark('final');
+      this.pass(this.compMat(), T.ldr); this.mark('final');
       this.fxaaU.tDiffuse.value = T.ldr.texture; this.fxaaU.uSharp.value = (V.showroom && !V.photo ? Math.max(L.sharpen, 0.16) : L.sharpen) * (1 + (1 - this.scale) * 1.2);   // [aa] grows smoothly with the upscale (was a 1.5x jump below scale 1: every resolution step showed)
       const up = taa && r.upscaled;   // [render] the canvas has the screen's pixels: resample to them (viewport = the whole canvas)
       if (up) gl.setViewport(0, 0, r.outW / r.gl.getPixelRatio(), r.outH / r.gl.getPixelRatio());
       this.pass(up ? this.mUpscale : taa ? this.mSharp : this.mFxaa, null);
       if (up) gl.setViewport(0, 0, r.width, r.height);
-    } else this.pass(this.mComp, null);
+    } else this.pass(this.compMat(), null);
     if (GPULOAD || (typeof window !== 'undefined' && window.__gpuload)) { this.mark('gpuload'); this.gpuLoad(); gl.setRenderTarget(null); }   // [perf] dev only
     this.mark(null);
     gl.autoClear = prevAuto;
