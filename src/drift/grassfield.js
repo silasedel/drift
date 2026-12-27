@@ -33,7 +33,7 @@ export const GRASS = {
   coast:    { h: 0.46, hv: 0.6, dens: 1.0, w: 0.015, tint: [1.18, 1.06, 0.74], dry: [1.55, 1.3, 0.72], dryAmt: 0.65, wind: 0.1, minRoad: 0.35, sea: 3 },
   vine:     { h: 0.3, hv: 0.55, dens: 0.9, w: 0.015, tint: [1.12, 1.06, 0.8], dry: [1.5, 1.28, 0.7], dryAmt: 0.55, wind: 0.06, minRoad: 0.3 },
   outback:  { h: 0.4, hv: 0.6, dens: 0.75, w: 0.015, tint: [1.15, 1.06, 0.8], dry: [1.5, 1.3, 0.78], dryAmt: 0.7, wind: 0.08, minRoad: 0.5 },
-  highland: { h: 0.26, hv: 0.5, dens: 0.95, w: 0.014, tint: [1.08, 1.02, 0.86], dry: [1.4, 1.18, 0.75], dryAmt: 0.5, wind: 0.08, minRoad: 0.4 },
+  highland: { h: 0.26, hv: 0.5, dens: 0.95, w: 0.014, tint: [1.0, 0.96, 0.84], dry: [1.18, 1.05, 0.78], dryAmt: 0.5, wind: 0.08, minRoad: 0.4 },
   island:   { h: 0.38, hv: 0.55, dens: 1.0, w: 0.017, tint: [1.02, 1.12, 0.86], dry: [1.35, 1.25, 0.68], dryAmt: 0.2, wind: 0.08, minRoad: 0.4, sea: 3.5 },
   sakura:   { h: 0.3, hv: 0.5, dens: 0.95, w: 0.015, tint: [1.04, 1.1, 0.88], dry: [1.4, 1.22, 0.68], dryAmt: 0.25, wind: 0.06, minRoad: 0.4 },
   karst:    { h: 0.36, hv: 0.55, dens: 1.0, w: 0.016, tint: [1.0, 1.1, 0.86], dry: [1.3, 1.22, 0.7], dryAmt: 0.15, wind: 0.07, minRoad: 0.4 },
@@ -48,6 +48,7 @@ const TIER = {
   high:   { rings: [[0.25, 0, 11, 8, 3], [0.42, 11, 26, 7, 2], [0.72, 26, 46, 6, 1]], fade: [31, 46] },
   ultra:  { rings: [[0.22, 0, 12, 8, 4], [0.38, 12, 28, 8, 2], [0.64, 28, 54, 7, 1]], fade: [36, 54] },
 };
+const SECT = 8, _fw = new THREE.Vector3();   // [split]
 const BAND = 1.6;   // half width of the dithered hand-over between two rings (m)
 
 // one clump: n blades, each a strip of `seg` segments tapering to a point; attributes carry the blade's own shape
@@ -231,13 +232,21 @@ export function buildGrassField(level) {
     const g = clumpGeometry(Math.round(n * (k < 2 ? cfg.n || 1 : 1)), seg, sp * 0.95, rnd);   // cfg.n: more blades a clump on the short mown turf (near rings)
     const lo = Math.max(0, rIn - BAND - sp * 1.5), hi = rOut + BAND + sp * 1.5, M = Math.ceil(hi / sp) + 1, offs = [];
     for (let j = -M; j <= M; j++) for (let i = -M; i <= M; i++) { const dd = Math.hypot(i, j) * sp; if (dd >= lo && dd <= hi) offs.push(i, j); }
-    g.setAttribute('aOff', new THREE.InstancedBufferAttribute(new Float32Array(offs), 2));
-    g.instanceCount = offs.length / 2; clumps += g.instanceCount;
-    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e7);
-    const mesh = new THREE.Mesh(g, material(terrain, cfg, ring, last, TQ.fade));
+    // [split] the rings in 45 degree sectors: those behind the camera are not drawn at all (each clump used to be
+    // rejected in the vertex shader, one vertex at a time: 0.6 M triangles a frame, two thirds of them out of view)
+    const mat = material(terrain, cfg, ring, last, TQ.fade), secs = Array.from({ length: SECT + 1 }, () => []);
+    for (let q = 0; q < offs.length; q += 2) secs[Math.hypot(offs[q], offs[q + 1]) * sp < 3.4 ? SECT : Math.min(SECT - 1, Math.floor((Math.atan2(offs[q + 1], offs[q]) / (Math.PI * 2) + 0.5) * SECT))].push(offs[q], offs[q + 1]);
+    secs.forEach((list, si) => {   // (the last one: the clumps at the camera's feet, always drawn)
+    if (!list.length) return;
+    const G = new THREE.InstancedBufferGeometry(); for (const a in g.attributes) G.setAttribute(a, g.attributes[a]); G.setIndex(g.index);
+    G.setAttribute('aOff', new THREE.InstancedBufferAttribute(new Float32Array(list), 2));
+    G.instanceCount = list.length / 2; clumps += G.instanceCount;
+    G.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e7);
+    const mesh = new THREE.Mesh(G, mat); if (si < SECT) mesh.userData.dir = ((si + 0.5) / SECT - 0.5) * Math.PI * 2;
     mesh.frustumCulled = false; mesh.castShadow = false; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.name = 'grassfield:' + k;
     mesh.layers.set(5);   // [perf2] reflect.js FOLIAGE_LAYER: the main view only (its far-off bounds hid it from classify(): ~270k triangles in every car-probe face and wet-road mirror frame)
     group.add(mesh); meshes.push(mesh);
+    });
   });
   level.root.add(group);
   level.updaters.push((dt, t, cam) => {
@@ -245,8 +254,10 @@ export function buildGrassField(level) {
     const on = !!TIER_OF(r && r.qualityName); group.visible = on; if (!on) return;
     // the horizontal half angle that still sees ground: the diagonal of the view plus a margin (a pitched-down view sees wider)
     const vh = (cam.fov || 60) * Math.PI / 360, hh = Math.atan(Math.tan(vh) * (cam.aspect || 1.78)), half = Math.min(Math.PI, Math.hypot(hh, vh) + 0.35), cs = Math.cos(half);
+    cam.getWorldDirection(_fw); const fl = Math.hypot(_fw.x, _fw.z), yaw = Math.atan2(_fw.z, _fw.x);
+    for (const mesh of meshes) if (mesh.userData.dir !== undefined) { const d = Math.abs(((mesh.userData.dir - yaw) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI); mesh.visible = fl <= 0.2 || d < half + Math.PI / SECT + 0.12; }   // [split] (the shader keeps every clump when the camera looks straight down)
     for (const mesh of meshes) { const U = mesh.material.userData.gf, sp = U.gfRing.value.x; U.gfRing.value.y = Math.floor(cam.position.x / sp); U.gfRing.value.z = Math.floor(cam.position.z / sp); U.gfP3.value.w = cs; }
   });
-  level.grassField = { rings: meshes.length, clumps, tier: tierName };
+  level.grassField = { rings: TQ.rings.length, clumps, tier: tierName };
   return level.grassField;
 }

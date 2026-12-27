@@ -162,32 +162,26 @@ export async function texMaterial(name, { repeat = 1, aniso = TEXQ.aniso, normal
   return m;
 }
 
-/** Atlas cells of public/drift/tex/grass_cards.png (u0, v0, u1, v1 with v up), blades rooted at the bottom edge of each cell. */
+/** Atlas cells of public/drift/tex/grass_cards.webp (u0, v0, u1, v1 with v up), blades rooted at the bottom edge of each cell. */
 export const GRASS_CARDS = {
-  /*CARDS-BEGIN*/
-  strip_a: { uv: [0.0107, 0.8267, 0.4971, 0.9932], aspect: 2.921, height: 0.38 },
-  strip_b: { uv: [0.0122, 0.6602, 0.4976, 0.7974], aspect: 3.537, height: 0.32 },
-  strip_c: { uv: [0.0151, 0.4922, 0.4902, 0.6543], aspect: 2.931, height: 0.36 },
-  clump_a: { uv: [0.5625, 0.7935, 0.7124, 0.9888], aspect: 0.767, height: 0.55 },
-  clump_b: { uv: [0.7910, 0.7935, 0.9678, 0.9873], aspect: 0.912, height: 0.55 },
-  clump_c: { uv: [0.5176, 0.5093, 0.6436, 0.7358], aspect: 0.556, height: 0.7 },
-  clump_d: { uv: [0.6865, 0.5088, 0.8169, 0.7295], aspect: 0.591, height: 0.7 },
-  clump_e: { uv: [0.8433, 0.5088, 0.9893, 0.7378], aspect: 0.638, height: 0.7 },
-  weed_a: { uv: [0.0063, 0.2217, 0.1606, 0.3730], aspect: 1.019, height: 0.3 },
-  weed_b: { uv: [0.1719, 0.2217, 0.3335, 0.3970], aspect: 0.922, height: 0.32 },
-  weed_c: { uv: [0.3599, 0.2217, 0.4971, 0.3872], aspect: 0.829, height: 0.3 },
-  weed_d: { uv: [0.3364, 0.0137, 0.4912, 0.1880], aspect: 0.888, height: 0.32 },
-  blade_a: { uv: [0.5342, 0.0171, 0.5659, 0.4819], aspect: 0.068, height: 0.5 },
-  blade_b: { uv: [0.6250, 0.0020, 0.6670, 0.4888], aspect: 0.086, height: 0.5 },
-  blade_c: { uv: [0.7246, 0.0029, 0.7573, 0.4951], aspect: 0.066, height: 0.5 },
-  blade_d: { uv: [0.8257, 0.0024, 0.8555, 0.4873], aspect: 0.061, height: 0.5 },
-  blade_e: { uv: [0.9263, 0.0283, 0.9521, 0.4785], aspect: 0.057, height: 0.5 },
+  /*CARDS-BEGIN*/   // [grass2] tools/env/scripts/build_grass_cards.py. mean: the cut-out's average linear color (dress.js evens the species out with it)
+  strip_a: { uv: [0.2744, 0.3154, 0.7676, 0.4531], aspect: 3.582, height: 0.42, mean: [0.148, 0.165, 0.073] },   // meadow grass
+  strip_b: { uv: [0.2744, 0.0391, 0.7676, 0.1626], aspect: 3.992, height: 0.24, mean: [0.118, 0.157, 0.058] },   // short turf
+  strip_c: { uv: [0.2744, 0.1763, 0.7676, 0.3018], aspect: 3.930, height: 0.72, mean: [0.239, 0.204, 0.103] },   // tall grass in seed
+  clump_a: { uv: [0.2744, 0.4668, 0.5479, 0.7373], aspect: 1.011, height: 0.62, mean: [0.111, 0.148, 0.060] },   // rye
+  clump_b: { uv: [0.2744, 0.7510, 0.6455, 0.9932], aspect: 1.532, height: 0.5, mean: [0.204, 0.198, 0.124] },    // tussock
+  clump_c: { uv: [0.0068, 0.5996, 0.2607, 0.9932], aspect: 0.645, height: 1.0, mean: [0.374, 0.276, 0.165] },    // wild oat
+  clump_d: { uv: [0.5615, 0.5581, 0.9326, 0.7373], aspect: 2.071, height: 0.42, mean: [0.348, 0.238, 0.129] },   // dry bunch grass
+  weed_a: { uv: [0.7812, 0.0762, 0.9863, 0.3018], aspect: 0.909, height: 0.4, mean: [0.12, 0.15, 0.06] },        // plantain
+  weed_b: { uv: [0.6592, 0.7578, 0.9326, 0.9932], aspect: 1.162, height: 0.5, mean: [0.14, 0.16, 0.08] },        // daisy
+  weed_c: { uv: [0.7812, 0.3486, 0.9912, 0.4531], aspect: 2.009, height: 0.36, mean: [0.12, 0.15, 0.06] },       // dock
   /*CARDS-END*/
 };
+GRASS_CARDS.clump_e = GRASS_CARDS.clump_a; GRASS_CARDS.weed_d = GRASS_CARDS.weed_a;
 let cardsTex = null;
 export function loadGrassCards({ aniso = 4 } = {}) {
   if (!cardsTex) {
-    cardsTex = new Promise((res) => texLoader.load(url('tex/grass_cards.png'), (t) => {
+    cardsTex = new Promise((res) => texLoader.load(url('tex/grass_cards.webp'), (t) => {
       t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; res(t);
     }, undefined, () => res(null)));
   }
@@ -232,18 +226,18 @@ export const PROPS = [
   {"name": "redrock_c", "size": [12.26, 4.4, 16.99], "tris": 1499, "tags": ["redrock"], "kb": 3186, "note": "wide outcrop (non-uniformly scaled scan)", "credit": "namaqualand_boulder_02 - Poly Haven (CC0)"},
   {"name": "garage", "size": [10.3, 4.0, 9.27], "tris": 975, "tags": ["lot", "building"], "kb": 357, "credit": "Military Base Pack 1 - Southline Models library (user-verified free for any use, Sketchfab download)"},
   {"name": "fuel_tank", "size": [5.19, 2.22, 1.76], "tris": 2999, "tags": ["lot", "ring"], "kb": 680, "credit": "Tank 2 - Southline Models library (user-verified free for any use, Sketchfab download)"},
-  {"name": "pine_a", "size": [6.76, 22.0, 6.48], "tris": 630, "tags": ["valley", "heights", "tree"], "alpha": "test", "kb": 621, "credit": "Tree Pack 1 - Southline Models library (source/licence not recorded: check before shipping)", "lod": "pine_a_lod"},
-  {"name": "pine_b", "size": [9.27, 17.0, 9.27], "tris": 624, "tags": ["valley", "heights", "tree"], "alpha": "test", "kb": 621, "credit": "Tree Pack 1 - Southline Models library (source/licence not recorded: check before shipping)", "lod": "pine_b_lod"},
-  {"name": "pine_c", "size": [6.29, 11.0, 5.82], "tris": 624, "tags": ["valley", "heights", "tree"], "alpha": "test", "kb": 620, "credit": "Tree Pack 1 - Southline Models library (source/licence not recorded: check before shipping)", "lod": "pine_c_lod"},
+  {"name": "pine_a", "size": [7.46, 22.7, 7.07], "tris": 952, "tags": ["valley", "heights", "tree"], "alpha": "test", "kb": 709, "credit": "built in-house (tools/env/scripts/build_trees.py)", "lod": "pine_a_lod"},
+  {"name": "pine_b", "size": [7.3, 18.26, 7.45], "tris": 968, "tags": ["valley", "heights", "tree"], "alpha": "test", "kb": 709, "credit": "built in-house (tools/env/scripts/build_trees.py)", "lod": "pine_b_lod"},
+  {"name": "pine_c", "size": [4.85, 11.68, 5.15], "tris": 680, "tags": ["valley", "heights", "tree"], "alpha": "test", "kb": 695, "credit": "built in-house (tools/env/scripts/build_trees.py)", "lod": "pine_c_lod"},
   {"name": "birch_autumn", "size": [6.69, 12.0, 7.75], "tris": 285, "tags": ["valley", "heights", "tree"], "alpha": "test", "kb": 176, "credit": "Tree Pack 1 - Southline Models library (source/licence not recorded: check before shipping)"},
-  {"name": "pine_a_lod", "size": [5.21, 22.0, 5.18], "tris": 117, "tags": ["valley", "heights", "tree"], "alpha": "test", "kb": 438, "credit": "Tree Pack 1 - Southline Models library (source/licence not recorded: check before shipping)"},
-  {"name": "pine_b_lod", "size": [7.9, 17.0, 7.9], "tris": 109, "tags": ["valley", "heights", "tree"], "alpha": "test", "kb": 438, "credit": "Tree Pack 1 - Southline Models library (source/licence not recorded: check before shipping)"},
-  {"name": "pine_c_lod", "size": [2.95, 11.0, 2.98], "tris": 109, "tags": ["valley", "heights", "tree"], "alpha": "test", "kb": 438, "credit": "Tree Pack 1 - Southline Models library (source/licence not recorded: check before shipping)"},
+  {"name": "pine_a_lod", "size": [6.91, 23.39, 7.02], "tris": 234, "tags": ["valley", "heights", "tree"], "alpha": "test", "kb": 174, "credit": "built in-house (tools/env/scripts/build_trees.py)"},
+  {"name": "pine_b_lod", "size": [7.81, 18.08, 7.78], "tris": 194, "tags": ["valley", "heights", "tree"], "alpha": "test", "kb": 171, "credit": "built in-house (tools/env/scripts/build_trees.py)"},
+  {"name": "pine_c_lod", "size": [4.52, 11.84, 4.88], "tris": 172, "tags": ["valley", "heights", "tree"], "alpha": "test", "kb": 169, "credit": "built in-house (tools/env/scripts/build_trees.py)"},
   {"name": "conifer_card_a", "size": [7.46, 28.0, 7.2], "tris": 109, "tags": ["valley", "heights", "tree"], "alpha": "test", "kb": 438, "credit": "Tree Pack 1 - Southline Models library (source/licence not recorded: check before shipping)"},
   {"name": "conifer_card_b", "size": [6.53, 16.0, 6.53], "tris": 36, "tags": ["valley", "heights", "tree"], "alpha": "test", "kb": 435, "credit": "Tree Pack 1 - Southline Models library (source/licence not recorded: check before shipping)"},
-  {"name": "oak", "size": [8.65, 10.03, 7.95], "tris": 2877, "tags": ["valley", "tree"], "alpha": "test", "kb": 1172, "credit": "Oak Tree 4 - Southline Models library (source/licence not recorded: check before shipping)"},
-  {"name": "oak_autumn", "size": [10.28, 11.53, 9.23], "tris": 2877, "tags": ["valley", "tree"], "alpha": "test", "kb": 1179, "credit": "Oak Tree 4 - Southline Models library (source/licence not recorded: check before shipping)"},
-  {"name": "oak_big", "size": [14.31, 12.01, 11.14], "tris": 1909, "tags": ["valley", "tree"], "alpha": "test", "kb": 748, "credit": "Oak Tree 3 - Southline Models library (source/licence not recorded: check before shipping)"},
+  {"name": "oak", "size": [10.28, 10.15, 10.77], "tris": 1622, "tags": ["valley", "tree"], "alpha": "test", "kb": 496, "credit": "built in-house (tools/env/scripts/build_trees.py)"},
+  {"name": "oak_autumn", "size": [11.34, 11.65, 11.43], "tris": 1692, "tags": ["valley", "tree"], "alpha": "test", "kb": 558, "credit": "built in-house (tools/env/scripts/build_trees.py)"},
+  {"name": "oak_big", "size": [14.34, 12.15, 14.57], "tris": 1692, "tags": ["valley", "tree"], "alpha": "test", "kb": 495, "credit": "built in-house (tools/env/scripts/build_trees.py)"},
   {"name": "billboard", "size": [11.07, 12.23, 3.68], "tris": 1655, "tags": ["lot", "valley", "redrock"], "face": {"material": "Face", "size": [11.07, 4.43], "faces": 2}, "kb": 240, "note": "advert panel = material 'Face' (UV 0..1, upright for three.js textures with default flipY): set .map / .emissiveMap", "credit": "Billboard 1 - Southline Models library (user-verified free for any use, Sketchfab download)"},
   {"name": "redrock_b", "size": [7.67, 8.38, 10.29], "tris": 1500, "tags": ["redrock"], "kb": 3186, "note": "tall formation (non-uniformly scaled scan)", "credit": "namaqualand_boulder_02 - Poly Haven (CC0)"},
   {"name": "agave", "size": [1.5, 0.31, 1.49], "tris": 360, "tags": ["redrock", "plant"], "alpha": "test", "kb": 24, "credit": "Shrub 2 - Southline Models library (source/licence not recorded: check before shipping)"},
@@ -274,9 +268,9 @@ export const PROPS = [
   {"name": "wall_panel", "size": [4.0, 3.5, 1.6], "tris": 18, "tags": ["heights", "valley"], "kb": 403, "credit": "generated for FULL LOCK (procedural mesh; textures from this pack / Southline Sign Set 6 atlas)"},
   {"name": "cactus", "size": [2.1, 5.55, 0.5], "tris": 918, "tags": ["redrock", "plant"], "kb": 43, "credit": "generated for FULL LOCK (procedural mesh; textures from this pack / Southline Sign Set 6 atlas)"},
   {"name": "cactus_small", "size": [0.44, 3.5, 1.15], "tris": 500, "tags": ["redrock", "plant"], "kb": 28, "credit": "generated for FULL LOCK (procedural mesh; textures from this pack / Southline Sign Set 6 atlas)"},
-  {"name": "oak_big_autumn", "size": [14.31, 12.01, 11.14], "tris": 1909, "tags": ["valley", "tree"], "alpha": "test", "kb": 746, "credit": "Oak Tree 3 - Southline Models library (source/licence not recorded: check before shipping)"},
-  {"name": "oak_big_gold", "size": [9.26, 10.51, 12.66], "tris": 1909, "tags": ["valley", "tree"], "alpha": "test", "kb": 751, "credit": "Oak Tree 3 - Southline Models library (source/licence not recorded: check before shipping)"},
-  {"name": "oak_big_red", "size": [11.33, 9.51, 10.49], "tris": 1909, "tags": ["valley", "tree"], "alpha": "test", "kb": 739, "credit": "Oak Tree 3 - Southline Models library (source/licence not recorded: check before shipping)"},
+  {"name": "oak_big_autumn", "size": [13.73, 12.65, 13.1], "tris": 1736, "tags": ["valley", "tree"], "alpha": "test", "kb": 567, "credit": "built in-house (tools/env/scripts/build_trees.py)"},
+  {"name": "oak_big_gold", "size": [13.05, 13.15, 13.94], "tris": 1714, "tags": ["valley", "tree"], "alpha": "test", "kb": 585, "credit": "built in-house (tools/env/scripts/build_trees.py)"},
+  {"name": "oak_big_red", "size": [11.64, 9.65, 11.3], "tris": 1700, "tags": ["valley", "tree"], "alpha": "test", "kb": 540, "credit": "built in-house (tools/env/scripts/build_trees.py)"},
   {"name": "bush", "size": [1.45, 1.2, 1.59], "tris": 244, "tags": ["valley", "heights", "plant"], "alpha": "test", "alphaTest": 0.4, "kb": 275, "credit": "Shrub 1 - Southline Models library (source/licence not recorded: check before shipping)"},
   {"name": "fern", "size": [0.55, 0.29, 0.61], "tris": 784, "tags": ["valley", "plant"], "alpha": "test", "alphaTest": 0.4, "kb": 105, "credit": "fern_02 - Poly Haven (CC0)"},
   {"name": "fern_b", "size": [0.57, 0.21, 0.59], "tris": 816, "tags": ["valley", "plant"], "alpha": "test", "alphaTest": 0.4, "kb": 106, "credit": "fern_02 - Poly Haven (CC0)"},

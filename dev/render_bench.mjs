@@ -3,6 +3,7 @@
 //        [--quality medium] [--shots mhigh] [--points 0.22,0.58] [--out dir] [--frames 16] [--nobench] [--q "extra=1&url=2"] [--script file.js]
 // --script: instead of the bench and stills, run the file's body in the page as an async function (MAP is the map id); a
 // returned { images: { name: dataURL } } is written to <out>/<tag>_<map>_<name>.jpg, the rest printed as JSON.
+// --profile (with --script): adds the 40 functions with the most CPU self time while the script ran.
 // Per map: a fresh page (?mute&dev), the map started and the countdown run out, then dev/perf_bench.js run() at the tiers'
 // own pixel ratios on a MacBook Air-like viewport (1440x900 at devicePixelRatio 2: medium renders 1584x990, mhigh 1800x1125),
 // then stills at `points` along the course (chase camera, car rolling) at the --shots tier → <out>/<tag>_<map>_<i>.jpg.
@@ -42,7 +43,13 @@ try {
       await p.evaluate(async () => { const W = (await import('/dev/wave.js')).W; await W.ready(); W.play(); });
       if (A.script) {
         const body = fs.readFileSync(A.script, 'utf8');
+        const cdp = A.profile ? await ctx.newCDPSession(p) : null; if (cdp) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 250 }); await cdp.send('Profiler.start'); }   // --profile: CPU self time per function
         const r = await p.evaluate(`(async (MAP) => { ${body} })(${JSON.stringify(id)})`) || {};
+        if (cdp) {
+          const { profile: pf } = await cdp.send('Profiler.stop'), self = {}, byId = new Map(pf.nodes.map((n) => [n.id, n])); let tot = 0;
+          pf.samples.forEach((s, i) => { const n = byId.get(s), dt = pf.timeDeltas[i] / 1000, c = n.callFrame, k = c.functionName + ' ' + c.url.split('/').pop().split('?')[0] + ':' + c.lineNumber; tot += dt; self[k] = (self[k] || 0) + dt; });
+          r.profile = Object.entries(self).sort((x, y) => y[1] - x[1]).slice(0, 40).map(([k, v]) => (v / tot * 100).toFixed(1) + '% ' + k);
+        }
         const files = []; for (const k in r.images || {}) { const f = path.join(out, `${tag}_${id}_${k}.jpg`); fs.writeFileSync(f, Buffer.from(r.images[k].split(',')[1], 'base64')); files.push(f); }
         delete r.images; console.log(JSON.stringify({ map: id, secs: Math.round((Date.now() - t0) / 1000), ...r, files, errors: errs.length, err: errs.slice(0, 4) }));
         await ctx.close(); continue;

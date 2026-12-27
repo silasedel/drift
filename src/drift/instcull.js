@@ -36,12 +36,13 @@ export function setOccluders(level) {
 }
 
 export function cullInstanced(level) {
+  try { level.splitSets = splitInstanced(level); level.windowed = windowDraws(level); } catch (e) { console.warn('[split] skipped', e); }   // [split]
   const scene = level.scene, def = level.def || {};
   try { setOccluders(level); } catch (e) { if (level.renderer && level.renderer.pipe) level.renderer.pipe.occluders = null; }
   if (!scene) return 0;
   // one Level (and scene) serves every map: the check below is installed once and always walks the current map's list
   const S = scene.userData.instCull || (scene.userData.instCull = { list: [] });
-  S.list = [];
+  S.list = []; S.level = level;
   if (!level.root || def.id === 'ring') return 0;
   const skipUnder = new Set([level.scatter && level.scatter.group].filter(Boolean));
   const camRel = (m) => { const f = m && m.onBeforeCompile; return !!(f && /cameraPosition|uCam/.test(String(f))); };
@@ -57,6 +58,7 @@ export function cullInstanced(level) {
   if (!(scene.onBeforeRender && scene.onBeforeRender.instCull)) {
     const prev = scene.onBeforeRender;
     const check = function (...a) {
+      if (S.level) syncSplit(S.level, a[2]);
       for (const e of S.list) { const m = e.m, v = m.instanceMatrix.version; if (v !== e.v || m.count !== e.n) { e.v = v; e.n = m.count; m.boundingSphere = null; } }
       return prev.apply(this, a);
     };
@@ -97,4 +99,101 @@ export function mergeStatic(root, { cellX = 400, cellZ = 1e9, skip = null } = {}
     after++;
   }
   return { before, after };
+}
+
+// [split] Map-wide geometry only drawn where a camera looks. Frustum culling works per mesh, so a set or a mesh that spans the
+// whole map was vertex-shaded in full in every pass (main view, probe faces, mirror, headlight shadow maps): Night City's fire
+// escapes (320k triangles), roof plant, light cones and lamp arms, and every map's road surface (up to 360k).
+//  - splitInstanced: a static InstancedMesh with many triangles over a wide area becomes one mesh per cell of the map, same
+//    geometry and material (per-instance attributes sliced). The source leaves the scene but stays the master copy: a change
+//    of its matrices, colors or visibility is copied over before the next render.
+//  - windowDraws: a long indexed mesh built along the road draws only the index range from the first to the last block inside
+//    the camera's frustum (blocks of consecutive triangles with their own bounding spheres).
+const moved = (m) => /transformed\s*[-+*]?=|transformed\.[xyz]+\s*[-+*]?=|gl_Position|cameraPosition|uCam/.test(String((m && m.onBeforeCompile) || ''));
+const mats = (o) => (Array.isArray(o.material) ? o.material : [o.material]);
+const triCount = (g) => (g.index ? g.index.count : g.attributes.position ? g.attributes.position.count : 0) / 3;
+const off = () => /[?&]nosplit\b/.test(typeof location !== 'undefined' ? location.search : '');
+
+export function splitInstanced(level, { cell = 600, minTris = 24000, minRadius = 400 } = {}) {
+  const def = level.def || {}, S = level._split = []; if (!level.root || def.id === 'ring' || off()) return 0;
+  const skip = new Set([level.scatter && level.scatter.group].filter(Boolean)), take = [];
+  level.root.updateMatrixWorld(true);
+  level.root.traverse((o) => {
+    if (!o.isInstancedMesh || o.userData.noCull || o.userData.chunked || o.userData.railPosts || o.userData.noSplit || o.children.length || o.count < 4 || o.morphTexture) return;
+    if (o.instanceMatrix.usage !== THREE.StaticDrawUsage || o.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender) return;
+    for (let p = o.parent; p; p = p.parent) if (skip.has(p)) return;
+    if (o.userData.split) { o.computeBoundingSphere(); take.push(o); return; }
+    if (triCount(o.geometry) * o.count < minTris || mats(o).some((m) => !m || m.isShaderMaterial || /cameraPosition|uCam/.test(String(m.onBeforeCompile || '')))) return;
+    if (mats(o).some((m) => m.transparent && m.depthWrite)) return;                            // sorted among themselves: left whole
+    o.computeBoundingSphere(); if (!(o.boundingSphere.radius >= minRadius)) return;
+    take.push(o);
+  });
+  for (const src of take) {
+    const A = src.instanceMatrix.array, n = src.count, cells = new Map(), O = src.userData.split || {}, cs = O.cell || cell;
+    for (let i = 0; i < n; i++) { const k = Math.floor(A[i * 16 + 12] / cs) + ',' + Math.floor(A[i * 16 + 14] / cs); (cells.get(k) || cells.set(k, []).get(k)).push(i); }
+    // cells holding little are joined with the next (a draw call costs more than a few hundred triangles)
+    const per = triCount(src.geometry), lists = []; let acc = null;
+    for (const l of [...cells.entries()].sort((a, b) => { const [ax, az] = a[0].split(',').map(Number), [bx, bz] = b[0].split(',').map(Number); return ax >> 1 === bx >> 1 ? az - bz || ax - bx : ax - bx; }).map((e) => e[1])) {
+      if (acc && acc.length * per < (O.min ?? 5000)) acc.push(...l); else lists.push(acc = l.slice());
+    }
+    if (lists.length < 2) continue;
+    const inst = Object.entries(src.geometry.attributes).filter(([, a]) => a.isInstancedBufferAttribute), parts = [];
+    for (const idx of lists) {
+      let g = src.geometry;
+      if (inst.length) {
+        g = new THREE.BufferGeometry(); g.index = src.geometry.index; g.boundingBox = src.geometry.boundingBox; g.boundingSphere = src.geometry.boundingSphere; for (const gr of src.geometry.groups) g.addGroup(gr.start, gr.count, gr.materialIndex);
+        for (const k in src.geometry.attributes) { const a = src.geometry.attributes[k]; if (!a.isInstancedBufferAttribute) { g.setAttribute(k, a); continue; } const w = a.itemSize, b = new a.array.constructor(idx.length * w); idx.forEach((i, j) => { for (let q = 0; q < w; q++) b[j * w + q] = a.array[i * w + q]; }); g.setAttribute(k, new THREE.InstancedBufferAttribute(b, w, a.normalized, a.meshPerAttribute)); }
+      }
+      const m = new THREE.InstancedMesh(g, src.material, idx.length); if (src.instanceColor) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(idx.length * 3), 3);
+      m.name = src.name; m.castShadow = src.castShadow; m.receiveShadow = src.receiveShadow; m.renderOrder = src.renderOrder; m.layers.mask = src.layers.mask; m.frustumCulled = true; m.visible = src.visible;
+      m.customDepthMaterial = src.customDepthMaterial; m.customDistanceMaterial = src.customDistanceMaterial; m.matrixAutoUpdate = src.matrixAutoUpdate; m.position.copy(src.position); m.quaternion.copy(src.quaternion); m.scale.copy(src.scale); m.matrix.copy(src.matrix);
+      m.userData = { ...src.userData, split: true }; parts.push({ m, idx });
+    }
+    const e = { src, parts, v: -1, c: -1, vis: src.visible, n, far: O.far || 0 }; copySet(e); src.parent.add(...parts.map((p) => p.m)); src.removeFromParent(); S.push(e);
+  }
+  return S.length;
+}
+function copySet(e) {
+  const A = e.src.instanceMatrix.array, C = e.src.instanceColor && e.src.instanceColor.array; e.v = e.src.instanceMatrix.version; e.c = e.src.instanceColor ? e.src.instanceColor.version : -1; e.n = e.src.count;
+  for (const { m, idx } of e.parts) {
+    const B = m.instanceMatrix.array; idx.forEach((i, j) => { if (i < e.n) for (let q = 0; q < 16; q++) B[j * 16 + q] = A[i * 16 + q]; else B.fill(0, j * 16, j * 16 + 16); });
+    if (C) { const D = m.instanceColor.array; idx.forEach((i, j) => { D[j * 3] = C[i * 3]; D[j * 3 + 1] = C[i * 3 + 1]; D[j * 3 + 2] = C[i * 3 + 2]; }); m.instanceColor.needsUpdate = true; }
+    m.instanceMatrix.needsUpdate = true; m.boundingSphere = null; m.boundingBox = null;
+  }
+}
+/** Before each frame: copy over whatever changed on a split set's source. */
+export function syncSplit(level, cam) {
+  for (const e of level._split || []) {
+    if (e.src.visible !== e.vis) { e.vis = e.src.visible; for (const p of e.parts) p.m.visible = e.vis; }
+    if (e.src.instanceMatrix.version !== e.v || (e.src.instanceColor && e.src.instanceColor.version !== e.c) || e.src.count !== e.n) copySet(e);
+    if (e.far && e.vis && cam) { _S.center.setFromMatrixPosition(cam.matrixWorld); for (const p of e.parts) { const m = p.m; if (!m.boundingSphere) m.computeBoundingSphere(); m.visible = m.boundingSphere.center.distanceTo(_S.center) < e.far + m.boundingSphere.radius; } }   // userData.split.far: nothing of it shows further off
+  }
+}
+
+const _F = new THREE.Frustum(), _PM = new THREE.Matrix4(), _S = new THREE.Sphere();
+export function windowDraws(level, { minTris = 12000, block = 384 } = {}) {
+  const def = level.def || {}; if (!level.root || def.id === 'ring' || off()) return 0;
+  let n = 0; level.root.updateMatrixWorld(true); const seen = new Set();
+  level.root.traverse((o) => {
+    const g = o.geometry; if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !g || !g.index || g.groups.length || seen.has(g) || g.drawRange.start || g.drawRange.count !== Infinity || o.userData.noCull) return;
+    if (!o.frustumCulled && !o.userData.window || o.parent && /^terrain/.test(o.name) || g.boundingSphere && g.boundingSphere.radius > 1e5) return;   // its bounds are not its shape (the ground's heights live in its vertex shader: windowed by its flat grid it had holes by the road)
+    const T = g.index.count / 3; if (T < minTris || g.attributes.position.usage !== THREE.StaticDrawUsage || g.isInstancedBufferGeometry || o.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender || o.morphTargetInfluences) return;
+    if (mats(o).some((m) => !m || m.isShaderMaterial || moved(m) && !o.userData.window)) return;
+    const I = g.index.array, P = g.attributes.position, N = Math.ceil(T / block), B = new Float32Array(N * 4), b = [0, 0, 0, 0, 0, 0]; let sum = 0;
+    for (let k = 0; k < N; k++) {
+      b[0] = b[1] = b[2] = 1e9; b[3] = b[4] = b[5] = -1e9;
+      for (let i = k * block * 3, e = Math.min(I.length, i + block * 3); i < e; i++) { const v = I[i], x = P.getX(v), y = P.getY(v), z = P.getZ(v); if (x < b[0]) b[0] = x; if (y < b[1]) b[1] = y; if (z < b[2]) b[2] = z; if (x > b[3]) b[3] = x; if (y > b[4]) b[4] = y; if (z > b[5]) b[5] = z; }
+      B[k * 4] = (b[0] + b[3]) / 2; B[k * 4 + 1] = (b[1] + b[4]) / 2; B[k * 4 + 2] = (b[2] + b[5]) / 2; B[k * 4 + 3] = Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]) / 2 + 0.5; sum += B[k * 4 + 3];
+    }
+    if (!g.boundingSphere) g.computeBoundingSphere(); if (!(sum / N < g.boundingSphere.radius * 0.3)) return;   // not built in order along anything: no window to find
+    seen.add(g); n++; (level.windowedList || (level.windowedList = [])).push([o.name, (mats(o)[0] || {}).name, T]);
+    const set = (cam) => {
+      _F.setFromProjectionMatrix(_PM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).multiply(o.matrixWorld), cam.coordinateSystem, cam.reversedDepth);
+      let a = -1, z = -1; for (let k = 0; k < N; k++) { _S.center.set(B[k * 4], B[k * 4 + 1], B[k * 4 + 2]); _S.radius = B[k * 4 + 3]; if (_F.intersectsSphere(_S)) { if (a < 0) a = k; z = k; } }
+      if (a < 0) g.setDrawRange(0, 0); else g.setDrawRange(a * block * 3, (z - a + 1) * block * 3);
+    }, all = () => g.setDrawRange(0, Infinity);
+    o.onBeforeRender = (r, sc, cam) => set(cam); o.onAfterRender = all;
+    o.onBeforeShadow = (r, ob, cam, shCam) => set(shCam); o.onAfterShadow = all;
+  });
+  return n;
 }

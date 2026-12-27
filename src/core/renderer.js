@@ -149,17 +149,17 @@ export const QUALITY = {
   low:    { pixelRatio: 0.75, bloom: false, antialias: false, bloomScale: 0.25, drawDistance: 0.6, particles: 0.4, shadows: false, rays: 0,
             photo: { taa: false, msaa: 0, fxaa: true, ao: 0, haze: 0, mb: 6, dof: 0, bloomMips: 4, probe: 0, probeSize: 64, planar: 0, farShadow: 0, lampShadow: 0 } },
   medium: { pixelRatio: 1.1,   bloom: true,  antialias: false, bloomScale: 0.35, drawDistance: 0.8, particles: 0.7, shadows: true, shadowSize: 1024, shadowExtent: 300, rays: 12,
-            photo: { taa: true, msaa: 0, fxaa: true, ao: 4, haze: 3, rays: 0, mb: 14, dof: 16, bloomMips: 4, probe: 1, probeSize: 192, probeEvery: 2, farStep: 64, reflectSmall: false, planar: 0.35, planarEvery: 2, farShadow: 1024, lampShadow: 512, ahUp: 1, aoSun: 1, shadowAhead: 0.45, contact: 6 } },
+            photo: { taa: true, msaa: 0, fxaa: true, ao: 4, haze: 3, vol: 7, volDiv: 3, rays: 8, mb: 14, dof: 16, bloomMips: 4, probe: 1, probeSize: 192, probeEvery: 2, farStep: 64, reflectSmall: false, planar: 0.35, planarEvery: 2, farShadow: 1024, lampShadow: 512, ahUp: 1, aoSun: 1, shadowAhead: 0.45, contact: 6 } },
   // [tier] medium-high: what 'auto' starts laptops with integrated graphics (Intel Iris / UHD, AMD Radeon APUs) on. Medium's
   // pixel ratio with high's look where it is cheap (2048 shadows, the far shadow map, sun rays, more AO and haze taps, a sharper
   // car probe), TAA instead of MSAA. Dynamic resolution (down to 0.7) holds 60 fps on top of it. Not in the Settings list: the
   // presets there stay low / medium / high / ultra; this one is only picked by Auto.
   mhigh:  { pixelRatio: 1.25, bloom: true,  antialias: false, bloomScale: 0.4,  drawDistance: 0.9, particles: 0.85, shadows: true, shadowSize: 2048, shadowExtent: 360, rays: 16,
-            photo: { taa: true, msaa: 0, fxaa: true, ao: 6, haze: 6, rays: 8, mb: 16, dof: 20, bloomMips: 5, probe: 1, probeSize: 256, probeEvery: 2, farStep: 64, reflectSmall: false, planar: 0.4, planarEvery: 2, farShadow: 1024, lampShadow: 512, ahUp: 1, aoSun: 1, shadowAhead: 0.45, contact: 8, upscale: 1 } },
+            photo: { taa: true, msaa: 0, fxaa: true, ao: 6, haze: 6, vol: 9, volDiv: 3, rays: 10, mb: 16, dof: 20, bloomMips: 5, probe: 1, probeSize: 256, probeEvery: 2, farStep: 64, reflectSmall: false, planar: 0.4, planarEvery: 2, farShadow: 1024, lampShadow: 512, ahUp: 1, aoSun: 1, shadowAhead: 0.45, contact: 8, upscale: 1 } },
   high:   { pixelRatio: 1.75, bloom: true,  antialias: true,  bloomScale: 0.5,  drawDistance: 1.0, particles: 1.0, shadows: true, shadowSize: 2048, shadowExtent: 520, rays: 24,
-            photo: { taa: true, msaa: 4, fxaa: true, ao: 8, haze: 10, rays: 14, mb: 20, dof: 24, bloomMips: 6, probe: 1, probeSize: 256, planar: 0.5, farShadow: 2048, lampShadow: 1024, ahUp: 1, aoSun: 1, shadowAhead: 0.45, contact: 10, upscale: 1, pcss: 1, gtao: 1 } },   // [pr2] pcss: contact-hardening sun shadows (atmos.js); gtao: ground-truth AO (photoreal.js)
+            photo: { taa: true, msaa: 4, fxaa: true, ao: 8, haze: 10, vol: 12, volDiv: 2, rays: 14, mb: 20, dof: 24, bloomMips: 6, probe: 1, probeSize: 256, planar: 0.5, farShadow: 2048, lampShadow: 1024, ahUp: 1, aoSun: 1, shadowAhead: 0.45, contact: 10, upscale: 1, pcss: 1, gtao: 1 } },   // [pr2] pcss: contact-hardening sun shadows (atmos.js); gtao: ground-truth AO (photoreal.js)
   ultra:  { pixelRatio: 2.0,  bloom: true,  antialias: true,  bloomScale: 0.5,  drawDistance: 1.0, particles: 1.0, shadows: true, shadowSize: 4096, shadowExtent: 700, rays: 32,
-            photo: { taa: true, msaa: 4, fxaa: true, ao: 12, haze: 16, rays: 20, mb: 24, dof: 40, bloomMips: 7, probe: 2, probeSize: 512, planar: 0.6, farShadow: 2048, lampShadow: 1024, ahUp: 1, aoSun: 1, shadowAhead: 0.45, contact: 12, upscale: 1, pcss: 1, gtao: 1 } },
+            photo: { taa: true, msaa: 4, fxaa: true, ao: 12, haze: 16, vol: 18, volDiv: 2, rays: 20, mb: 24, dof: 40, bloomMips: 7, probe: 2, probeSize: 512, planar: 0.6, farShadow: 2048, lampShadow: 1024, ahUp: 1, aoSun: 1, shadowAhead: 0.45, contact: 12, upscale: 1, pcss: 1, gtao: 1 } },
 };
 // [tier] the tiers from cheapest to richest (onSlow walks down this list; 'auto' clamps within it)
 export const TIERS = ['low', 'medium', 'mhigh', 'high', 'ultra'];
@@ -316,6 +316,7 @@ export class Renderer {
     L.aoPower = env.aoPower ?? 1.6; L.aoRadius = env.aoRadius ?? 1.1; L.aoDist = env.aoDist ?? 70;
     L.haze = env.haze ?? 1; L.hazeIso = env.hazeIso ?? 0.12; L.hazeFar = env.hazeFar ?? 2600; L.hazeSky = env.hazeSky ?? 1; L.shaftFar = env.shaftFar ?? 320; L.rays = env.sunRays ?? 0; L.rayAir = env.rayAir ?? 120; L.halo = env.halo ?? 0; L.haloFall = env.haloFall ?? 0.06; L.haloBeam = env.haloBeam ?? 0;
     L.hazeNoise = env.hazeNoise ?? 0; L.hazeNoiseScale = env.hazeNoiseScale ?? 22; L.hazeWind = env.hazeWind || null;   // [atmo] drifting fog banks in the shaft march (high / ultra)
+    L.vol = env.vol || null;   // [vol2] { air, airH, ground, groundH, amb, wide, patchy, color, y }: see volumetrics.js
     L.bloomClamp = env.bloomClamp ?? 12; L.bloomKnee = env.bloomKnee ?? 0.5;
     L.ae = env.ae ?? 0; L.aeRef = env.aeRef ?? 0.2; L.aeMin = env.aeMin ?? 0.6; L.aeMax = env.aeMax ?? 2.2; L.aeUp = env.aeUp ?? 2.2; L.aeDown = env.aeDown ?? 1.0;
     L.flare = env.flare ?? 0.6; L.flareStreak = env.flareStreak ?? 0.6; L.flareGhosts = env.flareGhosts ?? 1; L.flareLamps = env.flareLamps ?? 0.5;
@@ -329,6 +330,7 @@ export class Renderer {
     this.pipe.clouds && this.pipe.clouds.set(env);   // [clouds] the map's cloud layer (env.clouds)
   }
   setAtmosphere(atmos, glsl) { if (this.photoreal) this.pipe.setAtmosphere(atmos, glsl); }
+  setGround(terrain) { if (this.photoreal) this.pipe.setGround(terrain); }   // [vol2]
   setLamps(list) { if (this.photoreal) this.pipe.setLamps(list); }
   setSun(light) { if (this.photoreal) this.pipe.setSun(light); }
   // what the camera is doing: { menu, showroom } switch motion blur off and depth of field (focused on the car) on;

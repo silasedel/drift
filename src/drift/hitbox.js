@@ -13,6 +13,8 @@ import { propsFor } from './propphys.js';
 // ships, fences, decals: the dressing or the road's barrier line is their edge).
 const RIGID_BOX = /jersey|k_?rail|concrete_?barrier|barrier_concrete|barrier_water|barrier_metal|water_?barrier|crate_stack|pallet_stack|^container|^car_|fu_bench|fu_kiosk|st_shelter|fu_dumpster|fu_planter|fu_mailbox|^guardrail$|^boulder|^basalt_[abc]$|^lavarock(_hd)?$|^koora_(boulder|slab|outcrop|log)$|^pn_outcrop$|^ggum_limb$/i;   // [audit] boulders, outcrops and fallen logs by the road are walls too
 const BREAKAWAY_BOX = /barricade|sawhorse|a_?frame|closure_board/i;
+// [fit] natural pieces: their colliders are cut from the placed mesh (slicePoints)
+const ROCKS = /^boulder|^basalt_[abc]$|^lavarock(_hd)?$|^koora_(boulder|slab|outcrop|log)$|^pn_outcrop$|^ggum_limb$/i;
 const POST = /bollard|st_hydrant|fu_trash|palm|city_lime|city_oak|cherry|^sg_signal|st_signal/i;   // fixed, round: bollards, hydrants, bins, trunks
 const SIGN = /^sg_|^sign_|st_meter|reflector_post/i;                                                     // thin posts that snap or fold
 const LIGHT = /^lamp|st_lamp/i;                                                                          // slip-base light poles: they fall
@@ -92,7 +94,9 @@ export async function addPropColliders(level, A) {
     const IA = o.instanceMatrix.array, key = name + '#' + o.count + '#' + (o.count ? IA[12].toFixed(2) + ',' + IA[14].toFixed(2) : '');   // one entry per placed set (a prop's parts share its matrices; a city cell is a set of its own)
     let e = sets.get(key); if (!e) sets.set(key, e = { name, A: o.instanceMatrix.array, n: o.count, meshes: [] }); e.meshes.push(o);
   });
-  for (const S of level.instSets || []) sets.set(S.name + '#set', { name: S.name, A: S.MS, n: S.n, meshes: null });
+  let ns = 0; for (const S of level.instSets || []) sets.set(S.name + '#set' + ns++, { name: S.name, A: S.MS, n: S.n, meshes: null });   // [fit] each placed set (one key a name kept only the last: Highland's boulders, whole rows of props had no collider)
+  // [fit] the dressings' estimates for natural pieces (tagged fit) go: every one drawn is measured below
+  { let w = 0; const S = level.solids; for (const o of S) if (!o.fit) S[w++] = o; S.length = w; }
   const hard = (x, z) => level.solids.some((q) => !q.breakaway && !q.pole && !q.sign && (q.r !== undefined ? Math.hypot(q.x - x, q.z - z) < q.r + 0.25 : Math.abs(q.x - x) < q.hx + q.hz && Math.abs(q.z - z) < q.hx + q.hz));
   let nc = 0, nk = 0;
   for (const e of sets.values()) {
@@ -100,10 +104,14 @@ export async function addPropColliders(level, A) {
     const parts = await A.loadPropMeshes(e.name).catch(() => []); if (!parts.length) continue;
     for (let i = 0; i < e.n; i++) {
       _m4.fromArray(e.A, i * 16); _m4.decompose(_p, _q, _s); if (_s.x < 1e-4) continue;
-      if (!nearRoad(level, _p.x, _p.z, isCone ? 3 : 6)) continue;
+      const natural = !isCone && (ROCKS.test(e.name) || TREES.test(e.name) || /cherry/i.test(e.name)); if (!nearRoad(level, _p.x, _p.z, isCone ? 3 : natural ? 14 : 6)) continue;
       _e.setFromQuaternion(_q, 'YXZ'); const yaw = _e.y;
       if (isCone) { if (e.meshes && looseCone(level, parts, _p.x, _p.y, _p.z, yaw, _s.x)) { for (const m of e.meshes) { m.setMatrixAt(i, ZERO); m.instanceMatrix.needsUpdate = true; } nk++; } continue; }
       if (hard(_p.x, _p.z)) continue;
+      if (natural) {   // [fit]
+        const trunk = !ROCKS.test(e.name), geos = parts.filter((p) => hardMat(p.material || {})).map((p) => p.geometry), gy = rideY(level, _p.x, _p.z, _p.y);
+        const L = fitOutline(slicePoints(geos.length ? geos : parts.map((p) => p.geometry), _m4, level, _p.x, _p.z, _p.y), gy, trunk ? 0.03 : 0.25, trunk ? [_p.x, _p.z] : null); for (const o of L) level.solids.push(seat(level, o)); if (L.length) nc++; continue;
+      }
       if (propCollider(level, e.name, parts, _p.x, _p.y, _p.z, yaw, _s.x)) nc++;
     }
   }
@@ -142,29 +150,131 @@ const _pv = new THREE.Vector3(), _ms = new THREE.Matrix4();
 function scatterColliders(level) {
   const sc = level.scatter, tr = level.track, r = level.road; if (!sc || !sc.keys || !tr || !r) return 0;
   const g = new Map(), C = 4; for (const o of level.solids) { const k = Math.floor(o.x / C) + ',' + Math.floor(o.z / C); (g.get(k) || g.set(k, []).get(k)).push(o); }
-  const taken = (x, z) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of g.get((Math.floor(x / C) + i) + ',' + (Math.floor(z / C) + j)) || []) if (Math.hypot(o.x - x, o.z - z) < (o.r ?? Math.max(o.hx, o.hz)) + 0.5) return true; return false; };
-  let n = 0;
+  const taken = (x, z) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of g.get((Math.floor(x / C) + i) + ',' + (Math.floor(z / C) + j)) || []) if (o.fitX !== undefined ? Math.abs(o.fitX - x) + Math.abs(o.fitZ - z) < 0.02 : Math.hypot(o.x - x, o.z - z) < (o.r ?? Math.max(o.hx, o.hz)) + 0.5) return true; return false; };   // (a measured neighbor does not cover this piece; another part of the same piece does)
+  let n = 0; const groups = new Map();   // [fit] a prop's parts together (they are placed in step: one list each)
   for (const k of sc.keys.values()) {
-    const m = k.material || {}; if (SOFT_KEY.test(k.id) || SOFT_KEY.test(m.name || '') || m.alphaTest > 0 || (m.transparent && m.opacity < 0.9)) continue;
+    const m = k.material || {}; if (SOFT_KEY.test(k.id) || !hardMat(m)) continue;
     const geo = k.lods && k.lods[0] && k.lods[0].geometry; if (!geo || !geo.attributes.position) continue;
-    for (const ch of k.chunks) {
-      const L = ch.list || ch.data; if (!L || !L.length) continue;
+    const id = k.id.replace(/^(prop:[^:]+):\d+/, '$1'); (groups.get(id) || groups.set(id, []).get(id)).push(k);
+  }
+  for (const [id, ks] of groups) {
+    const names = id + ' ' + ks.map((k) => (k.material || {}).name || '').join(' '), log = /log|limb|stump|deadfall/i.test(id), trunk = !log && (TREES.test(id.replace(/^prop:/, '').replace(/:.*$/, '')) || /bark|trunk|wood|stem/i.test(names) && !/post|fence|sign|bench|pole/i.test(id)), rock = log || /rock|boulder|stone|basalt|lava|slab|outcrop|cliff/i.test(names);
+    const K0 = ks[0], len = (ch) => { const L = ch.list || ch.data; return L ? L.length : 0; };
+    K0.chunks.forEach((ch, ci) => {
+      const L = ch.list || ch.data; if (!L || !L.length) return;
+      const geos = ks.filter((k) => len(k.chunks[ci]) === L.length).map((k) => k.lods[0].geometry);
       for (let q = 0; q + 19 <= L.length; q += 19) {
         const x = L[q + 12], y = L[q + 13], z = L[q + 14];
-        _ms.fromArray(L, q);
         const pr = tr.project(x, z, -1, {}), i = Math.max(0, Math.min(r.n - 1, Math.round(pr.s / tr.ds))); if (Math.hypot(x - tr.x(pr.s), z - tr.z(pr.s)) > r.rw[i] + (r.railOff || 0) + 14) continue;
         if (taken(x, z)) continue;
-        // the part at bumper height above the ground the piece stands on (its foot sits sunk: measured from the terrain there)
-        const gy = level.terrain ? level.terrain.height(x, z) : y; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, cnt = 0;
-        const P = geo.attributes.position, step = Math.max(1, Math.floor(P.count / 1500));
-        for (let v = 0; v < P.count; v += step) { _pv.fromBufferAttribute(P, v).applyMatrix4(_ms); const h = _pv.y - gy; if (h < 0.3 || h > 0.8) continue; cnt++; if (_pv.x < x0) x0 = _pv.x; if (_pv.x > x1) x1 = _pv.x; if (_pv.z < z0) z0 = _pv.z; if (_pv.z > z1) z1 = _pv.z; }
-        if (cnt < 3) continue;
-        const rr = Math.min(x1 - x0, z1 - z0) / 2; if (rr < 0.06) continue;   // twigs
-        const o = { x: (x0 + x1) / 2, z: (z0 + z1) / 2, r: Math.min(rr, 2.5), rigid: true }; level.solids.push(o); (g.get(Math.floor(o.x / C) + ',' + Math.floor(o.z / C)) || g.set(Math.floor(o.x / C) + ',' + Math.floor(o.z / C), []).get(Math.floor(o.x / C) + ',' + Math.floor(o.z / C))).push(o); n++;
+        // [fit] its outline at bumper height, cut from the drawn mesh ([hitbox] counted vertices between 0.3 and 0.8 m: a trunk of
+        // long segments has none there, and had no collider)
+        _ms.fromArray(L, q); const P = slicePoints(geos, _ms, level, x, z, y), gy = rideY(level, x, z, y);
+        for (const o of trunk || rock ? fitOutline(P, gy, trunk ? 0.03 : 0.25, trunk ? [x, z] : null) : fitBox(P, gy, Math.atan2(L[q + 8], L[q]))) { o.fitX = x; o.fitZ = z; level.solids.push(seat(level, o)); const gk = Math.floor(o.x / C) + ',' + Math.floor(o.z / C); (g.get(gk) || g.set(gk, []).get(gk)).push(o); n++; }
       }
-    }
+    });
   }
   return n;
+}
+
+// [fit] The collider of a natural piece (a boulder, an outcrop, a trunk, a fallen log) is cut out of the drawn mesh itself: the
+// triangles of the placed instance are sliced by three planes at bumper height over the ground it stands on (0.38, 0.5 and 0.72 m),
+// so a sunk, tilted, scaled or leaning piece gets the outline a car really meets, a chip lower than a bumper gets nothing, and
+// nothing solid is left where nothing is drawn. A round outline is one circle, a longer one a row of circles, a log a box.
+const FIT_H = [0.38, 0.5, 0.72], _lowTri = new WeakMap(), _gg = new Float64Array(49), _fm = new THREE.Matrix4();
+function lowTris(geo) {   // the triangles that can reach bumper height (a trunk's foot, not its crown), as a flat xyz list
+  let T = _lowTri.get(geo); if (T) return T;
+  const P = geo.attributes.position, I = geo.index, n = I ? I.count : P.count; geo.boundingBox || geo.computeBoundingBox();
+  const top = Math.max(0, geo.boundingBox.min.y) + 4.5, out = [];
+  for (let i = 0; i + 2 < n; i += 3) {
+    const a = I ? I.getX(i) : i, b = I ? I.getX(i + 1) : i + 1, c = I ? I.getX(i + 2) : i + 2; if (Math.min(P.getY(a), P.getY(b), P.getY(c)) > top) continue;
+    out.push(P.getX(a), P.getY(a), P.getZ(a), P.getX(b), P.getY(b), P.getZ(b), P.getX(c), P.getY(c), P.getZ(c));
+  }
+  _lowTri.set(geo, T = new Float32Array(out)); return T;
+}
+// [fit] the ground a car stands on at (x, z): the road's own surface (its verge and the batter of a banked bend lie over the raw
+// terrain, and pieces beside them were cut at bumper height over ground that is buried: colliders with nothing to see, and rocks
+// without one)
+const _sf = {}, _pg = {};
+function rideY(level, x, z, y) {
+  const r = level.road, tr = level.track, T = level.terrain;
+  if (r && r.surface && tr) { const q = tr.project(x, z, -1, _pg); if (q && isFinite(q.s)) { const o = r.surface(x, z, q.s, _sf); if (isFinite(o.y) && !o.hole && !(T && Math.abs(o.y - y) > 4 && Math.abs(T.height(x, z) - y) < Math.abs(o.y - y))) return o.y; } }   // (a piece standing on the ground under a bridge deck keeps the ground)
+  return T ? T.height(x, z) : y;
+}
+// its height range starts at the ground under itself (a rock up on a bank, reaching out over the foot of it)
+function seat(level, o) { const g = rideY(level, o.x, o.z, o.y0 + 0.4); if (g - 0.4 < o.y0) o.y0 = Math.max(o.y0 - 1.5, g - 0.4); return o; }
+/** the slice points [x, z, ...] of placed geometry at bumper height over the ground under it */
+function slicePoints(geos, M, level, x, z, y, out = []) {
+  // the ground under the whole piece, on a small grid (a plane through its middle was a wall in the air at the foot of a bank)
+  const N = 7, m = M.elements, G = _gg; let R = 0; for (const geo of geos) { geo.boundingBox || geo.computeBoundingBox(); const b = geo.boundingBox; R = Math.max(R, Math.hypot(Math.max(-b.min.x, b.max.x), Math.max(-b.min.z, b.max.z))); }
+  R = Math.min(5, Math.max(1, R * Math.hypot(m[0], m[1], m[2]))); const st = 2 * R / (N - 1);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) G[j * N + i] = rideY(level, x - R + i * st, z - R + j * st, y);
+  const gnd = (wx, wz) => { const u = Math.max(0, Math.min(N - 1.001, (wx - x + R) / st)), v = Math.max(0, Math.min(N - 1.001, (wz - z + R) / st)), i = u | 0, j = v | 0, f = u - i, g = v - j, k = j * N + i; return (G[k] * (1 - f) + G[k + 1] * f) * (1 - g) + (G[k + N] * (1 - f) + G[k + N + 1] * f) * g; };
+  const e = M.elements, h = [0, 0, 0], px = [0, 0, 0], pz = [0, 0, 0];
+  for (const geo of geos) {
+    const L = lowTris(geo);
+    for (let i = 0; i < L.length; i += 9) {
+      for (let k = 0; k < 3; k++) { const a = L[i + k * 3], b = L[i + k * 3 + 1], c = L[i + k * 3 + 2], wx = e[0] * a + e[4] * b + e[8] * c + e[12], wz = e[2] * a + e[6] * b + e[10] * c + e[14]; px[k] = wx; pz[k] = wz; h[k] = e[1] * a + e[5] * b + e[9] * c + e[13] - gnd(wx, wz); }
+      const lo = Math.min(h[0], h[1], h[2]), hi = Math.max(h[0], h[1], h[2]); if (hi < FIT_H[0] || lo > FIT_H[2]) continue;
+      for (const H of FIT_H) { if (lo > H || hi < H) continue; for (let k = 0; k < 3; k++) { const j = (k + 1) % 3, d = h[j] - h[k]; if ((h[k] - H) * (h[j] - H) > 0 || Math.abs(d) < 1e-6) continue; const f = (H - h[k]) / d; out.push(px[k] + (px[j] - px[k]) * f, pz[k] + (pz[j] - pz[k]) * f); if (H === FIT_H[1]) out.mid = (out.mid || 0) + 1; } }
+    }
+  }
+  return out;
+}
+/** colliders for a slice's outline. min: the least half-width worth a wall (smaller ones are driven over) */
+function fitOutline(P, y, min, trunk) {
+  const n = P.length / 2; if (n < 3) return [];
+  if (trunk) {   // trunk = [x, z] of its foot: the first surface out from its axis on each side (low branches further out are not the trunk, and drooping ones alone are no trunk)
+    const B = 12, R = new Float32Array(B), X = new Float32Array(B), Z = new Float32Array(B); let cx = trunk[0], cz = trunk[1], r = 0, sides = 0;
+    for (let it = 0; it < 3; it++) {
+      R.fill(1e9); for (let i = 0; i < n; i++) { const dx = P[i * 2] - cx, dz = P[i * 2 + 1] - cz, d = Math.hypot(dx, dz), k = Math.floor((Math.atan2(dz, dx) / (2 * Math.PI) + 1) * B) % B; if (d < R[k]) { R[k] = d; X[k] = P[i * 2]; Z[k] = P[i * 2 + 1]; } }
+      let sx = 0, sz = 0, sr = 0, c = 0; const near = Math.min(...R) * 4 + 0.35; for (let k = 0; k < B; k++) if (R[k] < near) { sx += X[k]; sz += Z[k]; sr += R[k]; c++; } if (!c) return []; if (it < 2) { cx = sx / c; cz = sz / c; } r = sr / c; sides = c;
+    }
+    return r < min || r > 0.85 || r > 0.3 && sides < 5 ? [] : [{ x: cx, z: cz, r: Math.max(0.07, r), rigid: true, tree: true, y0: y - 0.5, y1: y + 4 }];
+  }
+  if (!(P.mid > 2)) return [];   // lower than a bumper's middle: driven over
+  let mx = 0, mz = 0; for (let i = 0; i < n; i++) { mx += P[i * 2]; mz += P[i * 2 + 1]; } mx /= n; mz /= n;
+  let a = 0, b = 0, c = 0; for (let i = 0; i < n; i++) { const x = P[i * 2] - mx, z = P[i * 2 + 1] - mz; a += x * x; b += x * z; c += z * z; }
+  const th = 0.5 * Math.atan2(2 * b, a - c), ux = Math.cos(th), uz = Math.sin(th);
+  let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9; for (let i = 0; i < n; i++) { const x = P[i * 2] - mx, z = P[i * 2 + 1] - mz, u = x * ux + z * uz, v = -x * uz + z * ux; if (u < u0) u0 = u; if (u > u1) u1 = u; if (v < v0) v0 = v; if (v > v1) v1 = v; }
+  const A = (u1 - u0) / 2, B = (v1 - v0) / 2; if (Math.max(A, B) < min) return [];
+  const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2, at = (u, v) => ({ x: mx + u * ux - v * uz, z: mz + u * uz + v * ux }), H = { rigid: true, y0: y - 0.4, y1: y + 2.4 };
+  // the mean reach of the outline from its middle, by direction: a rock's corners do not make it wider all round
+  const N = 16, R = new Float32Array(N); for (let i = 0; i < n; i++) { const x = P[i * 2] - mx, z = P[i * 2 + 1] - mz, du = x * ux + z * uz - cu, dv = -x * uz + z * ux - cv, r = Math.hypot(du, dv), k = Math.floor((Math.atan2(dv, du) / (2 * Math.PI) + 1) * N) % N; if (r > R[k]) R[k] = r; }
+  let sm = 0, sn = 0; for (const r of R) if (r > 0) { sm += r; sn++; } const mean = sm / Math.max(1, sn);
+  if (B < 0.42 * A && A > 0.8) { const p = at(cu, cv); return [{ ...p, hx: A * 0.97, hz: Math.max(B * 0.92, 0.08), yaw: Math.atan2(-uz, ux), ...H }]; }   // a log, a slab's edge
+  if (B > 0.8 * A) return [{ ...at(cu, cv), r: mean, ...H }];
+  // longer than wide: circles along it, each as wide as the outline is there
+  const out = [], m = A > 2.2 * B ? 5 : 3;
+  for (let k = 0; k < m; k++) { const f = m === 1 ? 0 : k / (m - 1) * 2 - 1, u = cu + f * Math.max(0, A - B * 0.8); let lo = 1e9, hi = -1e9; for (let i = 0; i < n; i++) { const x = P[i * 2] - mx, z = P[i * 2 + 1] - mz, w = x * ux + z * uz; if (Math.abs(w - u) > Math.max(0.12, A * 0.25)) continue; const v = -x * uz + z * ux; if (v < lo) lo = v; if (v > hi) hi = v; } if (hi <= lo) continue; const r = Math.min(B, (hi - lo) / 2 * 0.96); if (r < 0.06) continue; out.push({ ...at(u, (lo + hi) / 2), r, ...H }); }
+  return out;
+}
+/** a made thing (a cabinet, a crate, a shed): a box in its own frame. yaw: how it is turned (rotation.y) */
+function fitBox(P, y, yaw) {
+  const n = P.length / 2; if (n < 3) return []; const c = Math.cos(yaw), s = Math.sin(yaw); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+  for (let i = 0; i < n; i++) { const lx = P[i * 2] * c - P[i * 2 + 1] * s, lz = P[i * 2] * s + P[i * 2 + 1] * c; if (lx < x0) x0 = lx; if (lx > x1) x1 = lx; if (lz < z0) z0 = lz; if (lz > z1) z1 = lz; }
+  const hx = (x1 - x0) / 2, hz = (z1 - z0) / 2, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; if (Math.min(hx, hz) < 0.04 && Math.max(hx, hz) < 0.1) return []; if (hx > 9 || hz > 9) return [];
+  return [{ x: cx * c + cz * s, z: -cx * s + cz * c, hx: Math.max(0.05, hx), hz: Math.max(0.05, hz), yaw, rigid: true, y0: y - 0.4, y1: y + 2.6 }];
+}
+const hardMat = (m) => !(SOFT_KEY.test(m.name || '') || m.alphaTest > 0 || (m.transparent && m.opacity < 0.9));
+
+/** [fit] A standing object (an Object3D in its own frame, not yet placed) sliced at the given heights: [x, h, z, ...] on its surfaces. */
+export function objectSlices(obj, hs = [0.35, 0.7, 1.1]) {
+  const out = [], V = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], inv = new THREE.Matrix4(); obj.updateMatrixWorld(true); inv.copy(obj.matrixWorld).invert();
+  obj.traverse((o) => {
+    if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return; const P = o.geometry.attributes.position, I = o.geometry.index, n = I ? I.count : P.count; _fm.multiplyMatrices(inv, o.matrixWorld);
+    for (let i = 0; i + 2 < n; i += 3) {
+      for (let k = 0; k < 3; k++) V[k].fromBufferAttribute(P, I ? I.getX(i + k) : i + k).applyMatrix4(_fm);
+      for (const H of hs) for (let k = 0; k < 3; k++) { const a = V[k], b = V[(k + 1) % 3], d = b.y - a.y; if ((a.y - H) * (b.y - H) > 0 || Math.abs(d) < 1e-6) continue; const f = (H - a.y) / d; out.push(a.x + (b.x - a.x) * f, H, a.z + (b.z - a.z) * f); }
+    }
+  });
+  return out;
+}
+/** its plan box { cx, cz, hx, hz } at car height (a hangar's walls, not its roof or slab), or null */
+export function objectFoot(obj, hs) {
+  const P = objectSlices(obj, hs); if (P.length < 9) return null; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+  for (let i = 0; i < P.length; i += 3) { if (P[i] < x0) x0 = P[i]; if (P[i] > x1) x1 = P[i]; if (P[i + 2] < z0) z0 = P[i + 2]; if (P[i + 2] > z1) z1 = P[i + 2]; }
+  return { cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, hx: (x1 - x0) / 2, hz: (z1 - z0) / 2 };
 }
 
 /** [hitbox] An oriented box round a placed piece's body between two heights over its origin (model metres y0..y1 above the

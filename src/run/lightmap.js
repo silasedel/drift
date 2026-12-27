@@ -46,7 +46,7 @@ export function giStaticMeshes(level) {
   const out = [], T = level.terrain && level.terrain.mesh;
   level.root.updateMatrixWorld(true);
   level.root.traverse((o) => {
-    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o === T) return;
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o === T || /:outer$/.test(o.name || '')) return;
     const G = o.geometry; if (!G || !G.attributes.position || G.attributes.position.isInterleavedBufferAttribute || G.attributes.aRoad) return;
     if (!shown(o) || giSkip(o)) return;
     out.push(o);

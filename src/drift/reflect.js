@@ -108,15 +108,18 @@ const HALO_VS = /* glsl */`
   #endif
   varying vec2 vUv; varying vec3 vCol;   // three declares instanceColor itself when the mesh has instance colours
   uniform float uSize;   // [cityv2] the square's size, m (40 = the old sprite scale)
+  varying float vAbove;  // [halofade] metres above the ground under the lamp (kept in the instance matrix's unused scale)
   void main(){
     vUv = uv; vCol = instanceColor;
     vec4 c = modelViewMatrix * vec4(instanceMatrix[3].xyz, 1.0);
     c.xy += position.xy * uSize;                                 // camera-facing square, 40 m by default (the old sprite scale)
+    vAbove = dot(viewMatrix[1].xyz, c.xyz - viewMatrix[3].xyz) - instanceMatrix[0].x;
     gl_Position = projectionMatrix * c;
   }`;
 const HALO_FS = /* glsl */`
-  uniform sampler2D map; varying vec2 vUv; varying vec3 vCol;
-  void main(){ vec3 t = texture2D(map, vUv).rgb; gl_FragColor = vec4(t * vCol, 1.0); }`;
+  uniform sampler2D map; varying vec2 vUv; varying vec3 vCol; varying float vAbove;
+  void main(){ vec3 t = texture2D(map, vUv).rgb * smoothstep(0.0, 7.0, vAbove);   // [halofade] gone where the square meets the ground: the depth test drew that cut as a line across the tarmac
+    gl_FragColor = vec4(t * vCol, 1.0); }`;
 // [lights] Far glow: every lamp fixture shows as a small soft glare at any distance (one instanced additive quad per map, main
 // view and mirror only). Close in, the post halo pass and the real lights take over: it fades in from uFade.x to uFade.y metres.
 // Its size never drops under ~2.5 px, so a lamp far down the road stays a steady point TAA can hold instead of a flickering dot.
@@ -284,8 +287,9 @@ export class Reflections {
     // [perf] one instanced camera-facing quad for all of them (was a Sprite per lamp: one draw call each, per probe face and mirror)
     const geo = new THREE.PlaneGeometry(1, 1), mat = new THREE.ShaderMaterial({ vertexShader: HALO_VS, fragmentShader: HALO_FS, uniforms: { map: { value: Reflections.haloTex }, uSize: { value: 40 } },
       blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, toneMapped: false });
-    const im = new THREE.InstancedMesh(geo, mat, lamps.length), M = new THREE.Matrix4(), c = new THREE.Color();
-    lamps.forEach((l, i) => { M.makeTranslation(l.position.x, l.position.y, l.position.z); im.setMatrixAt(i, M); im.setColorAt(i, c.copy(l.color).multiplyScalar(2.2 * k)); });
+    const im = new THREE.InstancedMesh(geo, mat, lamps.length), M = new THREE.Matrix4(), c = new THREE.Color(), T = this.level.terrain;
+    const at = (l) => { const p = l.position; let g = p.y - 9; try { const h = T ? T.height(p.x, p.z) : 0; if (Number.isFinite(h) && h < p.y) g = Math.max(h, p.y - 24); } catch (e) { /* no ground there */ } M.makeTranslation(p.x, p.y, p.z); M.elements[0] = g; };
+    lamps.forEach((l, i) => { at(l); im.setMatrixAt(i, M); im.setColorAt(i, c.copy(l.color).multiplyScalar(2.2 * k)); });
     im.computeBoundingSphere(); if (im.boundingSphere) im.boundingSphere.radius += 30;
     im.layers.set(HALO_LAYER); im.raycast = () => {}; im.name = 'ReflectHalos';
     if (k > 0) { this.level.root.add(im); this.halos.push(im); }
@@ -295,7 +299,7 @@ export class Reflections {
     // straight stacked into an orange fog wall (dev/cityv2_haze2.js bisect); a clear night shows small glows round the heads
     { const hs = env.haloSprite || [40, 1], kh = (env.halo ?? 0) * hs[1], mm = mat.clone(); mm.uniforms = { map: { value: Reflections.haloTex }, uSize: { value: hs[0] } };
       const mh = new THREE.InstancedMesh(geo, mm, lamps.length), base = [];
-      lamps.forEach((l, i) => { M.makeTranslation(l.position.x, l.position.y, l.position.z); mh.setMatrixAt(i, M); base.push(c.copy(l.color).multiplyScalar(2.2 * kh).clone()); mh.setColorAt(i, base[i]); });
+      lamps.forEach((l, i) => { at(l); mh.setMatrixAt(i, M); base.push(c.copy(l.color).multiplyScalar(2.2 * kh).clone()); mh.setColorAt(i, base[i]); });
       mh.computeBoundingSphere(); if (mh.boundingSphere) mh.boundingSphere.radius += 30;
       mh.layers.set(FOLIAGE_LAYER); mh.raycast = () => {}; mh.name = 'MainHaloSprites'; mh.castShadow = mh.receiveShadow = false; mh.renderOrder = 5;   // (FOLIAGE_LAYER: main view only; never cast)
       this.level.root.add(mh); this.halos.push(mh); this.mainHalo = { mesh: mh, lamps: lamps.slice(), base, w: new Float32Array(lamps.length).fill(-1) }; }
@@ -459,7 +463,11 @@ export class Reflections {
       if (room) { this.uBox0.value.fromArray(room[0]); this.uBox1.value.fromArray(room[1]); }
       else { const R = envL.probeRadius ?? 40; this.uBox0.value.set(pos.x - R, root.position.y, pos.z - R); this.uBox1.value.set(pos.x + R, pos.y + 60, pos.z + R); }
       const hidden = [];
-      for (const c of root.children) if (!c.isLight && c.visible) { c.visible = false; hidden.push(c); }
+      // [split] the lights inside the body (headlights) stay: a probe pass with fewer lights than the main view made three
+      // re-validate every material of the map twice a frame (Night City: 370 a frame), and the paint now mirrors their beam
+      if (!this._lamps || this._lampsOf !== root || this.frame - this._lampsAt > 90) { this._lampsOf = root; this._lampsAt = this.frame; this._lamps = new Set(); root.traverse((o) => { if (o.isLight) for (let p = o; p && p !== root; p = p.parent) this._lamps.add(p); }); }
+      const hide = (o) => { for (const c of o.children) { if (c.isLight || !c.visible) continue; if (!this._lamps.has(c)) { c.visible = false; hidden.push(c); } else if (c.isMesh) { this._lampMask = this._lampMask || new Map(); this._lampMask.set(c, c.layers.mask); c.layers.mask = 0; hide(c); } else hide(c); } };
+      hide(root);
       this.level._xsHold = true;                                               // the level's extra shadow maps must not be drawn while the car is hidden
       // a parked car in an unchanged spot needs no new faces once every face has caught up (garage, menus, the countdown)
       const still = this.lastProbe && this.lastProbe.distanceToSquared(root.position) < 4e-4;
@@ -504,6 +512,7 @@ export class Reflections {
       }
       if (skyG) skyG.value.set(1, 1, 1, 1);
       for (const c of hidden) c.visible = true;
+      if (this._lampMask) { for (const [c, m] of this._lampMask) c.layers.mask = m; this._lampMask.clear(); }
       this.level._xsHold = false;
       this.stats.probeFaces = n; this.probeMs = performance.now() - t0;
       if (n) gl.properties.get(pr.env).__webglTexture = gl.properties.get(pr.rt.texture).__webglTexture;

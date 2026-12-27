@@ -24,11 +24,13 @@ import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import { CloudLayer } from './clouds.js';   // [clouds]
 import { ENV4_OFF } from '../drift/env4.js';   // [env4]
+import { VOL_FS, VOL_RES_FS, volNoise } from './volumetrics.js';   // [vol2]
 
 const VS = /* glsl */`varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 const mk = (fs, uniforms, defines = {}) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms, defines, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending });
 
 export const MAX_LAMPS = 8;
+const VOL0 = { air: 0, ground: 0 };   // [vol2] a look without its own layers: only the shafts through the map's fog
 const FX_NONE = new THREE.DataTexture(new Uint8Array(4), 1, 1); FX_NONE.needsUpdate = true;   // [fx] empty particle layer
 export const TONE = { aces: 0, agx: 1, neutral: 2, filmic: 3, cine: 4 };   // [cine] AgX + look (uLook)
 
@@ -397,6 +399,9 @@ const CAR_PARS = /* glsl */`
 const TAA_FS = /* glsl */`
   varying vec2 vUv; ${DEPTH_GLSL} ${CAR_PARS} ${SAN_GLSL}
   uniform sampler2D tCur, tHist, tAH; uniform vec2 uTexel;
+  #ifdef USE_VOL
+    uniform sampler2D tVol; uniform vec2 uVolSize;               // [vol2] in-scattered light (rgb) and what is left of the scene's own (a)
+  #endif
   uniform vec4 uTaa;                                           // accumulate weight (burst after a cut, 0 = normal), blend, AO strength, exposure
   vec3 tm(vec3 c){ return c / (1.0 + max(c.r, max(c.g, c.b))); }
   vec3 itm(vec3 c){ return c / max(1.0 - max(c.r, max(c.g, c.b)), 1.0e-4); }
@@ -432,6 +437,19 @@ const TAA_FS = /* glsl */`
   #else
     vec4 ahAt(vec2 uv){ return texture2D(tAH, uv); }
   #endif
+  #ifdef USE_VOL
+    vec4 volTap(vec2 t, vec2 f, vec2 o, float z0, inout float ws){   // [vol2] the same depth-aware upsample, wider tolerance (light has no hard detail)
+      vec2 tuv = (t + o + 0.5) / uVolSize;
+      float zi = linD(rawD((floor(tuv / uTexel) + 0.5) * uTexel)), r = abs(zi - z0) / (0.05 * z0 + 0.1);
+      float w = (o.x > 0.5 ? f.x : 1.0 - f.x) * (o.y > 0.5 ? f.y : 1.0 - f.y) * (1.0 / (1.0 + 8.0 * r * r) + 1.0e-4);
+      ws += w; return texture2D(tVol, tuv) * w;
+    }
+    vec4 volAt(vec2 uv){
+      vec2 hp = uv * uVolSize - 0.5, t = floor(hp), f = hp - t; float z0 = linD(rawD(uv)), ws = 0.0;
+      vec4 a = volTap(t, f, vec2(0.0, 0.0), z0, ws) + volTap(t, f, vec2(1.0, 0.0), z0, ws) + volTap(t, f, vec2(0.0, 1.0), z0, ws) + volTap(t, f, vec2(1.0, 1.0), z0, ws);
+      return a / max(ws, 1.0e-6);
+    }
+  #endif
   void main(){
     vec3 cr = texture2D(tCur, vUv).rgb; bool bad0 = badC(cr);
     vec3 c0 = san(cr);
@@ -440,6 +458,9 @@ const TAA_FS = /* glsl */`
       float aom = mix(1.0, ah.a, uTaa.z * (1.0 - 0.45 * smoothstep(0.35, 1.6, dot(c0, vec3(0.2126, 0.7152, 0.0722)) * uTaa.w)));
     #else
       vec4 ah = vec4(0.0, 0.0, 0.0, 1.0); float aom = 1.0;
+    #endif
+    #ifdef USE_VOL
+      vec4 vol = volAt(vUv); ah.rgb += san(vol.rgb); aom *= vol.a >= 0.0 && vol.a <= 1.0 ? vol.a : 1.0;   // [vol2]
     #endif
     #define CUR(o) tm(san(texture2D(tCur, vUv + (o) * uTexel).rgb) * aom + ah.rgb)
     vec3 c = tm(c0 * aom + ah.rgb);
@@ -1024,6 +1045,11 @@ export class PhotoPipeline {
       uAoCarInv: { value: this.car.inv }, uAoCarBox: { value: this.car.box }, tCarMask: carU.tCarMask, uMaskOn: carU.uMaskOn,
     };
     this.hzWind = [0, 0];
+    // [vol2] volumetrics.js: the march shares the AO pass's camera, fog, shadow and sun uniforms
+    this.volU = { ...this.ahU, tVolN: { value: null }, tVolH: { value: FX_NONE }, uVolH: { value: new THREE.Vector4(0, 0, 1, 0) }, uVolA: { value: new THREE.Vector4(0, 25, 0, 2.5) }, uVolB: { value: new THREE.Vector4(0.6, 0.25, 0, 1) }, uVolAmb: { value: new THREE.Color(0, 0, 0) },
+      uVolL: { value: new THREE.Vector4(0, 0.03, 1, 45) }, uLampDir: { value: Array.from({ length: MAX_LAMPS }, () => new THREE.Vector4(0, -1, 0, -1)) } };   // [vollamp]
+    this.volRU = { tDepth: tex, uProj: proj, uTexel: texel, uCamWorld: camWorld, uPrevVP: prevVP, tRaw: { value: null }, tHist: { value: null }, uVTexel: { value: new THREE.Vector2() }, uVolR: { value: new THREE.Vector4(1, 0.5, 60, 0) } };
+    this.mVolRes = mk(VOL_RES_FS(DEPTH_GLSL), this.volRU); this.mVol = null; this.volOn = false; this.volValid = false;
     this.sun = null;                                            // the level's shadow-casting sun light (setSun)
     this.blurU = { tDepth: tex, uProj: proj, tSrc: { value: null }, uDir: { value: new THREE.Vector2() } };
     this.mBlur = mk(BLUR_FS, this.blurU);
@@ -1047,7 +1073,7 @@ export class PhotoPipeline {
     this.recU = { tDepth: tex, uProj: proj, tSrc: { value: null }, tVel: { value: null }, tNeigh: { value: null }, tCarMask: carU.tCarMask, uMaskOn: carU.uMaskOn, uPx: { value: new THREE.Vector2() }, uRc: { value: new THREE.Vector4() },
       uVP: { value: new THREE.Matrix4() }, uCamWorld: camWorld, uJitter: jitter, uWh: wh, uWa: wa };
     this.mRec = mk(RECON_FS, this.recU, { MB_P: 4, WHEEL_N: 8 });
-    this.taaU = { tDepth: tex, uProj: proj, uTexel: texel, tCur: { value: null }, tHist: { value: null }, tAH: this.fx.tAH, uTaa: { value: new THREE.Vector4(0, 0.1, 1, 1) }, uAhSize: { value: new THREE.Vector2(1, 1) }, ...carU };
+    this.taaU = { tDepth: tex, uProj: proj, uTexel: texel, tCur: { value: null }, tHist: { value: null }, tAH: this.fx.tAH, uTaa: { value: new THREE.Vector4(0, 0.1, 1, 1) }, uAhSize: { value: new THREE.Vector2(1, 1) }, tVol: { value: null }, uVolSize: { value: new THREE.Vector2(1, 1) }, ...carU };
     this.mTaa = mk(TAA_FS, this.taaU);
     this.dofU = { tDepth: tex, uProj: proj, tSrc: { value: null }, uDof: { value: new THREE.Vector4(8, 0, 0.02, 0) }, uAspect: this.fx.uAspect, uPxH: { value: 1080 }, uDofN: { value: 16 }, uDofBand: { value: new THREE.Vector2(1 / 8, 1 / 8) } };
     this.mDof = mk(DOF_FS, this.dofU, { DOF_N: 24 });
@@ -1073,6 +1099,7 @@ export class PhotoPipeline {
 
   // level.js hands over the shared fog / baked-shadow uniforms and their GLSL so the haze matches the material fog
   setAtmosphere(atmos, glsl) { this.atmos = atmos; this.atmosGlsl = glsl; this.cfg = null; }
+  setGround(t) { this.ground = t || null; }   // [vol2] the level's terrain (its height field: the fog lies on the real ground)
   setLamps(list) { this.lamps = list || []; }
   setSun(light) { this.sun = light || null; }
   setBloom(strength, radius, threshold) { const b = this.look.bloom; b[0] = strength; if (radius !== undefined) b[1] = radius; if (threshold !== undefined) b[2] = threshold; }
@@ -1165,14 +1192,22 @@ export class PhotoPipeline {
   configure() {
     const q = this.r.q, P = q.photo || {};
     const taa = !!P.taa, msaa = taa ? 0 : P.msaa | 0;
-    const key = [msaa, P.ao | 0, P.haze | 0, P.rays | 0, !!P.fxaa, taa, P.mb | 0, P.dof | 0, !!q.bloom, P.bloomMips | 0, !!this.atmos, P.packed !== false, !!P.ahUp, !!P.aoSun, P.contact | 0, !!P.gtao].join();
+    const key = [msaa, P.ao | 0, P.haze | 0, P.rays | 0, !!P.fxaa, taa, P.mb | 0, P.dof | 0, !!q.bloom, P.bloomMips | 0, !!this.atmos, P.packed !== false, !!P.ahUp, !!P.aoSun, P.contact | 0, !!P.gtao, P.vol | 0, P.volDiv | 0].join();
     if (this.cfg === key) return false;
     this.cfg = key; this.P = P; this.taaOn = taa; this.msaa = msaa;
     const A = this.atmos;
     if (A) for (const k of ['uAtSunDir', 'uAtSunCol', 'uAtFogCol', 'uAtFog', 'uAtFog2', 'uAtMist', 'uAtMistCol', 'tAtSky', 'uAtSky', 'tAtShadow', 'uAtMap', 'uAtShadow']) if (A.uniforms[k]) this.ahU[k] = A.uniforms[k];
     if (this.mAH) this.mAH.dispose();
     this.useAH = (P.ao | 0) > 0 || (P.haze | 0) > 0;
-    const def = { AO_N: P.ao | 0, HZ_N: A ? P.haze | 0 : 0, RAY_N: A && (P.haze | 0) > 0 ? P.rays | 0 : 0 }; if (A && (P.haze | 0) > 0) def.HALOS = 1;
+    const volOn = this.volOn = !!A && taa && (P.vol | 0) > 0;   // [vol2]
+    if (this.mVol) { this.mVol.dispose(); this.mVol = null; }
+    if (volOn) {
+      const VU = this.volU, vd = { VOL_N: P.vol | 0 }; for (const k in this.ahU) VU[k] = this.ahU[k];
+      if (A.uniforms.uAtMist) vd.HZ_MIST = 1;
+      if (A.uniforms.tAtFar) { vd.VOL_FAR = 1; for (const k of ['tAtFar', 'uAtFarMat', 'uAtFar']) VU[k] = A.uniforms[k]; }
+      VU.tVolN.value = volNoise(); this.mVol = mk(VOL_FS(DEPTH_GLSL, this.atmosGlsl), VU, vd);
+    }
+    const def = { AO_N: P.ao | 0, HZ_N: A && !volOn ? P.haze | 0 : 0, RAY_N: A && (P.haze | 0) > 0 ? P.rays | 0 : 0 }; if (A && (P.haze | 0) > 0) def.HALOS = 1;
     if (A && (P.haze | 0) > 0 && A.uniforms.uAtMist) def.HZ_MIST = 1;
     if (A && (P.haze | 0) >= 8) def.HZ_NOISE = 1;                 // [atmo] drifting fog density: high / ultra only
     if (A && (P.haze | 0) >= 3 && A.uniforms.tAtFar) { def.SHAFTS = 1; for (const k of ['tAtFar', 'uAtFarMat', 'uAtFar']) this.ahU[k] = A.uniforms[k]; }
@@ -1182,7 +1217,7 @@ export class PhotoPipeline {
     this.mAH = mk(AOHAZE_FS(A ? this.atmosGlsl : null), this.ahU, def);
     const d = {}; if (this.useAH && !taa) d.USE_AH = 1; if (q.bloom) d.USE_BLOOM = 1; if (!P.fxaa && !taa) d.FINAL = 1;
     this.mComp.defines = d; this.mComp.needsUpdate = true;
-    this.mTaa.defines = this.useAH ? (P.ahUp ? { USE_AH: 1, AH_UP: 1 } : { USE_AH: 1 }) : {}; this.mTaa.needsUpdate = true;   // [render] AH_UP: depth-aware upsample of AO / haze
+    this.mTaa.defines = { ...(this.useAH ? (P.ahUp ? { USE_AH: 1, AH_UP: 1 } : { USE_AH: 1 }) : {}), ...(volOn ? { USE_VOL: 1 } : {}) }; this.mTaa.needsUpdate = true;   // [render] AH_UP: depth-aware upsample of AO / haze
     this.mDof.defines = { DOF_N: Math.max(8, P.dof | 0) }; this.mDof.needsUpdate = true;
     this.mRec.defines = { MB_P: Math.max(2, Math.ceil((P.mb | 0) / 2)), WHEEL_N: (P.mb | 0) >= 20 ? 32 : (P.mb | 0) >= 16 ? 24 : (P.mb | 0) >= 12 ? 16 : 10, MB_PERP: (P.mb | 0) >= 20 ? '1.0' : '2.0' }; this.mRec.needsUpdate = true;   // [mblur] P.mb = taps (pairs x 2)   // [cam] MB_PERP: probe spacing along the streak (px), 1 on the top tiers
     this.mFxaa.defines.SUBPIX = msaa ? '0.35' : '0.75'; this.mFxaa.needsUpdate = true;
@@ -1190,7 +1225,7 @@ export class PhotoPipeline {
     return true;
   }
   freeSet(T) {
-    for (const t of [T.scene, T.ah, T.ah2, T.ldr, T.vel, T.tileX, T.tile, T.neigh, T.lens, T.mask, ...(T.hist || []), ...T.down, ...T.up]) t && t.dispose();
+    for (const t of [T.scene, T.ah, T.ah2, T.vol, ...(T.volH || []), T.ldr, T.vel, T.tileX, T.tile, T.neigh, T.lens, T.mask, ...(T.hist || []), ...T.down, ...T.up]) t && t.dispose();
     T.scene && T.scene.depthTexture && T.scene.depthTexture.dispose();
   }
   disposeTargets() {
@@ -1210,6 +1245,7 @@ export class PhotoPipeline {
     T.scene = hdr(w, h, { depthBuffer: true, depthTexture: depth, samples: this.msaa, ...packed });
     const hw = Math.ceil(w / 2), hh = Math.ceil(h / 2);
     if (this.useAH) { T.ah = hdr(hw, hh); T.ah2 = hdr(hw, hh); }
+    if (this.volOn) { const d = P.volDiv || 2, vw = Math.ceil(w / d), vh = Math.ceil(h / d); T.vol = hdr(vw, vh); T.volH = [hdr(vw, vh), hdr(vw, vh)]; }   // [vol2]
     if (this.taaOn) T.hist = [hdr(w, h), hdr(w, h)];
     if ((P.mb | 0) > 0) {                                       // [mblur] velocity (full res, never filtered) + tile max / neighbour max at K px tiles
       const near = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }, K = T.mbK = Math.max(8, Math.min(128, Math.round(h * (this.look.mbRadius ?? 0.04)))), tw = Math.ceil(w / K), th = Math.ceil(h / K);
@@ -1233,13 +1269,26 @@ export class PhotoPipeline {
     this.fxaaU.resolution.value.set(1 / w, 1 / h);
     this.dofU.uPxH.value = h;
     if (T.ah) this.taaU.uAhSize.value.set(T.ah.width, T.ah.height);   // [render]
-    this.histValid = false; this.hi = 0;
+    this.histValid = false; this.hi = 0; this.volValid = false; this.vi = 0;
+    if (T.vol) { this.taaU.uVolSize.value.set(T.vol.width, T.vol.height); this.volRU.uVTexel.value.set(1 / T.vol.width, 1 / T.vol.height); }
     if (this.carry && T.hist.length) {                           // bring the image along: no visible restart
       if (!this.mCopy) this.mCopy = mk('varying vec2 vUv; uniform sampler2D tSrc; void main(){ gl_FragColor = texture2D(tSrc, vUv); }', { tSrc: { value: null } });
       const prev = this.gl.getRenderTarget(); this.mCopy.uniforms.tSrc.value = this.carry.texture; this.pass(this.mCopy, T.hist[0]); this.gl.setRenderTarget(prev);
       this.histValid = true;
     }
     this.carry = null;
+  }
+  // [vol2] march the fog, then fold it into its own history (volumetrics.js)
+  volumetrics(cut, A, L) {
+    const T = this.targets, U = this.volU, v = L.vol || VOL0, G = this.ground, H = G && G.hRT && !G.disposed ? G : null;
+    U.tVolH.value = H ? H.hRT.texture : FX_NONE; U.uVolH.value.set(H ? H.ox : 0, H ? H.oz : 0, H ? 1 / H.cell : 1, H ? 1 : 0);
+    U.uVolA.value.set(v.air ?? 0, v.airH ?? 25, v.ground ?? 0, v.groundH ?? 2.5); U.uVolB.value.set(0, v.wide ?? 0.25, v.y ?? 0, v.patchy ?? 1);
+    const c = v.color ? U.uVolAmb.value.set(v.color) : U.uVolAmb.value.copy(A.uniforms.uAtFogCol.value); c.multiplyScalar(v.amb ?? 0.6);
+    U.uVolL.value.set((v.lamps ?? 0) * (L.halo || 0), v.lampFall ?? 0.02, v.lampFog ?? 1, v.lampReach ?? 45);   // [vollamp] the lamps' cones in the drifting air
+    this.pass(this.mVol, T.vol);
+    const R = this.volRU, a = T.volH[this.vi], b = T.volH[1 - this.vi];
+    R.tRaw.value = T.vol.texture; R.tHist.value = a.texture; R.uVolR.value.x = cut || !this.volValid ? 1 : this.P.volBlend ?? 0.08;
+    this.pass(this.mVolRes, b); this.vi = 1 - this.vi; this.volValid = true; this.taaU.tVol.value = b.texture;
   }
   pass(mat, target) { const gl = this.gl; this.quad.material = mat; gl.setRenderTarget(target); this.quad.render(gl); }
   // [cam] the blur's source sampled with anisotropic filtering (RECON_FS tap()): a mip-filtered sampler with only level 0
@@ -1287,6 +1336,9 @@ export class PhotoPipeline {
   occPrepass(scene, cam) {
     const gl = this.gl, O = this.occ || (this.occ = { mat: new THREE.MeshDepthMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 }), layer: 29 });
     for (const o of this.occluders) o.layers.enable(O.layer);
+    // [split] the lights take part too: a pass of this scene that sees fewer lights changes three's light state, and every material of the main view is then re-validated
+    if (!O.lights || O.scene !== scene || (O.age = (O.age || 0) + 1) > 90) { O.age = 0; O.scene = scene; O.lights = []; scene.traverse((o) => { if (o.isLight) O.lights.push(o); }); }
+    for (const l of O.lights) if (l.layers.mask & 1) l.layers.enable(O.layer);
     const mask = cam.layers.mask, ov = scene.overrideMaterial, bg = scene.background, sh = gl.shadowMap.autoUpdate, after = scene.onAfterRender;
     gl.clear(true, true, false);
     cam.layers.set(O.layer); scene.overrideMaterial = O.mat; scene.background = null; gl.shadowMap.autoUpdate = false; scene.onAfterRender = () => {};
@@ -1405,7 +1457,7 @@ export class PhotoPipeline {
         U.uAo.value.set(L.aoRadius, L.aoPower, L.aoDist, taa && !cut ? this.frame % 64 : 0); U.uAoSun.value = L.aoSun ?? 0.7;   // [render]   // TAA integrates a moving sample pattern; without it the pattern stays fixed
         const hazeOn = !!A && (P.haze | 0) > 0;
         if (hazeOn) U.uHazeCol.value.copy(A.uniforms.uAtSunCol.value).multiplyScalar(A.uniforms.uAtFog2.value.z);
-        U.uHaze.value.set(hazeOn ? L.haze : 0, L.hazeIso, L.hazeFar, hazeOn ? L.halo : 0);
+        U.uHaze.value.set(hazeOn ? L.haze : 0, L.hazeIso, L.hazeFar, hazeOn ? L.halo * (this.volOn && L.vol && L.vol.lamps ? 0.4 : 1) : 0);   // [vollamp] the even glow gives way to the marched cones
         U.uHalo.value.x = L.haloFall; U.uHalo.value.y = L.haloBeam; U.uHalo.value.z = L.shaftFar; U.uHalo.value.w = 1 - Math.min(1, Math.max(0, L.hazeSky ?? 1));   // [ring5]
         { const w = L.hazeWind || [1.4, 0.5], k = Math.min(dt || 0, 0.1); this.hzWind[0] += w[0] * k; this.hzWind[1] += w[1] * k;   // [atmo] banks drift with the wind (integrated: no jumps)
           U.uHzN.value.set(L.hazeNoise || 0, 1 / Math.max(L.hazeNoiseScale || 22, 1), this.hzWind[0], this.hzWind[1]); }
@@ -1420,6 +1472,7 @@ export class PhotoPipeline {
           } }
         this.pickLamps(pos, hazeOn);
         { const S = this.sun && this.sun.castShadow && this.sun.shadow.map ? this.sun.shadow : null; U.tSunSh.value = S ? S.map.depthTexture : null; U.uSunShOn.value = S ? 1 : 0; if (S) U.uSunShMat.value.copy(S.matrix); }
+        if (this.volOn) this.volumetrics(cut, A, L);   // [vol2]
         this.pass(this.mAH, T.ah);
         const B = this.blurU;
         B.tSrc.value = T.ah.texture; B.uDir.value.set(1 / T.ah.width, 0); this.pass(this.mBlur, T.ah2);
@@ -1551,6 +1604,7 @@ export class PhotoPipeline {
         let w = 1; if (cut !== Infinity) { const r = Math.min(1, Math.max(0, (cut - Math.sqrt(l._d)) / (0.3 * cut + 2))); w = r * r * (3 - 2 * r); }
         l._hw = halosOn && (this.look.halo || 0) > 0 ? w : 0; hw.push(l);
         U.uLamp.value[i].set(l.position.x, l.position.y, l.position.z, l.radius || 0.35); U.uLampCol.value[i].copy(l.color).multiplyScalar(w);
+        const D = this.volU.uLampDir.value[i], d = l.dir; D.set(d ? d.x : 0, d ? d.y : -1, d ? d.z : 0, l.kind === 'neon' ? -1 : l.kind === 'flood' && d && d.y > -0.99 ? 0.6 : 0.3);   // [vollamp] aim and cone
       }
       else U.uLamp.value[i].set(0, 0, 0, 0);
     }

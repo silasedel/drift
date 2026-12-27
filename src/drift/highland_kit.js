@@ -21,11 +21,11 @@ export const HIGHLAND_NATURE = {
   ],
   standJitter: 0.25, spacing: { pine_a: 3.8, pine_b: 4.4, pine_c: 3.2, birch_autumn: 3.0 },
   forest: { base: 0.0, mask: 0.0, near: 0.0, farT: 460, minNy: 0.8, steepNy: 0.75 }, lodK: 0.9, treeTop: 1e9,
-  leafTint: { pine_a: [0.34, 0.42, 0.32], pine_b: [0.32, 0.4, 0.3], pine_c: [0.36, 0.43, 0.32], birch_autumn: [1.0, 0.78, 0.48] },
+  leafTint: { pine_a: [0.86, 0.9, 0.84], pine_b: [0.82, 0.88, 0.8], pine_c: [0.88, 0.92, 0.84], birch_autumn: [1.0, 0.78, 0.48] },
   saplings: null,
   bush: { rate: 0.5, tints: [[0.62, 0.42, 0.5], [0.56, 0.4, 0.38], [0.7, 0.46, 0.6], [0.5, 0.4, 0.3]], dry: 0.6, fern: 0 },
   bushClear: 1.8, railClear: 0.75,
   grass: { far: 150, thin: true,   // [hlpolish] out to 150 m (x0.91 at medium), thinning tuft by tuft from 45 m: no ring of growing grass ahead of the car
-    minClear: 0.0, tint: [0.6, 0.78, 0.42], dry: [1.04, 0.84, 0.56], vary: 0.42, verge: 2.0, field: 0.95, band: 60, kinds: [['tuft', 7], ['tall', 1.2], ['seed', 0.5], ['weed', 0.3]] },
+    minClear: 0.0, tint: [0.62, 0.7, 0.46], dry: [0.9, 0.78, 0.58], vary: 0.42, verge: 2.0, field: 0.95, band: 60, kinds: [['tuft', 7], ['tall', 1.2], ['seed', 0.5], ['weed', 0.3]] },
   rocks: 0, logs: 0,   // the boulders are dress_highland.js's (colliders where the car can reach them)
 };

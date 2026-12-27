@@ -33,11 +33,13 @@ const SURF_DRAG = { road: 0.014, kerb: 0.018, concrete: 0.016, metal: 0.014 };
 // (grass and snow: a sliding tire keeps less of its peak, the turf and snow polish under it; gravel and sand pile up in
 // front of it and keep all of it: slide, the share of the peak kept fully sliding, for the tire curve)
 // plow: a tire sliding SIDEWAYS over loose ground digs in and pushes a berm of soil in front of it; the soil's resistance
-// grows with the square of the sideways speed past ~2 m/s (plow x (v - 2)^2, a share of the wheel's load, at most 2x): sliding
+// grows with the square of the sideways speed past ~2 m/s (plow x (v - 2)^2, a share of the wheel's load, up to plowMax): sliding
 // sideways at ~40 km/h into sand that is ~1 g on top of the friction, the soil-trip that rolls cars over (rollover.js); in
 // turf about half that. Rolling straight it is nothing.
-export const SOFT = { dirt: { mu: 0.62, crr: 0.045, crrV: 0.0006, slide: 0.95, plow: 0.012 }, grass: { mu: 0.5, crr: 0.08, crrV: 0.0015, slide: 0.8, plow: 0.008 }, sand: { mu: 0.42, crr: 0.2, crrV: 0.002, slide: 1.0, plow: 0.016 }, snow: { mu: 0.28, crr: 0.04, crrV: 0.0006, slide: 0.8, plow: 0.006 } };
-const plowOf = (k, vy, Fz) => { const q = SOFT[k], a = Math.abs(vy) - 2; return q && q.plow && a > 0 ? -Math.sign(vy) * Fz * Math.min(2, q.plow * a * a) : 0; };
+// [offbank] at 80 km/h and 40 deg the old curve (0.012 / 0.008, up to 2x the load) braked a slide at ~1.7 g on turf, harder than tarmac:
+// the car stopped as if it had hit something. Skid-test drag on turf and dirt is 0.5-1.0 g all in, so each kind now tops out there.
+export const SOFT = { dirt: { mu: 0.62, crr: 0.042, crrV: 0.0006, slide: 0.95, plow: 0.007, plowMax: 0.75 }, grass: { mu: 0.5, crr: 0.062, crrV: 0.0011, slide: 0.8, plow: 0.005, plowMax: 0.6 }, sand: { mu: 0.42, crr: 0.17, crrV: 0.002, slide: 1.0, plow: 0.013, plowMax: 1.4 }, snow: { mu: 0.28, crr: 0.04, crrV: 0.0006, slide: 0.8, plow: 0.004, plowMax: 0.5 } };
+const plowOf = (k, vy, Fz) => { const q = SOFT[k], a = Math.abs(vy) - 2; return q && q.plow && a > 0 ? -Math.sign(vy) * Fz * Math.min(q.plowMax, q.plow * a * a) : 0; };
 const crrOf = (k, v) => { const q = SOFT[k]; return q ? q.crr + q.crrV * v : SURF_DRAG[k] ?? 0.014; };
 
 // normalized tire curve: rises to 1 at s = 1, then eases down to `slide` for large slip

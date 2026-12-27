@@ -86,7 +86,7 @@ function loadSave() {
 // barrier. Gentle slopes are still climbed, with gravity along the incline (vehicle.normal). Before: only the four
 // wheel points' heights were followed, so a car that ran wide drove straight up a cut slope and flew off it, or sank
 // its nose into the rock and stuck there.
-const SLOPE_WALL = Math.tan(48 * Math.PI / 180), STEP_UP = 0.32, _gS = {}, _gP = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+const SLOPE_WALL = Math.tan(48 * Math.PI / 180), STEP_UP = 0.32, _GT = [], _GO = [], _gS = {}, _gP = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 function terrainContact(road, v, c8) {
   road.surface(v.x, v.z, v.hintS, _gS); const y0 = _gS.y;
   const P = _gP; let n = 0;
@@ -115,10 +115,19 @@ function terrainContact(road, v, c8) {
     // only a face the car is moving INTO stops it: driving away from it (off a ledge, down a bank, the rear wheels leaving
     // a lip) never snags
     if ((v.vx + v.r * dz) * nx + (v.vz - v.r * dx) * nz > 0.3) continue;
-    v.contact(px, pz, nx, nz, Math.min(0.5, over / Math.max(g, SLOPE_WALL)), 0.08, 0.6);
-    hit++;
+    hit = v.touch(_GT, hit, k, -Math.min(0.5, over / Math.max(g, SLOPE_WALL)), px, pz, nx, nz);
   }
+  // [offbank] one contact per face at the middle of its touches, as a barrier does (each of up to 12 points used to take its own
+  // 0.6 friction bite in the same step: a glancing run along a bank stopped the car dead). Sheet metal over earth and rock
+  // scrapes at ~0.35, with a little give in the turf and the panels.
+  if (hit) v.resolveTouches(_GT, hit, 0.14, 0.35, _GO);
   return hit;
+}
+// [offbank] the ground's downhill direction at a point (a horizontal unit normal out of a face), or null on the flat
+const _gN = [0, 0];
+function faceNormal(road, v, x, z) {
+  const e = 0.6, h = (a, b) => road.surface(a, b, v.hintS, _gS).y, gx = h(x + e, z) - h(x - e, z), gz = h(x, z + e) - h(x, z - e), g = Math.hypot(gx, gz);
+  if (g < 0.4) return null; _gN[0] = -gx / g; _gN[1] = -gz / g; return _gN;
 }
 // [hitbox] a 15 cm kerbstone (road.railCurb: Night City's curbs) meets the tires, not the body: each tire is a footprint as long
 // as the arc a wheel of its radius cuts at curb height (a 0.33 m wheel meets a 15 cm curb 0.28 m either side of the axle) and
@@ -154,7 +163,7 @@ function hitSolidMat(level, v) {
   const o = best;
   return o.mat || (o.tree || o.sound === 'bamboo' ? 'wood' : o.hx !== undefined ? (o.harbor ? 'metal' : 'concrete') : o.rigid ? (o.r <= 0.16 ? 'bollard' : o.r <= 0.3 ? 'concrete' : 'rock') : o.r < 1 ? 'wood' : 'rock');
 }
-const WALL_BOUNCE = { circuit: [0.12, 0.45], concrete: [0.1, 0.45], guardrail: [0.16, 0.3], tire: [0.3, 0.5], tirewall: [0.3, 0.5], metal: [0.2, 0.26] };
+const WALL_BOUNCE = { circuit: [0.14, 0.34], concrete: [0.12, 0.34], guardrail: [0.18, 0.27], tire: [0.3, 0.5], tirewall: [0.3, 0.5], metal: [0.2, 0.26] };
 // [vapor] how cold and damp each map's air is (0 warm and dry .. 1 freezing): the exhaust's water vapor condenses into a
 // white plume in cold air (a long one below freezing) and is all but invisible on a warm dry day
 const AIR_COLD = { heights: 1.0, sakura: 0.75, highland: 0.6, harbor: 0.4, karst: 0.35, lot: 0.35, city: 0.25, pg: 0.2, coast: 0.2, valley: 0.15, airfield: 0.1, circuit: 0.1, cota: 0.08, vine: 0.05, island: 0, outback: 0, redrock: 0, ring: 0 };
@@ -1133,8 +1142,9 @@ export class Game {
     A.cF = sepF < 0.04; A.cR = sepR < 0.04;
     const wasOn = A.on; A.on = !A.cF && !A.cR; A.t = A.on ? (wasOn ? A.t + H : 0) : 0;
     const dvL = (lF + lR) * iM - 9.81 * H; if (dvL > 0.5) A.land = Math.max(A.land, dvL);   // a landing (beyond the steady support)
+    // [offroll] (or standing on its nose, however slowly it got there: a car creeping off a ledge pivoted right over in the axle model)
     // landing on its nose or tail: the bumper meets the ground before the wheels can take it, and it goes over
-    if (dvL > 1.5 && Math.abs(A.pa - gP) > 1.0 && this.run) { const R = this.run.roll || (this.run.roll = RO.makeRoll()); if (!R.tumble) RO.startTumble(R, v, { pitch: A.pa, pw: A.pw, vy: A.vy, y: A.y }); }
+    if (((dvL > 1.5 && Math.abs(A.pa - gP) > 1.0) || ((A.cF || A.cR) && Math.abs(A.pa - gP) > 1.3)) && this.run) { const R = this.run.roll || (this.run.roll = RO.makeRoll()); if (!R.tumble) RO.startTumble(R, v, { pitch: A.pa, pw: A.pw, vy: A.vy, y: A.y }); }
     for (let i = 0; i < 4; i++) if (i < 2 ? !A.cF : !A.cR) { v.wheelGrip[i] = 0.02; v.surf[i] = 'road'; }   // no grip, no rolling drag on the wheels of an axle in the air
     if (A.on && v.normal) { v.normal[0] = 0; v.normal[1] = 1; v.normal[2] = 0; }                               // in the air gravity pulls straight down
     if (!(A.cF && A.cR)) { v.slopeF = Math.tan(clamp(A.pa, -1.45, 1.45)); if (A.on) v.slopeR = A.sR = (A.sR ?? v.slopeR) * (1 - H * 0.8); }
@@ -1371,18 +1381,22 @@ export class Game {
       // and the free end of a run poke into the car's FLANK between its corners with no corner ever crossing, so a car sliding
       // sideways into them went through (the user T-boned a rail in a drift). Each convex joint and each run end is a point
       // obstacle for the rounded outline (circleHit), resolved with the other touches.
-      let pvA = null; const vtx = (x, z, nx3, nz3, minPen = 0.005) => {
+      let pvA = null; const vtx = (x, z, nx3, nz3, minPen = 0.005, end = false) => {
         if (this.noRailVtx) return;   // [karstv4] A/B from the hitbox runner (--opt=novtx:1)
         if ((v.x - x) * nx3 + (v.z - z) * nz3 < -0.5) return;   // the car's middle beyond it: the swept test's business
         const h = v.circleHit(x, z, 0.02, _VH); if (!h || h.pen < minPen) return;
-        nT = v.touch(_T, nT, 8 + (nT % 8), -h.pen, h.px, h.pz, h.nx, h.nz);
+        let nx = h.nx, nz = h.nz;
+        // [offroll] a run's free end is a flared terminal: a car whose middle is on the road side of it is turned back onto the
+        // road (at most 30 deg of the push along the rail), not stopped dead on the end of a rail it overlaps by a headlight
+        if (end && (v.x - x) * nx3 + (v.z - z) * nz3 > 0 && nx * nx3 + nz * nz3 < 0.866) { const sg = Math.sign(-nx * nz3 + nz * nx3) || 1; nx = 0.866 * nx3 - 0.5 * sg * nz3; nz = 0.866 * nz3 + 0.5 * sg * nx3; }
+        nT = v.touch(_T, nT, 8 + (nT % 8), -h.pen, h.px, h.pz, nx, nz);
       };
       road.segments(Math.round(v.hintS / road.ds), (ax, az, bx, bz, nx2, nz2, curb, hop) => {
         if (hop && this.hopOver(v, ax, az, nx2, nz2)) { pvA = null; return; }   // [isl-tube] a low deck curb taken hard and fast: over it (the curb is in the car's ground)
         if (!curb) {
           const cont = pvA && Math.abs(pvA[2] - ax) < 1e-3 && Math.abs(pvA[3] - az) < 1e-3;
-          if (pvA && !cont) vtx(pvA[2], pvA[3], pvA[4], pvA[5]);                      // the previous run's free end
-          if (!cont) vtx(ax, az, nx2, nz2);                                             // this run's start
+          if (pvA && !cont) vtx(pvA[2], pvA[3], pvA[4], pvA[5], 0.005, true);                      // the previous run's free end
+          if (!cont) vtx(ax, az, nx2, nz2, 0.005, true);                                             // this run's start
           else if ((pvA[0] - ax) * nx2 + (pvA[1] - az) * nz2 < -0.004 && pvA[4] * nx2 + pvA[5] * nz2 < 0.99966) vtx(ax, az, (nx2 + pvA[4]) * 0.5, (nz2 + pvA[5]) * 0.5, 0.05);   // a joint convex toward the road: [karstv4] only a real bend (over 1.5 deg) and only a real penetration (5 cm: a car pressed flat on a wall is the corner test's; the joint pushed it a second time and redrock's sideways slides stopped dead more often)
           pvA = [ax, az, bx, bz, nx2, nz2];
         } else pvA = null;
@@ -1403,7 +1417,7 @@ export class Game {
         }
         if (curb) curbTires(v, ax, az, ex, ez, l2, nx2, nz2, deep, this);
       });
-      if (pvA) vtx(pvA[2], pvA[3], pvA[4], pvA[5]);   // [karstv3] the last run's end
+      if (pvA) vtx(pvA[2], pvA[3], pvA[4], pvA[5], 0.005, true);   // [karstv3] the last run's end
       if (nT) {   // [hitbox] the barrier touches of this step: one contact per face at the middle of its touches
         const bk = (MAPS[this.mapId].road || {}).barrier, wb = WALL_BOUNCE[bk] || WALL_BOUNCE.guardrail, m = v.resolveTouches(_T, nT, wb[0], wb[1], _TO);
         for (let j = 0; j < m; j++) { const o = _TO[j]; this._hitX = o.px; this._hitZ = o.pz; this._hitNx = o.nx; this._hitNz = o.nz; if (this.level.impacts || bk) impactsFor(this.level).wall(o.px, o.pz, o.nx, o.nz, o.dv, v, bk, this.model); }   // [coll] dents and scrape marks
@@ -1416,7 +1430,16 @@ export class Game {
       { // [coll] swept guard: off the tarmac the ground under the car's middle cannot rise more than 0.9 m in one 4 ms step (a rock
         // face or cut the outline checks missed at speed, a gap in the height lookup): the step is undone and the car stopped there
         const W = this._sw || (this._sw = { x: v.x, z: v.z, y: 0, ok: false }); road.surface(v.x, v.z, v.hintS, _S);
-        if (W.ok && !_S.onRoad && _S.y - W.y > 0.9 && Math.hypot(v.x - W.x, v.z - W.z) < 2 && !(AIR && AIR.y > _S.y - 0.3)) { v.x = W.x; v.z = W.z; v.vx *= -0.15; v.vz *= -0.15; v.r *= 0.5; v.hardHit(2); }
+        if (W.ok && !_S.onRoad && _S.y - W.y > 0.9 && Math.hypot(v.x - W.x, v.z - W.z) < 2 && !(AIR && AIR.y > _S.y - 0.3)) {
+          // [offbank] only the speed INTO the face goes (12 % comes back), and the face scrubs the rest by friction: a glancing hit
+          // slides on along it. (It threw the whole velocity back at 15 %: every such hit was a dead stop, whatever its angle.)
+          const n = faceNormal(road, v, v.x, v.z), sp = Math.hypot(v.vx, v.vz) || 1, nx = n ? n[0] : -v.vx / sp, nz = n ? n[1] : -v.vz / sp, vn = v.vx * nx + v.vz * nz;
+          v.x = W.x; v.z = W.z;
+          if (vn < 0) {
+            const tx = -nz, tz = nx, vt = v.vx * tx + v.vz * tz, vt2 = Math.sign(vt) * Math.max(0, Math.abs(vt) + 0.35 * vn), out = -0.12 * vn;
+            v.vx = nx * out + tx * vt2; v.vz = nz * out + tz * vt2; v.r *= 0.8; v.hardHit(-vn * 0.6);
+          } else { v.vx *= 0.9; v.vz *= 0.9; }
+        }
         else { W.x = v.x; W.z = v.z; W.y = _S.y; W.ok = true; }
       }
       if (AIR) this.airPost(v, road, AIR, x0, z0);   // [isl4] faces of the crack are walls to a car below them; the edge lip

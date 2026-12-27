@@ -141,7 +141,7 @@ export class Road {
     this.uniforms = { uWet: { value: opts.wet || 0 }, uFinish: { value: this.loop ? this.sLine : this.sFinish }, uStart: { value: this.loop ? -1e9 : this.sLine }, uLine: { value: new THREE.Color(opts.lineColor ?? 0xe8e8e2) }, uLot: { value: opts.style === 'lot' ? 1 : 0 }, uCentre: { value: opts.centre === 'none' ? 0 : opts.centre === 'double' ? 2 : 1 }, uLanes: { value: opts.lanes || 0 }, uEdge: { value: opts.edgeLine === false ? 0 : 1 }, uNoC: { value: new THREE.Vector2(1e9, 1e9) },   // [city] lanes per direction (white dashed dividers), edge line on/off
       // [render] wet-road planar reflection, filled in by reflect.js (uPlanarOn 0 = plain environment reflections)
       tPlanar: { value: null }, uPlanarMat: { value: new THREE.Matrix4() }, uPlanarOn: { value: 0 },
-      uWear: { value: 0 }, uRoadTone: { value: 1 }, uDetail: { value: opts.detail || 0 }, uDustC: { value: new THREE.Color().fromArray(opts.dust || [0.34, 0.32, 0.29]) },   // [env2] opts.detail 2 = the wear without the island's volcanic ash darkening with altitude; opts.dust = the edge dust colour (linear)   // [gapB] opts.detail: anti-tiled asphalt + macro wear (cracks, wheel paths, resurfaced runs, dust / ash)
+      uWear: { value: 0 }, uRoadTone: { value: 1 }, uDetail: { value: opts.detail ?? (opts.style === 'lot' || opts.style === 'pad' ? 0.5 : opts.barrier === 'circuit' ? 3 : opts.barrier === 'metal' ? 0.5 : 2) }, uDustC: { value: new THREE.Color().fromArray(opts.dust || [0.34, 0.32, 0.29]) },   // [env2] opts.detail 2 = the wear without the island's volcanic ash darkening with altitude; opts.dust = the edge dust colour (linear)   // [gapB] opts.detail: anti-tiled asphalt + macro wear (cracks, wheel paths, resurfaced runs, dust / ash)
       uSnowCov: { value: [new THREE.Vector2(-1e9, -1e9), new THREE.Vector2(-1e9, -1e9), new THREE.Vector2(-1e9, -1e9), new THREE.Vector2(-1e9, -1e9)] }, uSnow: { value: new THREE.Vector4(0, 0, 0, 0) }, uSnowW: { value: new THREE.Vector4(1, 0, 0, 0) },   // [atmo] snow on the tarmac: edge banks, dusting, blowing powder | wind x, z (m/s), speed, metres travelled along it
       uGloss: { value: 0 }, uLap: { value: this.loop ? Math.max(1, Math.round(this.lapLength / 12)) * 12 : 0 } };   // [rp] uLap > 0: closed circuit (the lap in the surface's own `rs` units, see kq in buildSurface): the finish band wraps across the mesh seam   // [rp] 0..1 polish of the dry surface (looks.js roadGloss): worn tarmac sheen toward a low sun, the ring's metal deck
     Object.assign(this.uniforms, { tWetField: { value: null }, uWetField: { value: new THREE.Vector4(0, 0, 1, 0) }, uWetFieldP: { value: new THREE.Vector4(0, 0, 0, 0) }, uPudRain: { value: 0 } });   // [water] uWetFieldP.w = time, uPudRain: rain rings on the puddles   // [pud] water field round the car (fx/puddles.js): centre x z, size, on | texel, ripple gain, track gain
@@ -245,9 +245,9 @@ export class Road {
           diffuseColor.rgb *= 1.0 + ((grain - 0.5) * 0.22 + step(0.93, grain2) * 0.28) * uWear * (1.0 - smoothstep(0.0, 1.0, fwidth(rs) * 30.0));
           vec2 pg = vec2((rt + rw) / 2.9, rs / 11.0), pcl = floor(pg), pf = fract(pg); float ph = rhash(pcl + 17.3);
           vec2 pw = vec2(0.12 + 0.25 * rhash(pcl + 4.1), 0.08 + 0.3 * rhash(pcl + 8.9)), ed = min(pf - pw, 1.0 - pw - pf);
-          float aw = fwidth(pg.y) * 1.5 + 0.004;
+          float aw = fwidth(pg.y) * 1.5 + 0.004; ed += (rnoise(wq * 5.0) - 0.5) * vec2(0.012, 0.004);
           float pat = step(0.78, ph) * smoothstep(-aw, aw, min(ed.x, ed.y));
-          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.62, 0.62, 0.64), pat * uWear);
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.8, 0.8, 0.815), pat * uWear * step(uDetail, 2.5));
           float laneC = abs(abs(rt) - rw * 0.5);
           float stain = smoothstep(0.55, 0.85, rnoise(vec2(rt * 1.6, rs * 0.35)) * 0.7 + rnoise(wq * 2.2) * 0.3) * (1.0 - smoothstep(0.3, 0.9, laneC));
           diffuseColor.rgb *= 1.0 - stain * 0.32 * uWear;
@@ -262,25 +262,31 @@ export class Road {
         // a 60 m tonal drift, polished wheel paths with rubber laid down in them, a longitudinal crack wandering along the
         // centre joint and the edges, alligator cracking in patches of the wheel paths, and grey dust / volcanic ash blown onto
         // the edges and in drifts across (darker and more of it the higher the road climbs)
-        if (uDetail > 0.0 && uLot < 0.5) {
+        if (uDetail > 0.75 && uLot < 0.5) {   // [ground6] 0.5: anti-tiling only (pads, metal decks); 3: a race circuit (no cracks or lane resurfacing, a rubbered racing line)
           float fd = 1.0 - smoothstep(0.0, 1.0, fwidth(rs) * 6.0);                         // fine detail fades out where it would alias
           diffuseColor.rgb *= 0.84 + 0.3 * rnoise(vec2(rt * 0.02, rs * 0.016) + 4.0);
           float seg = floor(rs / 70.0 + rnoise(vec2(rs * 0.01, 2.0)) * 0.6), segH = rhash(vec2(seg, 5.1));
-          float lane1 = step(0.5, rhash(vec2(seg, 9.7))), resurf = step(0.62, segH) * mix(1.0, step(0.0, rt * (lane1 * 2.0 - 1.0)), step(0.8, segH));
-          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.68 * vec3(0.98, 0.98, 1.0), resurf);
+          float lane1 = step(0.5, rhash(vec2(seg, 9.7))), resurf = step(0.62, segH) * step(uDetail, 2.5) * mix(1.0, step(0.0, rt * (lane1 * 2.0 - 1.0)), step(0.8, segH));
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.8 * vec3(0.98, 0.98, 1.0), resurf);
           float lc = abs(abs(rt) - rw * 0.5), wp = exp(-pow((lc - 0.85) / 0.38, 2.0));     // the two wheel paths of each lane
           dWheel = wp * (0.6 + 0.4 * rnoise(vec2(rt * 2.0, rs * 0.05)));
           if (uDetail > 1.5) dWheel *= 0.45 * smoothstep(0.3, 0.7, rnoise(vec2(rt * 0.7, rs * 0.035) + 6.3));   // [env2] detail 2: patchy, faint polish (four even bright bands down the lanes read as CG)
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.1, 1.1, 1.08), dWheel * 0.35 * (1.0 - resurf));   // polished aggregate
           float rub = smoothstep(0.55, 0.85, rnoise(vec2(rt * 0.8, rs * 0.04) + 1.7)) * wp;                            // rubber laid down in the paths
           diffuseColor.rgb *= 1.0 - rub * 0.38;
+          if (uDetail > 2.5) {   // [ground6] the racing line: a broad soft band of laid rubber that wanders from edge to edge, streaked along the lap, and the paver's lane joints
+            float lineC = (rnoise(vec2(rs * 0.006, 21.0)) - 0.5) * rw * 1.5, lineD = (rt - lineC) / (rw * 0.42);
+            float str = 0.55 + 0.45 * rnoise(vec2(rt * 2.6, rs * 0.02)) + 0.18 * (rnoise(vec2(rt * 9.0, rs * 0.05)) - 0.5);
+            diffuseColor.rgb *= 1.0 - 0.34 * exp(-lineD * lineD) * str;
+            diffuseColor.rgb *= 1.0 - 0.3 * lineAA(fract(rt / 4.1 + 0.31) - 0.5, 0.0035) * smoothstep(0.35, 0.6, rnoise(vec2(rs * 0.05, floor(rt / 4.1 + 0.31)))) * fd;
+          }
           vec2 cq = vec2(rt, rs);
           float cw = (rnoise(vec2(rs * 0.09, 1.0)) - 0.5) * 0.5 + (rnoise(vec2(rs * 0.9, 3.0)) - 0.5) * 0.06;
           float lcrack = lineAA(rt - 0.34 - cw * 0.6, 0.012) * smoothstep(0.4, 0.6, rnoise(vec2(rs * 0.03, 7.0)));
           float ecrack = lineAA(abs(rt) - (rw - 0.55) - cw, 0.014) * smoothstep(0.35, 0.6, rnoise(vec2(rs * 0.025 + sign(rt) * 9.0, 2.0)));
           float alli = smoothstep(0.62, 0.8, rnoise(cq * vec2(0.5, 0.08) + 13.0)) * wp * (1.0 - resurf);
           float cell = 1.0 - smoothstep(0.0, 0.035 + fwidth(cq.y) * 0.6, vEdge(cq * vec2(3.2, 2.6)));
-          float cr = max(max(lcrack, ecrack) * (1.0 - resurf * 0.8), cell * alli) * fd;
+          float cr = step(uDetail, 2.5) * max(max(lcrack, ecrack) * (1.0 - resurf * 0.8), cell * alli) * fd;
           diffuseColor.rgb *= 1.0 - cr * 0.55;
           dWheel = max(dWheel - cr, 0.0);
           float hgt = uDetail > 1.5 ? 0.0 : smoothstep(12.0, 45.0, vAtW.y), ed = rw - abs(rt);
@@ -448,6 +454,7 @@ export class Road {
     };
     m.customProgramCacheKey = () => 'drift-road-v14';   // [water]
     const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.frustumCulled = false;
+    mesh.name = 'road_surface'; mesh.userData.window = true;   // [split] drawn from the first to the last block in view
     this.surfaceMesh = mesh; this.group.add(mesh);
   }
 
@@ -966,7 +973,7 @@ export class Road {
     }
     if (idx.length) {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-      const pm = new THREE.MeshBasicMaterial({ color: 0x050505, transparent: true, opacity: this.opts.patchOpacity ?? 0.11, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide });
+      const pm = new THREE.MeshBasicMaterial({ color: 0x050505, transparent: true, opacity: this.opts.patchOpacity ?? 0.11, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide, forceSinglePass: true });
       const pmesh = new THREE.Mesh(g, pm); pmesh.frustumCulled = false; pmesh.renderOrder = 1; pmesh.name = 'road_patches'; this.group.add(pmesh);
     }
   }

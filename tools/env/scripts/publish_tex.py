@@ -23,6 +23,6 @@ src = ["FULL LOCK environment textures. <name>_col.jpg albedo (sRGB), <name>_nrm
        "All derived from the user's Southline library (Models/ = the user's own downloads, public/assets/city/pbr = Poly Haven CC0)",
        "or generated in code; built by the env-asset pipeline (texlib.py / build_tex.py). tile = metres one repeat was authored for.", ""]
 for k, v in meta.items(): src.append(f"{k:14s} {v['size']}px  tile {v['tile']:g} m  <- {v['source']}" + (f"  [{v['note']}]" if v['note'] else ''))
-src.append("grass_cards.png  2048 RGBA atlas (strips / clumps / weeds / blades; cells in src/drift/assets.js GRASS_CARDS) <- Southline ground/grass_cards.png (Models/Textures/Grass Cards 1-4)")
+src.append("grass_cards.webp  2048 RGBA atlas (strips / clumps / weeds / blades; cells in src/drift/assets.js GRASS_CARDS) <- Southline ground/grass_cards.png (Models/Textures/Grass Cards 1-4)")
 open(dst + '/SOURCES.txt', 'w').write("\n".join(src) + "\n")
 print('published', len(meta), 'sets')

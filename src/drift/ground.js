@@ -200,7 +200,7 @@ GROUND.coast = { ...GROUND.coast, feather: true };
 // and the hills beyond the fences stay grass (the rubble came through on every 15-20 degree slope as bald dirt patches); the
 // turf a shade deeper and less saturated (it read as bright game-green), drifting more between lush and dry
 GROUND.circuit = { ...GROUND.circuit, mow: true, feather: true, rockLo: 0.52, rockHi: 0.68,
-  tint: [GROUND.circuit.tint[0], GROUND.circuit.tint[1], [0.78, 0.92, 0.6], ...GROUND.circuit.tint.slice(3)], varA: [1.06, 1.02, 0.84], varB: [0.86, 0.94, 0.86] };
+  tint: [GROUND.circuit.tint[0], GROUND.circuit.tint[1], [0.72, 0.76, 0.54], ...GROUND.circuit.tint.slice(3)], varA: [1.06, 1.02, 0.84], varB: [0.86, 0.94, 0.86] };
 GROUND.cota = { ...GROUND.cota, mow: 0.3, feather: true, rockLo: 0.52, rockHi: 0.68, varA: [1.08, 1.02, 0.86], varB: [0.86, 0.9, 0.82] };
 // [env3] the mower's passes as strong as at a real venue under a high sun (+-10% read as flat, uniform turf)
 if (!ENV3_OFF) { GROUND.circuit = { ...GROUND.circuit, mow: 0.42 }; GROUND.cota = { ...GROUND.cota, mow: 0.4 }; }

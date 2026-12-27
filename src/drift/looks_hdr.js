@@ -16,12 +16,13 @@
 import * as THREE from 'three';
 import META from './sky_hdr.json';
 
+// view: the drawn sky x this, the light it casts unchanged (a veiled sky is far brighter than the ground under it and clipped to paper white)
 export const HDR_SKY = {
   heights: { hdri: 'kloofendal_43d_clear_puresky' },            // clear deep-blue alpine sky
   redrock: { hdri: 'drakensberg_solitary_mountain_puresky' },   // hard clear desert sky
   circuit: { hdri: 'kloofendal_48d_partly_cloudy_puresky' },    // summer cumulus
   pg: { hdri: 'kloofendal_48d_partly_cloudy_puresky' },        // summer cumulus over the open plain (as the circuit)
-  harbor: { hdri: 'kloofendal_28d_misty_puresky', tilt: 14 },   // a veiled sun in sea mist (an even misty horizon: tilts further unseen)
+  harbor: { hdri: 'kloofendal_28d_misty_puresky', tilt: 14, view: 0.42 },   // a veiled sun in sea mist (an even misty horizon: tilts further unseen)
   outback: { hdri: 'qwantani_late_afternoon_puresky' },         // the same sky its old photo came from
   karst: { hdri: 'kloofendal_38d_partly_cloudy_puresky' },      // humid broken cloud
 };
@@ -40,7 +41,7 @@ export function hdrLooks(LOOKS, sun) {
       hdrSky: { name: H.hdri, S, light: M.light, gain: M.display.gain, Esun: M.Esun, EskyH: M.EskyH, sunEl: M.sunEl },
       sunDir: d, sunColor: toHex(E[0] / mx, E[1] / mx, E[2] / mx),
       // the photo replaces the procedural sky, its sun, glow and drifting overlay; the swinging photo would walk its sun off the light
-      panoGain: S / (1.6 * M.display.gain), panoSat: 1, panoLift: (M.sunEl - el) / Math.cos(el * Math.PI / 180), panoYaw: -M.sunAz, panoDrift: 0, panoFull: 1, panoSoft: 0,
+      panoGain: (H.view ?? 1) * S / (1.6 * M.display.gain), panoSat: 1, panoLift: (M.sunEl - el) / Math.cos(el * Math.PI / 180), panoYaw: -M.sunAz, panoDrift: 0, panoFull: 1, panoSoft: 0,
       // the photo's sun is clipped in an 8-bit photo: a real-size hot disc (0.53 deg) over it carries the sun into the bloom
       sunOverPano: 1, sunOverGlow: 0, sunOverSize: 0.3, skyAureole: 0, cloudOver: 0, skyPhoto: undefined,
       // all fill from the sky itself: the level drops its hemisphere light (a second, uncorrelated fill on top of the environment

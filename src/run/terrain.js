@@ -540,9 +540,10 @@ function floatRT(w, h, { type = THREE.FloatType, format = THREE.RGBAFormat, dept
 }
 
 function buildClipGeometry(cell, N, levels) {
-  const pos = [], idx = [];
+  const pos = [], idx = [], starts = [];
   const add = (x, y, z) => { pos.push(x, y, z); return pos.length / 3 - 1; };
   for (let L = 0; L < levels; L++) {
+    starts.push(idx.length);
     const c = cell * (1 << L), h2 = N / 2, W = 2 * N + 1;
     const map = new Int32Array(W * W).fill(-1);
     const vert = (i, j) => { const k = (j + N) * W + (i + N); if (map[k] < 0) map[k] = add(i * c, 0, j * c); return map[k]; };
@@ -574,8 +575,57 @@ function buildClipGeometry(cell, N, levels) {
   const nrm = new Float32Array(pos.length); for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1;
   g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
   g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
-  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6); g.userData.levels = [...starts, idx.length];   // [split]
   return g;
+}
+
+// [split] The ground clipmap reaches all round the camera, so two thirds of its triangles (up to 360k, each vertex reading the
+// height texture) were behind it in every pass. sectorDraws moves the outer rings into a mesh of their own whose index is
+// sorted into SEC directions from the center, and draws only the arc a camera's frustum touches (the index is written twice
+// in a row, so an arc across the seam is one range). The innermost ring, which the camera stands in, stays whole.
+// range(cx, cz, half) gives the lowest and highest ground within half meters of a point.
+const SEC = 48, DIRS = 16;
+function sectorDraws(mesh, range) {
+  const g0 = mesh.geometry, st = g0.userData.levels; if (!st || st.length < 3) return null;
+  const I0 = g0.index.array, n0 = st[1], I = I0.subarray(n0), P = g0.attributes.position.array, T = I.length / 3, NL = st.length - 2, sec = new Uint8Array(T), cnt = new Uint32Array(SEC + 1);
+  for (let t = 0; t < T; t++) {
+    const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3;
+    const k = Math.min(SEC - 1, Math.floor((Math.atan2(P[a + 2] + P[b + 2] + P[c + 2], P[a] + P[b] + P[c]) / (Math.PI * 2) + 0.5) * SEC)); sec[t] = k; cnt[k + 1]++;
+  }
+  for (let k = 0; k < SEC; k++) cnt[k + 1] += cnt[k];
+  const at = cnt.slice(), J = new Uint32Array(I.length * 2), dx = [], dz = [];
+  for (let d = 0; d < DIRS; d++) { dx.push(Math.cos(d / DIRS * Math.PI * 2)); dz.push(Math.sin(d / DIRS * Math.PI * 2)); }
+  // per ring and sector: the farthest vertices in 16 directions (its triangles lie inside their hull)
+  const best = new Float32Array(NL * SEC * DIRS).fill(-Infinity), H = new Float32Array(NL * SEC * DIRS * 2), half = new Float32Array(NL), drop = new Float32Array(NL), used = new Uint8Array(NL * SEC);
+  for (let t = 0, L = 0; t < T; t++) {
+    while (n0 + t * 3 >= st[L + 2]) L++;
+    const k = sec[t], o = at[k]++ * 3, w = (L * SEC + k) * DIRS; used[L * SEC + k] = 1;
+    for (let q = 0; q < 3; q++) {
+      const v = I[t * 3 + q], x = P[v * 3], z = P[v * 3 + 2]; J[o + q] = v; half[L] = Math.max(half[L], Math.abs(x), Math.abs(z)); drop[L] = Math.max(drop[L], P[v * 3 + 1]);
+      for (let d = 0; d < DIRS; d++) { const s = x * dx[d] + z * dz[d]; if (s > best[w + d]) { best[w + d] = s; H[(w + d) * 2] = x; H[(w + d) * 2 + 1] = z; } }
+    }
+  }
+  J.copyWithin(I.length, 0, I.length);
+  const g = new THREE.BufferGeometry(); for (const k in g0.attributes) g.setAttribute(k, g0.attributes[k]); g.boundingSphere = g0.boundingSphere; g.setIndex(new THREE.BufferAttribute(J, 1));
+  g0.setIndex(new THREE.BufferAttribute(I0.slice(0, n0), 1));
+  const full = I.length, outer = new THREE.Mesh(g, mesh.material); g.setDrawRange(0, full);
+  outer.name = (mesh.name || 'terrain') + ':outer'; outer.frustumCulled = false; outer.receiveShadow = mesh.receiveShadow; outer.castShadow = false; outer.renderOrder = mesh.renderOrder; outer.layers.mask = mesh.layers.mask; outer.userData = { ...mesh.userData };
+  const F = new THREE.Frustum(), M = new THREE.Matrix4(), on = new Uint8Array(SEC), lo = new Float32Array(NL), hi = new Float32Array(NL); let rx = NaN, rz = NaN;
+  const sees = (w, L, ox, oz) => {
+    for (let p = 0; p < 6; p++) { const N = F.planes[p].normal, c = F.planes[p].constant + N.y * (N.y > 0 ? hi[L] : lo[L]) + N.x * ox + N.z * oz; let ins = false; for (let d = w; d < w + DIRS; d++) if (N.x * H[d * 2] + N.z * H[d * 2 + 1] + c > -1) { ins = true; break; } if (!ins) return false; }
+    return true;
+  };
+  outer.onBeforeRender = (r, sc, cam) => {
+    const e = outer.matrixWorld.elements, ox = e[12], oz = e[14];
+    if (ox !== rx || oz !== rz) { rx = ox; rz = oz; for (let L = 0; L < NL; L++) { const R = range(ox, oz, half[L]); lo[L] = R[0] - drop[L] - 2; hi[L] = R[1] + 2; } }
+    F.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem, cam.reversedDepth);
+    let any = 0; for (let k = 0; k < SEC; k++) { on[k] = 0; for (let L = NL - 1; L >= 0; L--) if (used[L * SEC + k] && sees((L * SEC + k) * DIRS, L, ox, oz)) { on[k] = 1; any++; break; } }
+    if (!any || any === SEC) { g.setDrawRange(0, any ? full : 0); return; }
+    let run = 0, len = 0, end = 0; for (let k = 0; k < SEC * 2; k++) { if (on[k % SEC]) run = 0; else if (++run > len && run <= SEC) { len = run; end = k + 1; } }   // the longest run of hidden sectors is left out
+    const a = end % SEC, b = a + SEC - len; g.setDrawRange(cnt[a] * 3, (b <= SEC ? cnt[b] - cnt[a] : cnt[SEC] - cnt[a] + cnt[b - SEC]) * 3);
+  };
+  outer.onAfterRender = () => g.setDrawRange(0, full);
+  mesh.add(outer); return outer;
 }
 
 export class Terrain {
@@ -1205,6 +1255,19 @@ export class Terrain {
     // (reflect.js layers: the full one is noProbe): 250k -> 65k triangles in every probe face
     if (this.clipN % 4 === 0) { const p = this.probeMesh = new THREE.Mesh(buildClipGeometry(this.cell * 2, this.clipN / 2, this.clipLevels), mat); p.frustumCulled = false; p.receiveShadow = true; p.castShadow = false; p.renderOrder = this.mesh.renderOrder; p.name = 'terrain:probe'; p.userData.probeOnly = true; p.layers.set(8); this.mesh.userData.noProbe = true; this.mesh.add(p); }
     this.snap = this.cell * (1 << (this.clipLevels - 1));
+    if (!/[?&]nosplit\b/.test(typeof location !== 'undefined' ? location.search : '')) {   // [split]
+      // lowest / highest ground in blocks of 32 x 32 texels
+      const nx = this.nx, nz = this.nz, C = 32, bx = Math.ceil(nx / C), bz = Math.ceil(nz / C), lo = new Float32Array(bx * bz).fill(Infinity), hi = new Float32Array(bx * bz).fill(-Infinity), H = this.heights;
+      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const h = H[j * nx + i], b = (j / C | 0) * bx + (i / C | 0); if (h < lo[b]) lo[b] = h; if (h > hi[b]) hi[b] = h; }
+      const px = this.sx / bx * (bx * C / nx), pz = this.sz / bz * (bz * C / nz), cl = (v, n) => Math.max(0, Math.min(n - 1, v));
+      const range = (x, z, r) => {
+        let a = Infinity, b = -Infinity; const i0 = cl(Math.floor((x - r - this.ox) / px) - 1, bx), i1 = cl(Math.floor((x + r - this.ox) / px) + 1, bx), j0 = cl(Math.floor((z - r - this.oz) / pz) - 1, bz), j1 = cl(Math.floor((z + r - this.oz) / pz) + 1, bz);
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const q = j * bx + i; if (lo[q] < a) a = lo[q]; if (hi[q] > b) b = hi[q]; }
+        const k = this.uniforms.uEdgeK.value, od = Math.max(this.ox - x + r, x + r - this.ox - this.sx, this.oz - z + r, z + r - this.oz - this.sz, 0);
+        return [a - k * od * (1 + od * 0.01), b];
+      };
+      this.outer = [this.mesh, this.probeMesh].filter(Boolean).map((m) => sectorDraws(m, range)).filter(Boolean);
+    }
   }
   update(camera, t = 0) {
     this.uniforms.uTime.value = t;
@@ -1214,6 +1277,7 @@ export class Terrain {
   dispose() {
     for (const rt of [this.hRT, this.sRT, this.nRT, this.mRT, this.gRT]) rt && rt.dispose();
     if (this.layerArr) { this.layerArr.col.dispose(); this.layerArr.nrm.dispose(); this.layerArr = null; }
+    for (const m of this.outer || []) m.geometry.dispose();   // [split]
     if (this.probeMesh) this.probeMesh.geometry.dispose();
     if (this.mesh) { this.mesh.geometry.dispose(); this.material.dispose(); }
     ATMOS.uniforms.uAtShadow.value.x = 0;

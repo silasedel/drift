@@ -2,7 +2,7 @@ FULL LOCK environment textures. <name>_col.jpg albedo (sRGB), <name>_nrm.jpg Ope
 All derived from the user's Southline library (Models/ = the user's own downloads, public/assets/city/pbr = Poly Haven CC0)
 or generated in code; built by the env-asset pipeline (texlib.py / build_tex.py). tile = metres one repeat was authored for.
 
-asphalt        2048px  tile 4 m  <- [env2] Poly Haven asphalt_pit_lane (CC0, https://polyhaven.com/a/asphalt_pit_lane, 2 m scan): four shifted reads quilted into one 4 m tile, graded to the old set's albedo / roughness, normal x2 (tools/env/scripts/build_env2_tex.py)  [clean dark tarmac with real aggregate; was Road 6]
+asphalt        2048px  tile 4 m  <- [ground6] crack-free 1.2 m squares of the scanned asphalt_worn set (Poly Haven asphalt_02, CC0) laid over each other in noise-shaped islands (tools/env/scripts/build_photo_ground.py)  [race / mountain tarmac]
 asphalt_worn   2048px  tile 4 m  <- Poly Haven asphalt_02 (CC0) + Road 6 asphalt fine detail  [grey, cracked]
 asphalt_patch  2048px  tile 8 m  <- composite: asphalt_worn + fresh asphalt patches + tar-sealed cracks (generated)  [patched/repaired road; 8 m tile]
 asphalt_wet    2048px  tile 8 m  <- asphalt (Road 6) darkened + generated damp/puddle roughness mask  [rain-soaked night tarmac; puddles are mirror-smooth (rough 0.03)]
@@ -10,12 +10,12 @@ concrete       2048px  tile 3 m  <- Models/Roads/Road 5 - Overpass With Underpas
 concrete_wall  1024px  tile 3 m  <- Models/Roads/Road 5 - Overpass With Underpass (Skirting)  [board-formed wall concrete (form lines run along U): tunnels, retaining / avalanche walls]
 curb           1024px  tile 2 m  <- generated: red/white kerb paint + tyre rubber over Concrete 3  [U along the track: 1 repeat = 2 m (1 m red + 1 m white); V across the kerb (0..1 = full width, rubber heaviest mid-kerb)]
 paint_line     1024px  tile 2 m  <- generated: worn thermoplastic line paint over asphalt (Road 6)  [white; tint with material.color for yellow. paint_line_mask.jpg = paint coverage (use as alphaMap to lay it over any road)]
-grass          1024px  tile 3 m  <- Models/Roads/Road 11 - Dirt Road Forest Island Scene (Grass Close)  [lush mown/meadow green]
-grass_dry      1024px  tile 3 m  <- Southline ground/grass <- Models/Textures/Grass Cards 3 (Top Seamless)  [straw / autumn verge grass]
+grass          1024px  tile 3 m  <- [ground6] AI-generated top-down photo (tools/env/src_ground/meadow.webp), made to wrap and graded to the old set; height / normal / AO derived (build_photo_ground.py)  [meadow green]
+grass_dry      1024px  tile 3 m  <- [ground6] AI-generated top-down photo (tools/env/src_ground/dry.webp), as grass  [straw / autumn verge grass]
 dirt           1024px  tile 3 m  <- Poly Haven forest_ground_04 (CC0)  [brown stony soil]
 gravel         1024px  tile 2 m  <- Poly Haven gravel_floor (CC0)  [fine run-off gravel]
 sand           1024px  tile 3 m  <- Poly Haven coast_sand_01 (CC0)  [natural beach / desert sand]
-forest_floor   1024px  tile 3 m  <- Poly Haven forest_leaves_02 (CC0)  [leaf + twig litter]
+forest_floor   1024px  tile 3 m  <- [ground6] AI-generated top-down photo (tools/env/src_ground/leaves.webp), as grass  [leaf + twig litter]
 rock           1024px  tile 6 m  <- Models/Roads/Road 11 - Dirt Road Forest Island Scene (Tall Cliff)  [grey fractured cliff, strata run horizontally in U]
 rock_red       1024px  tile 6 m  <- Models/Roads/Road 11 - Dirt Road Forest Island Scene (Rock Sloped), recoloured  [red sandstone]
 snow           1024px  tile 4 m  <- generated (packed snow height field) + Poly Haven coast_sand_01 grain  [albedo ~0.8 linear: keep exposure in mind]
@@ -23,7 +23,7 @@ metal_rail     1024px  tile 1 m  <- generated galvanised steel (spangle + streak
 rust           1024px  tile 2 m  <- Models/Roads/Road 4 - Road Bridge Over Dirt (Metal01)  [heavy flaking rust]
 container      1024px  tile 1.8 m  <- Poly Haven container_side (CC0), paint desaturated  [neutral light-grey paint so material.color tints it any livery; corrugations run vertically (V up)]
 deck           2048px  tile 2 m  <- Poly Haven metal_plate (CC0) recoloured to dark steel + generated plate seams/bolts  [diamond tread plate, four 1 m plates per tile; metalness 1: needs scene.environment]
-grass_cards.png  2048 RGBA atlas (strips / clumps / weeds / blades; cells in src/drift/assets.js GRASS_CARDS) <- Southline ground/grass_cards.png (Models/Textures/Grass Cards 1-4)
+grass_cards.webp 2048 RGBA atlas (cells in src/drift/assets.js GRASS_CARDS) <- AI-generated plant cut-outs in tools/env/src_grass (tools/env/scripts/build_grass_cards.py)
 
 Terrain layer sets (tools/env/scripts/build_ground.py). Each also has <name>_h.jpg (height, used for height-blended layer transitions);
 rock, rock_red, grass, grass_dry, dirt, gravel, sand, forest_floor, snow, concrete, concrete_wall got an _h.jpg integrated from their normal maps.
@@ -99,3 +99,4 @@ vine_cypress3_col.png / vine_cypress3_nrm.jpg  Vineyard Hills cypress foliage ca
 Environment pass 4 [env4] (Dec 14 2026):
 vine_olive4_leaf.webp (2044 px, 14 x 14 tiles) / vine_olive4_leaf_nrm.jpg  Vineyard Hills olive crown cards <- rendered from "African Olive" by Valery.Li (Sketchfab, CC BY 4.0, https://sketchfab.com/3d-models/african-olive-9ac2e799b40b4d129074ee04c4e6a57f): each tile is one card's own leaves (tools/vine/bl_olive_env4.py, tools/vine/olive4_post.py)
 vine_olive4_bark_col.jpg / vine_olive4_bark_nrm.jpg (256 x 1024)  the same model's bark (AfricanOliveBark.png / _Normal.png), reduced
+[trees6] props pine_a/b/c (+ _lod), oak, oak_autumn, oak_big (+ _autumn / _gold / _red): built in Blender-free Python from AI-generated branch and bark pictures in tools/env/src_trees (tools/env/scripts/build_trees.py)

@@ -46,7 +46,7 @@ const POP = { grass: [130, 40], bush: [280, 60], fern: 130, scrub: 340, sap: 240
 // forest reads as patches of one kind with a few strays, the way real slopes do.
 const LEAF = /leaf|leav|branch|bushy|fern|foliage/i;
 // scanned leaf textures that read too pale in game light get pulled toward a deeper colour
-const LEAF_TINT = { oak: [0.82, 0.92, 0.7], oak_big: [0.55, 0.76, 0.38], oak_big_gold: [1.0, 0.86, 0.5], oak_big_autumn: [1.0, 0.72, 0.45], oak_big_red: [0.95, 0.6, 0.5], oak_autumn: [1.0, 0.8, 0.62], birch_autumn: [1.08, 0.9, 0.6] };
+const LEAF_TINT = { /* [tree2] the built trees carry their real leaf albedo: only a step deeper for the reds */ oak_big_red: [0.74, 0.62, 0.6], oak_autumn: [0.78, 0.66, 0.6], oak_big_autumn: [0.86, 0.8, 0.74], oak_big_gold: [0.86, 0.82, 0.74], birch_autumn: [1.08, 0.9, 0.6] };
 const NATURE = {
   valley: {
     stands: [   // [noise threshold, species]: first stand whose threshold exceeds the noise value wins
@@ -66,7 +66,7 @@ const NATURE = {
     snow: 0.82, lodK: 0.5,                                         // dense light pines: a shorter mesh range keeps the budget
     saplings: [['pine_c', 1]],
     bush: { rate: 0.5, tints: [[0.42, 0.33, 0.27], [0.5, 0.4, 0.3], [0.36, 0.3, 0.26]], dry: 0, fern: 0, snow: 0.55 },
-    grass: { tint: [1.08, 0.96, 0.66], dry: [1.15, 1.02, 0.74], vary: 0.18, verge: 0.9, field: 0.16, band: 22, kinds: [['seed', 3], ['tuft', 2], ['tall', 1]], below: 322, above: 0.3 },
+    grass: { tint: [1.15, 0.98, 0.8], dry: [1.3, 1.08, 0.86], vary: 0.18, verge: 0.35, field: 0.1, band: 22, dryKinds: 9, kinds: [['seed', 5], ['tall', 1]], below: 322, above: 0.3 },
     rocks: 0.4, logs: 0.25,
   },
   redrock: {
@@ -88,10 +88,10 @@ const NATURE = {
 };
 NATURE.vine = VINE_NATURE;   // [vine] Vineyard Hills: grass, a few bushes, oak woods only in the wood parcels
 // the circuit is a mown venue: forest and scrub start well outside the debris fence, long grass only beyond the tire walls
-NATURE.circuit = { ...NATURE.valley, forest: { base: 0.45, mask: 0.4, near: 0, farT: 420, minNy: 0.6, steepNy: 0.5 }, keepOut: 46, bushClear: 42, saplings: null, noInfield: true, lodK: 0.6,   // clear of the grandstands, boards and camera towers behind the fence
+NATURE.circuit = { ...NATURE.valley, forest: { base: 0.45, mask: 0.4, near: 0, farT: 420, minNy: 0.6, steepNy: 0.5 }, keepOut: 46, bushClear: 42, saplings: null, noInfield: true, lodK: 0.6, leafTint: { oak_big_red: [0.6, 0.5, 0.48], oak_autumn: [0.62, 0.52, 0.44], oak_big_autumn: [0.66, 0.6, 0.5], oak_big_gold: [0.68, 0.64, 0.52], birch_autumn: [0.8, 0.68, 0.46], pine_a: [0.8, 0.9, 0.7], pine_b: [0.76, 0.86, 0.66], pine_c: [0.8, 0.9, 0.7], oak: [0.8, 0.86, 0.7], oak_big: [0.8, 0.86, 0.7] },   // clear of the grandstands, boards and camera towers behind the fence
   bush: { ...NATURE.valley.bush, rate: 0.6, fern: 0 }, grass: { ...NATURE.valley.grass, verge: 0, field: 0.45, band: 30, minClear: 8.4 }, rocks: 0, logs: 0 };
 // [td] Lone Star: dry grassland with scattered trees (sparse forest mask, no undergrowth), straw-coloured long grass
-NATURE.cota = { ...NATURE.circuit, forest: { ...NATURE.circuit.forest, base: 0.035, mask: 0.3, near: 0 }, stands: [[9, [['oak_big', 2.2], ['oak', 1.5]]]], leafTint: { oak_big: [0.5, 0.6, 0.36], oak: [0.55, 0.62, 0.38] },   // [isl] live oaks as real meshes near and impostors far (was instanced props with no fade)
+NATURE.cota = { ...NATURE.circuit, forest: { ...NATURE.circuit.forest, base: 0.035, mask: 0.3, near: 0 }, stands: [[9, [['oak_big', 2.2], ['oak', 1.5]]]], leafTint: { oak_big: [1.0, 1.0, 0.85], oak: [1.05, 1.0, 0.85] },   // [isl] live oaks as real meshes near and impostors far (was instanced props with no fade)
   bush: { ...NATURE.circuit.bush, rate: 0.25 }, grass: { ...NATURE.circuit.grass, tint: [1.3, 1.08, 0.55], dry: [1.35, 1.12, 0.6] } };
 // [td] Airfield: dry grass all round the pad, nothing on it (the pad is 108 m either side of the centre line), almost no trees
 NATURE.airfield = { ...NATURE.cota, stands: NATURE.circuit.stands, leafTint: null, forest: { ...NATURE.circuit.forest, base: 0.04, mask: 0.85 }, keepOut: 178, bushClear: 172, noInfield: false, bush: { ...NATURE.circuit.bush, rate: 0.2 }, grass: { ...NATURE.circuit.grass, tint: [1.3, 1.08, 0.55], dry: [1.35, 1.12, 0.6], field: 0.6, band: 60, minClear: 112 } };
@@ -124,14 +124,14 @@ NATURE.coast = {
   ],
   standJitter: 0.2, spacing: { pine_a: 3.4, pine_b: 4.4, oak_big: 6, oak: 5 },
   forest: { base: 0.012, mask: 0.08, near: 0.1, farT: 440, minNy: 0.72, steepNy: 0.62 }, lodK: 0.9,
-  leafTint: { oak_big: [0.36, 0.46, 0.27], oak: [0.42, 0.5, 0.3], pine_a: [0.4, 0.5, 0.34], pine_b: [0.38, 0.48, 0.32] },
+  leafTint: { oak_big: [0.8, 0.84, 0.76], oak: [0.84, 0.86, 0.78], pine_a: [0.92, 0.94, 0.8], pine_b: [0.88, 0.92, 0.78] },
   bush: { rate: 2.6, tints: [[0.55, 0.62, 0.44], [0.28, 0.4, 0.2], [0.62, 0.66, 0.48], [0.32, 0.44, 0.22], [0.66, 0.52, 0.34], [0.5, 0.58, 0.4]], dry: 0.1, fern: 0, far: [40, 150, 0.55] },   // [env3] far: scrub drifts on up the hillside 40-150 m off the road (the slope read bare)
   grass: { tint: [0.98, 0.9, 0.56], dry: [1.08, 0.92, 0.58], vary: 0.22, verge: 1.6, field: 0.55, band: 40, kinds: [['seed', 4], ['tuft', 3.5], ['tall', 0.35], ['weed', 0.8]] },   // [env2] straw toned down (x1.3 read as glowing yellow cards against the sun) and fewer of the 2 m tall strips (lone flat blades standing out of the hillside)
   rocks: 0.16, rockSet: ['boulder_a', 'basalt_a', 'boulder_b'], rockRgb: [1.5, 1.38, 1.18], logs: 0,   // [cc] sandstone-pale, fewer; [edge2] not the mossy beach-boulder scan up the hillside (an open half shell: it read as a broken bush)
 };
 // [isl] Sakura Pass: cedar-dark pine forest up the slopes, cherry trees in bloom in stands along the road, mossy boulders.
 NATURE.sakura = {
-  snow: 0.2,   // [gapB] a light dusting on the boughs' upper edges (and their impostors): a late-season morning, not a snow map
+  snow: 0.08,   // [gapB] a light dusting on the boughs' upper edges (and their impostors): a late-season morning, not a snow map
   // [sak] pure stands (cedar-dark pines, cherry groves, mixed broadleaf), crisp edges between them, and no tree of one kind
   // inside the crown of another (spacing); nothing over or beside the tunnels (avoid)
   stands: [
@@ -142,7 +142,7 @@ NATURE.sakura = {
   standJitter: 0.06, spacing: { cherry_a: 4.0, cherry_b: 3.8, cherry_big: 6.2, pine_a: 3.2, pine_b: 4.2, pine_c: 2.8, oak_big: 5 },
   avoid: (level, x, z) => { const tr = level.track, q = tr.project(x, z, -1, _pq); return (tr.tags || []).some((g) => (g.tag === 'tunnel' && q.s > g.s0 - 16 && q.s < g.s1 + 16 && q.d < 30) || (g.tag === 'stair' && q.s > g.s0 - 12 && q.s < g.s1 + 12 && q.d < 80) || (g.tag === 'loop' && q.s > g.s0 - 6 && q.s < g.s1 + 6 && q.d < 14)); },   // [gapB] the Staircase face stays bare
   forest: { base: 0.42, mask: 0.4, near: 0.5, farT: 560, minNy: 0.6, steepNy: 0.5 }, lodK: 0.7, heavyAt: 1e9, treeBudget: 900000,   // [atmo] the cherries (9-19k tris) keep their real mesh out to the full range: they showed flat impostors from 30 m
-  leafTint: { oak_big: [0.48, 0.66, 0.34] },
+  leafTint: { oak_big: [0.66, 0.78, 0.52], pine_a: [0.72, 0.92, 0.6], pine_b: [0.68, 0.88, 0.56], pine_c: [0.74, 0.94, 0.62] },
   saplings: [['pine_c', 2], ['sakura_tree', 1]],   // [assets] small low-poly cherries stay as saplings (cheap)
   bush: { rate: 0.9, tints: [[0.6, 0.74, 0.4], [0.5, 0.66, 0.34], [0.72, 0.78, 0.44]], dry: 0.1, fern: 0.8, snow: 0.12 },
   grass: { tint: [0.74, 0.9, 0.5], dry: [1.02, 0.96, 0.6], vary: 0.2, verge: 2.0, field: 0.5, band: 30, kinds: [['tuft', 5], ['tall', 2.4], ['weed', 1.4], ['seed', 1.6]] },
@@ -175,7 +175,7 @@ NATURE.island = {
     [9, [['oak_big', 2.6], ['oak', 1.4], ['palm_green', 1.4], ['palm_coconut', 0.8]]],
   ],
   forest: { base: 0.09, mask: 0.3, near: 0.26, farT: 640, minNy: 0.66, steepNy: 0.55 }, lodK: 0.85, treeTop: 150, heavyAt: 3600, treeBudget: 1000000,   // [assets] the coconut palms (3.4k tris) keep the full mesh range: they were handed to their impostors at ~47 m, right beside the road (the pop-in)   // [assets] natural Hawaiian density (was base 0.3, mask 0.5, near 0.4): open grass and lava between loose groves, clear sightlines, and a smaller triangle load so the full-detail range stays wide (no near pop)
-  leafTint: { oak_big: [0.42, 0.66, 0.3], oak: [0.5, 0.72, 0.36] },
+  leafTint: { oak_big: [0.85, 1.05, 0.8], oak: [0.9, 1.08, 0.85] },
   bush: { rate: 1.1, tints: [[0.5, 0.74, 0.34], [0.42, 0.66, 0.3], [0.6, 0.8, 0.4], [0.36, 0.58, 0.28]], dry: 0.05, fern: 1 },
   grass: { tint: [0.62, 0.92, 0.42], dry: [0.86, 0.94, 0.5], vary: 0.18, verge: 2.0, field: 0.6, band: 36, below: 160, above: 0.05, kinds: [['tuft', 5], ['tall', 3], ['weed', 1.4], ['seed', 1.2]] },
   rocks: 0.42, rockSet: ['lavarock', 'lava_aa2', 'lavarock'], logs: 0,   // [isl4] the HD aa scan for the low-res Poly Haven boulder
@@ -287,7 +287,7 @@ function bannerTex(i) {
   return t;
 }
 
-// ---- photo-scanned grass: a few crossed cards per instance, cut from the atlas in public/drift/tex/grass_cards.png
+// ---- photo-scanned grass: a few crossed cards per instance, cut from the atlas in public/drift/tex/grass_cards.webp
 function cardGeo(cards, rng, { n = 3, spread = 0.3, scale = 1 } = {}) {
   const list = [];
   for (let i = 0; i < n; i++) {
@@ -304,14 +304,15 @@ function cardGeo(cards, rng, { n = 3, spread = 0.3, scale = 1 } = {}) {
 async function buildGrass(level, A, rng, N, noise, rockSpots) {
   const G = N.grass; if (!G || !A.loadGrassCards) return;
   const tex = await A.loadGrassCards(); if (!tex) return;
-  const C = A.GRASS_CARDS, strips = [C.strip_a, C.strip_b, C.strip_c], clumps = [C.clump_a, C.clump_b, C.clump_c, C.clump_d, C.clump_e], weeds = [C.weed_a, C.weed_b, C.weed_c, C.weed_d];
+  const C = A.GRASS_CARDS, weeds = [C.weed_a, C.weed_b, C.weed_c];
   const mat = new THREE.MeshStandardMaterial({ map: COVER_MIPS.on ? coverageMips(tex, 0.38) : tex, alphaTest: 0.38, side: THREE.FrontSide, roughness: 0.9, metalness: 0 }); mat.name = 'grasscards';   // [polishN] coverage mips
-  const V = 3, geo = { tuft: [], tall: [], weed: [], seed: [] };
+  // [grass2] the species by how dry the spot is: green meadow, turf and rye where it is damp, bunch grass, tussock and oat where
+  // it is dry. Real sizes (the old strips were drawn at 1.25-2.2x: blades 3 cm wide). Each kind's color is evened out toward one
+  // mean, so the map's tint means the same on every species and the cards sit in the color of the ground under them
+  const V = 3, KINDS = { tuft: [[C.strip_a, C.strip_b, C.strip_a], 4, 0.6, 1.0], tuftD: [[C.strip_a, C.clump_d, C.clump_b], 4, 0.6, 0.95], tall: [[C.strip_c, C.strip_a, C.strip_c], 4, 0.7, 1.05], weed: [weeds, 3, 0.4, 0.9], seed: [[C.clump_a, C.strip_a], 4, 0.45, 1.0], seedD: [[C.clump_c, C.clump_d, C.clump_b], 4, 0.45, 0.95] }, geo = {}, gain = {}, GT = [0.098, 0.104, 0.042];
+  for (const k in KINDS) { geo[k] = []; const cs = KINDS[k][0]; gain[k] = GT.map((g, i) => Math.pow(g / (cs.reduce((a, c) => a + c.mean[i], 0) / cs.length), k.endsWith('D') || k === 'tall' ? 0.7 : 0.9)); }
   for (let v = 0; v < V; v++) {
-    geo.tuft.push(cardGeo(strips, rng, { n: 3, spread: 0.5, scale: 1.25 }));
-    geo.tall.push(cardGeo(strips, rng, { n: 4, spread: 0.7, scale: 2.2 }));
-    geo.weed.push(cardGeo(weeds, rng, { n: 3, spread: 0.5, scale: 1.3 }));
-    geo.seed.push(cardGeo(clumps, rng, { n: 3, spread: 0.35, scale: 1.3 }));
+    for (const k in KINDS) geo[k].push(cardGeo(KINDS[k][0], rng, { n: KINDS[k][1], spread: KINDS[k][2], scale: KINDS[k][3] }));
   }
   const { track: tr, terrain, def, scatter, road } = level, q = Math.min(1.3, level.q.scatter), D = Math.max(G.far ? G.far * (0.75 + 0.25 * q) : 55 + 55 * q, POP.grass[0] + POP.grass[1] * q);   // [hlpolish] G.far: a map's own reach (m)   [polishN] never nearer than POP.grass: no grass growing out of the ground in front of the car
   const sA = tr.loop ? tr.s0 : 0, sB = tr.loop ? tr.s1 : tr.length;   // a closed lap is planted once: the copies at the join would double everything
@@ -323,16 +324,18 @@ async function buildGrass(level, A, rng, N, noise, rockSpots) {
     if (cK < railOff + 0.5) { if (kind === 'tall' || kind === 'seed') kind = 'tuft'; scale = Math.min(scale, 0.8); }   // mown short between the road edge and the barrier
     if (N.railClear && road && road.rails && road.rails[0] && cK > railOff - N.railClear && cK < railOff + N.railClear + (kind === 'tall' ? 0.6 : 0)) return;   // [isl4] nothing growing through the guardrail
     let y = terrain.height(x, z); terrain.normal(x, z, nrm, 1.5); if (nrm.y < (G.minNy ?? 0.7)) return;
-    if (G.sinkSlope) y -= (1 - nrm.y) * G.sinkSlope * scale;   // [karstv4] on a slope the card's downhill edge stood off the ground: sunk by the slope (map opt-in)
+    y -= (1 - nrm.y) * (G.sinkSlope ?? 0.6) * scale;   // [karstv4] on a slope the card's downhill edge stood off the ground: sunk by the slope (map opt-in)
     if (G.below && y > G.below + (rng.next() - 0.5) * 16 && rng.next() > (G.above || 0)) return;
     const v = Math.floor(rng.next() * V), b = 1 - G.vary + rng.next() * G.vary * 2, d = Math.min(1, Math.max(0, dryness));
-    col.setRGB((G.tint[0] + (G.dry[0] - G.tint[0]) * d) * b, (G.tint[1] + (G.dry[1] - G.tint[1]) * d) * b * (0.95 + rng.next() * 0.1), (G.tint[2] + (G.dry[2] - G.tint[2]) * d) * b);
+    if ((kind === 'tuft' || kind === 'seed') && rng.next() < Math.max(d, G.dryKinds > 1 ? 1 : 0) * (G.dryKinds ?? 0.75)) kind += 'D';
+    const gn = gain[kind];
+    col.setRGB((G.tint[0] + (G.dry[0] - G.tint[0]) * d) * b * gn[0], (G.tint[1] + (G.dry[1] - G.tint[1]) * d) * b * (0.95 + rng.next() * 0.1) * gn[1], (G.tint[2] + (G.dry[2] - G.tint[2]) * d) * b * gn[2]);
     scatter.addRock('grass:' + kind + v, { lods: [{ geometry: geo[kind][v] }], material: mat }, s, x, y, z, rng.next() * 6.283, scale, col, nrm.clone(), 1, opts);
   };
   for (let s = sA; s < sB; s += 1.0) {
     const rw = tr.val('rw', s), h = tr.heading(s), rv = tr.val('river', s), rT = tr.val('riverT', s), ch = Math.cos(h), sh = Math.sin(h);
     for (const side of [-1, 1]) {
-      const nV = G.verge * q * 2.0, nF = G.field * q * G.band * 0.5;
+      const nV = G.verge * q * 2.6, nF = G.field * q * G.band * 0.5;
       const n = Math.floor(nV + rng.next()) + Math.floor(nF + rng.next());
       for (let k = 0; k < n; k++) {
         const verge = k < Math.floor(nV + 0.5), u = rng.next();
@@ -443,7 +446,7 @@ export async function dressRoadside(level, A, progress) {
   const inside = makeInside(tr);                                     // closed circuits keep their infield open
   const lodH = Math.round(Math.max(50, lod * 0.5));                  // heavy scans (the broadleaf oaks, 1.9-2.9k triangles) hand over to their impostor earlier
   const heavy = (name) => { const i = A.propInfo && A.propInfo(name); return !!i && i.tris > ((N && N.heavyAt) || 1800); };   // [assets] N.heavyAt: maps whose main trees should keep the full mesh range
-  const popFx = (fx) => (N && N.popFade ? { ...fx, pop: true } : fx);   // [gapB] whole-tree hand-over to the impostor, no dither (NATURE[id].popFade)
+  const popFx = (fx) => (N && N.popFade !== false ? { ...fx, pop: true } : fx);   // [gapB] whole-tree hand-over to the impostor, no dither (NATURE[id].popFade)
   const leafFx = (L, snow) => (N && N.leafTransl != null ? { ...FXDEF.leaf(L, snow), transl: N.leafTransl, ...(N.leafSolid != null ? { solid: N.leafSolid } : {}) } : { ...FXDEF.leaf(L, snow), ...(COVER_MIPS.on ? { solid: COVER_SOLID } : {}) });   // [polishN] coverage mips: no per-pixel alpha gain on top   // [koora2] N.leafTransl: a map's own leaf translucency   [koora-gum] N.leafSolid: the per-mip alpha gain (fx.solid)
   const treeFxFor = (L) => (leaf) => popFx(leaf ? leafFx(L, N && N.snow) : FXDEF.bark(L, N && N.snow));
   const treeFx = treeFxFor(lod), treeFxH = treeFxFor(lodH);
@@ -494,7 +497,7 @@ export async function dressRoadside(level, A, progress) {
         const key = gx + ',' + gz; if (!spGrid.has(key)) spGrid.set(key, []); spGrid.get(key).push({ x: p.x, z: p.z, r, name });
       }
       recs.push({ name, ss, tt, x: p.x, y, z: p.z, yaw, sc, tv, sy, rot, far, cr, lv: N.leafVar ? N.leafVar(p.x, p.z, name) : null });   // [koora-gum] lv: N.leafVar, a foliage colour per tree
-      if (cr < railOff + 14) solids.push({ x: p.x, z: p.z, r: ((N.trunkR && N.trunkR[name]) || 0.35) * sc });   // [gum] N.trunkR: the model's trunk radius at bumper height   // [hitbox] 14 (was 8): past an open edge the car reaches the trees further out
+      if (cr < railOff + 14) solids.push({ x: p.x, z: p.z, r: ((N.trunkR && N.trunkR[name]) || 0.35) * sc, fit: true });   // [gum] N.trunkR: the model's trunk radius at bumper height   // [hitbox] 14 (was 8): past an open edge the car reaches the trees further out
     };
     const gF = 7.5 / Math.sqrt(Math.min(1.3, Math.max(0.4, q)));     // fine enough to find the ledges on the walls
     for (let s = sA; s < sB; s += 8) for (let t = -nearT; t <= nearT; t += 8) await tree(s + (rng.next() - 0.5) * 8, t + (rng.next() - 0.5) * 8, false);
@@ -614,18 +617,18 @@ export async function dressRoadside(level, A, progress) {
         // drove through it): a circle the size of its narrower half-width, if it stands taller than a bumper after sinking
         const sz = (A.propInfo && A.propInfo(names[0]) && A.propInfo(names[0]).size) || [2.2, 1.5, 2.6], up = (sz[1] - 0.36) * sc;
         if (up > 0.3 && clearance(p.x, p.z, 40) < railOff + 14) {
-          solids.push({ x: p.x, z: p.z, r: 0.42 * Math.min(sz[0], sz[2]) * sc, rigid: true });
+          solids.push({ x: p.x, z: p.z, r: 0.42 * Math.min(sz[0], sz[2]) * sc, rigid: true, fit: true });
           if (N.rockFit) {   // [karstv5] (map opt-in) a long boulder gets a circle toward each end too: the middle one left its ends drawn only
             const fz = (A.propInfo && A.propInfo(nm) && A.propInfo(nm).size) || sz, L = Math.max(fz[0], fz[2]) * sc, Wd = Math.min(fz[0], fz[2]) * sc, rr = 0.42 * Wd, off = Math.max(0, L / 2 - rr) * 0.85;
             const ax = fz[2] >= fz[0] ? Math.sin(yw) : Math.cos(yw), az = fz[2] >= fz[0] ? Math.cos(yw) : -Math.sin(yw);
-            if (off > 0.2) for (const k of [-1, 1]) solids.push({ x: p.x + ax * off * k, z: p.z + az * off * k, r: rr, rigid: true });
+            if (off > 0.2) for (const k of [-1, 1]) solids.push({ x: p.x + ax * off * k, z: p.z + az * off * k, r: rr, rigid: true, fit: true });
           }
         }
       }
       for (let k = 0, n = Math.floor(rng.next() * 3.2); k < n; k++) { const a = rng.next() * 6.283, d = sc * (1.3 + rng.next() * 1.4), c = sc * (0.14 + rng.next() * 0.22); const qx = p.x + Math.cos(a) * d, qz = p.z + Math.sin(a) * d; if (await put(names[Math.floor(rng.next() * 3)], s, qx, qz, rng.next() * 6.283, c, { sink: 0.3 * c, tint: tv, rgb: N.rockRgb, range: 420, fx: fxR, cast: false })) {
         // [karstv5] the satellite stones round a boulder are solid too where they stand above a bumper near the road (they were drawn only)
         const sz = (A.propInfo && A.propInfo(names[0]) && A.propInfo(names[0]).size) || [2.2, 1.5, 2.6], up = (sz[1] - 0.3) * c;
-        if (up > 0.3 && clearance(qx, qz, 40) < railOff + 14) solids.push({ x: qx, z: qz, r: 0.42 * Math.min(sz[0], sz[2]) * c, rigid: true }); } }
+        if (up > 0.3 && clearance(qx, qz, 40) < railOff + 14) solids.push({ x: qx, z: qz, r: 0.42 * Math.min(sz[0], sz[2]) * c, rigid: true, fit: true }); } }
     }
   }
   // ---- dead wood: fallen trunks under the trees

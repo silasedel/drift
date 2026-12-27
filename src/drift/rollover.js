@@ -60,10 +60,17 @@ export const ssf = (S) => S.track / 2 / (S.cgH ?? 0.47);
 
 // before the vehicle step: the ground's roll angle under the wheels (+ = right side higher) and its rate / acceleration
 // (low-passed over 30 ms: wheel-height noise must not rattle the body)
+// [offroll] what the ground's roll hands the body goes through the springs and tires: 60 % of the ground's roll rate, at most 1.4
+// rad/s. The share already in R.w is kept (R.wg), so whatever a ridge gave is taken back as the ground levels out, and it is never
+// left behind as spin (a clipped or reset kick was: cars rolled over by themselves on nearly flat grass, and left a bank's edge
+// corkscrewing at the GROUND's roll rate, 2.7 rad/s, with no tilt of their own)
+const GROUND_K = 0.6, GROUND_MAX = 1.4;
+const groundRate = (R) => Math.max(-GROUND_MAX, Math.min(GROUND_MAX, GROUND_K * R.bgd));
+function dropGround(R) { if (R.phi !== 0) R.w -= R.wg || 0; R.wg = 0; }
 export function preStep(R, v, wy, dt) {
   const b = Math.atan(((wy[1] + wy[3]) - (wy[0] + wy[2])) / 2 / v.S.track);
   if (R.bg == null || Math.abs(b - R.bg) > 0.15) {   // [flip2] (was 0.6) a jump in one step is a lookup glitch or a step (trip() handles steps), never a roll rate
-   R.bg = b; R.bgd = 0; R.bgdd = 0; return; }
+   R.bg = b; R.bgd = 0; R.bgdd = 0; dropGround(R); return; }
   const d = (b - R.bg) / dt; R.bg = b;
   const k = Math.min(1, dt / 0.03), dF = R.bgd + (d - R.bgd) * k;
   R.bgdd += ((dF - R.bgd) / dt - R.bgdd) * k; R.bgd = dF;
@@ -78,7 +85,9 @@ export function postStep(R, v, groundAt, dt, airborne = false) {
   const gE = gn + 0.6 * (S.clA || 0) * speed * speed / S.mass;   // [roll] gravity plus downforce, per unit mass: what holds the body down (and what the tires can push with)
   // in the air the body keeps its roll rate; rolled past the tip in the air, the tumble starts where the car is (its height,
   // its sink rate and pitch from game.js's air model), not on the ground under it   [axlefix]
-  if (airborne) { R.phi += R.w * dt; if (Math.abs(R.phi) > tipAngle(S, R)) { const a = typeof airborne === 'object' ? airborne : null; startTumble(R, v, a ? { y: a.y, vy: a.vy, pitch: a.pa, pw: a.pw } : {}); } return; }
+  if (airborne) { if (!R.air) { R.air = true; dropGround(R); if (!(R.tripT > 0)) R.w = Math.max(-0.7, Math.min(0.7, R.w)); } R.bg = Math.atan(v.slopeR || 0); R.bgd = R.bgdd = 0;   // [offroll] in the air the body turns at its own rate only, and its tilt is its own, not that of the ground far below (leaving over an edge one wheel after the other turns it at 0.7 rad/s at most: the springs unload as it goes; a curb's trip keeps its own)
+    R.phi += R.w * dt; if (Math.abs(R.phi) > tipAngle(S, R)) { const a = typeof airborne === 'object' ? airborne : null; startTumble(R, v, a ? { y: a.y, vy: a.vy, pitch: a.pa, pw: a.pw } : {}); } return; }
+  if (R.air) { R.air = false; R.bg = null; }   // (touchdown: the ground's roll is read afresh)
   trip(R, v, groundAt, P);
   // the sideways load toward the right wheels: the tires' part held to a real tire's friction on that ground, plus the soil.
   // [roll] (every car: the tarmac part of the game's steering grip scaled back to the car's real tire, S.rollK, and that
@@ -93,7 +102,7 @@ export function postStep(R, v, groundAt, dt, airborne = false) {
   // [flip3] the ground rolls the body through the tires and springs (a ~2 Hz roll mode), so bumps are
   // and capped; on four wheels only a real ground roll (a ridge or ditch edge crossed, > 0.35 rad/s) can start a wheel lift:
   // tarmac ripples under a car cornering hard lifted a wheel step by step and rolled it over on flat road
-  const ground = Math.max(-30, Math.min(30, R.bgdd));   // the ground's roll acceleration: the body, not held by it, keeps its own (+ phi as the right side rises)
+  const wg0 = R.wg || 0, wg1 = wg0 + Math.max(-30 * dt, Math.min(30 * dt, groundRate(R) - wg0)), ground = (wg1 - wg0) / dt; R.wg = wg1;   // the ground's roll acceleration: the body, not held by it, keeps its own (+ phi as the right side rises)
   if (R.phi === 0) {
     // [roll] on four wheels: the body rolls on its springs; the moment across the axles decides whether the inside wheels lift
     const ps = R.ps, acc = (P.e * AR * Math.cos(ps) + gE * P.e * Math.sin(ps) - P.Kphi * ps - P.C * R.pw) / P.Is;

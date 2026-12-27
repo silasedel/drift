@@ -265,7 +265,7 @@ function lampCones(level, list) {
       }`,
     transparent: true, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
   });
-  im.material = mat; im.frustumCulled = false; im.castShadow = false; im.receiveShadow = false; im.renderOrder = 4; im.name = 'city:lampCones';
+  im.material = mat; im.frustumCulled = false; im.castShadow = false; im.receiveShadow = false; im.renderOrder = 4; im.name = 'city:lampCones'; im.userData.split = { cell: 90, far: 72, min: 0 };   // [split] faded out past 70 m
   level.root.add(im);
   return im;
 }

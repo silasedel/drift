@@ -51,7 +51,7 @@ export class Level {
   }
 
   dispose() {
-    if (this.terrain) { this.terrain.dispose(); this.terrain = null; }
+    if (this.terrain) { this.terrain.dispose(); this.terrain = null; if (this.renderer.setGround) this.renderer.setGround(null); }
     if (this.root) {
       this.scene.remove(this.root);
       const mats = new Set(), texs = new Set();
@@ -88,7 +88,7 @@ export class Level {
     this.setEnvironment(def.env);
     progress(0.15, 'Raising the mountains'); await tick();
     this.terrain = new Terrain(this.renderer.gl, this.track, def.biome, { sunDir: this.env.sunDir, maxTexels: Q.maxTexels, clipN: Q.clipN, clipLevels: Q.clipLevels, ...(def.terrain || {}) }).bake();
-    this.root.add(this.terrain.mesh);
+    this.root.add(this.terrain.mesh); if (this.renderer.setGround) this.renderer.setGround(this.terrain);   // [vol2]
     if (this.env.hdrSky && this.terrain.material) this.terrain.material.envMapIntensity = 1;   // [pr2] the HDRI sky is the whole fill (no hemisphere light on top): the ground takes all of it
     progress(0.5, 'Filling the valley'); await tick();
     await (def.buildContent || buildContent)(this, progress);
@@ -121,7 +121,7 @@ export class Level {
         return { position: best ? new THREE.Vector3(best.x, l.position.y + 1, best.z) : l.position, color: l.color };
       });
     }
-    r.setLamps(src.map((l) => ({ position: l.position, radius: l.radius || 0.45, color: new THREE.Color(l.color ?? 0xfff0d4).multiplyScalar(k) })));
+    r.setLamps(src.map((l) => ({ position: l.position, radius: l.radius || 0.45, dir: l.dir || null, kind: l.kind, color: new THREE.Color(l.color ?? 0xfff0d4).multiplyScalar(k) })));
   }
 
   setEnvironment(env) {

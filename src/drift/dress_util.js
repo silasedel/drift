@@ -219,7 +219,7 @@ export function coverageMips(tex, cut = 0.4) {
     const im = tex.image, W = im.width, H = im.height; if (!W || !H) return tex;
     let base;
     if (im.data && im.data.length === W * H * 4) base = { width: W, height: H, data: im.data };
-    else { if (typeof document === 'undefined') return tex; const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0); base = g.getImageData(0, 0, W, H); }
+    else { if (typeof document === 'undefined') return tex; const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); if (tex.flipY) { g.translate(0, H); g.scale(1, -1); }   /* [grass2] a texture loaded with flipY (the grass atlas): its chain is handed over unflipped, so the rows are turned here. Without this every map's roadside grass sampled the atlas upside down: single giant blades, cards standing on their tips */ g.drawImage(im, 0, 0); base = g.getImageData(0, 0, W, H); }
     const C = Math.round(cut * 255); let n0 = 0; for (let i = 3; i < base.data.length; i += 4) if (base.data[i] > C) n0++;
     const target = n0 / (W * H), levels = [{ width: W, height: H, data: new Uint8Array(base.data.buffer, base.data.byteOffset, base.data.length) }];
     let cur = base;

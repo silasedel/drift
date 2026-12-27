@@ -2,7 +2,7 @@
 // The whole pad is paved (216 m by 1.7 km): a runway down the middle with faded paint and rubber, a taxiway and an apron on
 // the right with three hangars and a control tower behind it, open concrete on the left for the cone layouts.
 // Coordinates are (s, t): s along the runway from the start of the track, t metres right of its centre line.
-import { looseCone } from './hitbox.js';   // [hitbox]
+import { looseCone, objectFoot, objectSlices } from './hitbox.js';   // [hitbox]
 import { quadCards } from './dress_util.js';   // [polishU]
 import { roadWear } from './road_decals.js';   // [polishU]
 import * as THREE from 'three';
@@ -59,8 +59,9 @@ export async function dressAirfield(level, A) {
     const B = A && (await A.loadProp(name).catch(() => null)); if (!B) return null;
     const p = P(s, t), m = B.scene.clone(true); m.position.set(p.x, p.y - 0.05, p.z); m.rotation.y = p.h + yaw; m.scale.setScalar(sc);
     m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); level.root.add(m);
-    const bb = new THREE.Box3().setFromObject(B.scene), hx = foot ? foot[0] : (bb.max.x - bb.min.x) / 2 * sc, hz = foot ? foot[1] : (bb.max.z - bb.min.z) / 2 * sc;
-    solids.push({ x: p.x, z: p.z, hx, hz, yaw: p.h + yaw }); return m;
+    // [fit] the walls where a car meets them (its eaves, vents and slab stand up to 2.6 m further out than they do)
+    const F = (!foot && objectFoot(B.scene)) || { cx: 0, cz: 0, hx: foot ? foot[0] / sc : 1, hz: foot ? foot[1] / sc : 1 }, c = Math.cos(p.h + yaw), sn = Math.sin(p.h + yaw);
+    solids.push({ x: p.x + (F.cx * c + F.cz * sn) * sc, z: p.z + (-F.cx * sn + F.cz * c) * sc, hx: F.hx * sc, hz: F.hz * sc, yaw: p.h + yaw }); return m;
   };
   await place('hangar_barrel', 380, edge + 22, Math.PI / 2); await place('hangar_barrel', 430, edge + 22, Math.PI / 2); await place('hangar_arched', 560, edge + 34, Math.PI / 2);
   await place('hangar_barrel', 700, edge + 22, Math.PI / 2);
@@ -130,7 +131,13 @@ async function parkedAircraft(level, A, P, box) {
     const at = put(r.L, k.s, k.t, k.yaw); stats.aircraft++;
     const [sx, , sz] = r.info.size;
     // collision: the fuselage (a long box) and the wing (a thin wide box at its own station)
-    solids.push({ x: at.x, z: at.z, hx: 1.1, hz: sz / 2 * 0.95, yaw: at.a }, { x: at.x, z: at.z, hx: sx / 2 * 0.92, hz: 1.0, yaw: at.a });
+    // [fit] both measured where a car (1.3 m tall) meets them: the fuselage in lengths as wide as it is there, the wing only if it
+    // hangs lower than that (a car passes under a high wing; it used to be a wall 1.5 m below it)
+    { const Q = objectSlices(r.L.levels[0].object, [0.45, 0.8, 1.15]), bins = new Map(), W = { x: 0, z0: 1e9, z1: -1e9 }, D = 1.2;
+      for (let i = 0; i < Q.length; i += 3) { const x = Math.abs(Q[i]), z = Q[i + 2]; if (x < 1.7) { const b = Math.floor(z / D), o = bins.get(b) || bins.set(b, { z0: 1e9, z1: -1e9, x: 0 }).get(b); o.x = Math.max(o.x, x); o.z0 = Math.min(o.z0, z); o.z1 = Math.max(o.z1, z); } else if (Math.abs(z) < sz * 0.3) { W.x = Math.max(W.x, x); W.z0 = Math.min(W.z0, z); W.z1 = Math.max(W.z1, z); } }
+      const add = (hx, z0, z1) => { const q = local(k.s, k.t, k.yaw, 0, (z0 + z1) / 2); solids.push({ x: q.x, z: q.z, hx, hz: Math.max(0.1, (z1 - z0) / 2), yaw: q.a }); };
+      let run = null; for (const b of [...bins.keys()].sort((a, c) => a - c)) { const o = bins.get(b); if (run && b === run.b + 1 && Math.abs(run.x - o.x) < 0.3) { run.x = Math.max(run.x, o.x); run.z1 = o.z1; run.b = b; continue; } if (run) add(run.x, run.z0, run.z1); run = { ...o, b }; } if (run) add(run.x, run.z0, run.z1);
+      if (W.x > 2.2) add(W.x, W.z0, W.z1); }
     for (const [wx, wz] of k.wheels) for (const d of [-0.42, 0.42]) {   // a chock fore and aft of each wheel
       const q = local(k.s, k.t, k.yaw, wx, wz + d); box(q.x, q.y + 0.09, q.z, 0.32, 0.18, 0.16, q.a, 0xd8a21c); stats.chocks++;
     }
@@ -145,7 +152,7 @@ async function parkedAircraft(level, A, P, box) {
     const B = await A.loadProp(name).catch(() => null); if (!B) return;
     const m = B.scene.clone(true); m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     const at = put(m, s, t, yaw); stats.gse++;
-    if (solid) solids.push({ x: at.x, z: at.z, hx: B.size.x / 2, hz: B.size.z / 2, yaw: at.a });
+    if (solid) { const F = objectFoot(B.scene, [0.4, 0.7, 1.1]) || { cx: 0, cz: 0, hx: B.size.x / 2, hz: B.size.z / 2 }, c = Math.cos(at.a), sn = Math.sin(at.a); solids.push({ x: at.x + F.cx * c + F.cz * sn, z: at.z - F.cx * sn + F.cz * c, hx: F.hx, hz: F.hz, yaw: at.a }); }   // [fit]
   };
   await gse('gse_catering', 572.5, 93, Math.PI / 2 + 0.06);
   for (let k = 0; k < 3; k++) await gse('gse_bagcart', 590 + k * 4.9, 101.5, Math.PI * 0.0 + 0.04 * k);

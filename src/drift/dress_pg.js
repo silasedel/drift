@@ -290,7 +290,7 @@ export async function dressPG(level, A) {
   stats.coneStore = await instProp(level, A, 'cone', coneStore, {});
   const piles = []; for (let k = 0; k < 14; k++) { const s = 206 + (k % 7) * 0.72, t = 80 + Math.floor(k / 7) * 0.72; pole(s, t, 0.36); const p = P(s, t); piles.push([p.x, y0, p.z, hash(k) * 6.28, 1]); }
   stats.tirePiles = await instProp(level, A, 'tyre_stack_tall', piles, {});
-  const wb = []; for (let k = 0; k < 10; k++) { const s = 44 + k * 2.15, p = P(s, 80); solidBox(s, 80, 2.12, 0.52, Math.PI / 2); wb.push([p.x, y0, p.z, p.h + Math.PI / 2, 1]); }
+  const wb = []; for (let k = 0; k < 10; k++) { const s = 44 + k * 2.15, p = P(s, 80); solidBox(s, 80, 2.12, 0.52); wb.push([p.x, y0, p.z, p.h + Math.PI / 2, 1]); }
   await instProp(level, A, 'barrier_water_red', wb.filter((_, i) => i % 2 === 0), {}); await instProp(level, A, 'barrier_water_white', wb.filter((_, i) => i % 2 === 1), {});
   // floodlight masts: all of them beyond the tire wall, every 95 m both sides, the venue lit from behind its buildings. [pg3] No
   // mast on the apron or in the run-off, where a car could reach one at speed without a barrier in front of it

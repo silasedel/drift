@@ -10,6 +10,7 @@
 //   shadows:     farShadow (0 = no wide sun map), farShadowExtent (m, default 400), lampShadow (floodlight shadow strength)
 //   reflections (reflect.js): probeGain, wetReflect (1 = planar road mirror), roadWet (visual wetness 0..1), roadGloss (dry sheen 0..1), haloMirror
 // sunDir also drives the baked terrain shadow.
+import { volLooks } from './looks_vol.js';   // [vol2]
 import * as THREE from 'three';
 import { karstLook } from './looks_karst.js';   // [karst]
 import { VINE_LOOK } from './maps_vine.js';   // [vine]
@@ -61,7 +62,7 @@ export const LOOKS = legacy ? {} : {
   // side of the ring, 1-2.4 km away and overhead, fades into pale blue air like O'Neill-cylinder concept art
   ring: { ...NEUTRAL, sunDir: sun(25, 36), sunIntensity: 6.6, sunColor: 0xffeedc, ambient: 0.62, hemiSky: 0x97a0b2, hemiGround: 0x56524c, /* [ringv3] less fill: the sun through the glass carries the light, shade reads as shade */ envIntensity: 0.4,
     fogColor: 0x8794aa, fogSun: 0xe8e2d4, fogDensity: 0, fogFalloff: 0.00001, fogUniform: 0.00022, fogSunAmt: 0.35, fogSunPow: 5, fogMax: 0.7, haze: 0.55, hazeIso: 0.2, hazeFar: 380, hazeSky: 0.05, panoFull: 1, skyTop: 0x010208, skyHorizon: 0x02030a, skyBottom: 0x010208, sunGlow: 0, /* [ring5] space through the glass stays crisp black-blue: no sunlit air in front of the sky, and the star photo all round (the warm procedural lower sky showed below its 'horizon', which means nothing in a ring that turns) */ rays: 0,
-    bloom: [0.32, 0.6, 1.0], bloomClamp: 24, exposure: 0.9, saturation: 1.1, contrast: 1.18, shadowTint: [0, 0, 0], /* [tells] neutral blacks (the warm lift turned space beside the far wall's top brown-black, rgb 19/13/1) */ highTint: [0.015, 0.008, -0.005], wetReflect: 0, roadWet: 0, roadGloss: 0.15,
+    bloom: [0.32, 0.6, 1.0], bloomClamp: 24, exposure: 0.9, saturation: 1.1, contrast: 1.18, shadowTint: [0, 0, 0], /* [tells] neutral blacks (the warm lift turned space beside the far wall's top brown-black, rgb 19/13/1) */ highTint: [0.015, 0.008, -0.005], wetReflect: 0, roadWet: 0, roadGloss: 0.15, roadTone: 0.62,
     ae: 0.45, aeRef: 0.07, aeMin: 0.6, aeMax: 1.6, flare: 0, flareStreak: 0, flareLamps: 0.5 },
   // race day at the circuit (shares the valley's terrain): a clear bright afternoon, high sun, crisp shadows, blue sky fill,
   // light summer haze. No sky photo exists for it, so the procedural sky is set here too.
@@ -246,7 +247,7 @@ const PHOTO = {
   redrock: { sunDir: sun(-95, 36), sunIntensity: 7.6, ambient: 0.62, envIntensity: 0.32, hemiSky: 0xa8b2c6, hemiGround: 0x6a4030, ae: 0.25, roadTone: 0.68,
     fogDensity: 0.00007, fogUniform: 0.000018, haze: 1.2, mist: 0, skyAureole: 0.15, panoSat: 1.15, panoGain: 0.95, cloudOver: 0.3,
     roadWear: 0.45, roadGloss: 0.35, vibrance: 0.14, saturation: 1.02, contrast: 1.16, shadowTint: [0, 0, 0.002], envTint: [0.99, 1.0, 1.01], exposure: 0.84 },
-  coast: { fogFromSky: 0.7, roadWear: 0.6, hemiSky: 0xa6a2b4, envTint: [0.94, 0.97, 1.04], shadowTint: [-0.003, 0.0, 0.007] },   // the violet shade kept, a step less blue on the road
+  coast: { fogFromSky: 0.7, roadWear: 0.6, hemiSky: 0xa6a5a8, envTint: [0.97, 1.0, 0.97], shadowTint: [-0.002, 0.001, 0.003] },   // the violet shade kept, a step less blue on the road
   circuit: { sunIntensity: 7.4, ambient: 0.72, envIntensity: 0.36, hemiSky: 0xa8b6cc, ae: 0.3, roadTone: 0.74, fogDensity: 0.0001, roadWear: 0.25, vibrance: 0.06, saturation: 0.92, shadowTint: [-0.002, 0.001, 0.005], envTint: [0.95, 0.99, 1.03] },
   cota: { sunIntensity: 6.2, ambient: 0.74, envIntensity: 0.4, ae: 0.3, roadTone: 0.8, roadWear: 0.35, vibrance: 0.12, saturation: 1.0, shadowTint: [-0.003, 0.001, 0.006], envTint: [0.92, 0.98, 1.05] },
   airfield: { sunIntensity: 6.2, ambient: 0.72, envIntensity: 0.4, ae: 0.3, roadTone: 0.85, roadWear: 0.5, shadowTint: [-0.004, 0.001, 0.006], envTint: [0.92, 0.98, 1.06] },
@@ -277,8 +278,8 @@ for (const k in SHADE) if (LOOKS[k]) Object.assign(LOOKS[k], SHADE[k]);
 // a damp sheen after midnight (visual only; grip is the map's) that catches every street lamp (the pooled fixtures now light
 // specular too, dress_kit.js), a few puddles in the low spots.
 const POLISH = {
-  harbor: { fogDensity: 0.002, fogFalloff: 0.05, mist: 0.009, mistFall: 0.12, mistMax: 0.92, hazeNoise: 0.85, hazeNoiseScale: 34, roadWet: 0.045 },
-  city: { roadWet: 0, roadGloss: 0.5, shadowMinSize: 2048 },   // (no puddles: under the orange sky glow they read as red smears across the lanes)
+  harbor: { fogDensity: 0.0011, fogFalloff: 0.05, mist: 0.0045, mistFall: 0.14, mistMax: 0.8, roadTone: 0.72, contrast: 1.16, hazeNoise: 0.85, hazeNoiseScale: 34, roadWet: 0.045 },
+  city: { roadWet: 0, roadGloss: 0.42, roadTone: 0.8, shadowMinSize: 2048 },   // (no puddles: under the orange sky glow they read as red smears across the lanes)
   lot: { shadowMinSize: 2048 },   // [polishU] perf: no moonlight shadow map on low / medium (the floods and lamps carry these maps; AO keeps the contact shade)   // (roadWet stays under 0.05: above it the tires throw spray and less smoke, fx/driftfx.js)
 };
 for (const k in POLISH) if (LOOKS[k]) Object.assign(LOOKS[k], POLISH[k]);
@@ -313,6 +314,7 @@ if (!legacy) karstLook(LOOKS, sun);   // [karst] Karst Peaks: misty overcast (lo
 if (!legacy) LOOKS.pg = { ...NEUTRAL, ...PG_LOOK, sunDir: sun(40, 50) };   // [pg] Proving Ground (maps_pg.js)
 if (!legacy) LOOKS.vine = { ...NEUTRAL, ...VINE_LOOK, sunDir: sun(-62, 17) };   // [vine] Vineyard Hills (maps_vine.js)
 if (!legacy) cloudLooks(LOOKS);   // [clouds] volumetric clouds in place of the flat layer over the sky photo
+if (!legacy) volLooks(LOOKS);   // [vol2] ground-hugging haze and fog banks for the volumetric pass (looks_vol.js)
 if (!legacy) hdrLooks(LOOKS, sun);   // [pr2] real HDRI skies: the visible sky, the image-based light and the sun's elevation / colour (looks_hdr.js)
 // [cine] the look curve darkens the midtones: lift each map's exposure so its tuned brightness holds
 for (const k in LOOKS) if (LOOKS[k].tone === 'cine') LOOKS[k].exposure = (LOOKS[k].exposure ?? 1) * (LOOKS[k].cineGain ?? 1.18);

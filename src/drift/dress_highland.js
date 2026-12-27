@@ -529,7 +529,7 @@ async function buildBoulders(level, A, lochY) {
     if (q.d < rq + 24) {   // [hitbox] the boulder's own body at bumper height (0.3-0.8 m over the ground), turned as it lies: a circle
       // of 0.8 x its half-length stood 0.85 m short of a long boulder's end and 0.7 m proud of its flanks
       const parts = await A.loadPropMeshes(name).catch(() => []), b = bodyBox(parts, p.x, p.z, yaw, sc, (0.3 + 0.36 * sc) / sc, (0.8 + 0.36 * sc) / sc);
-      level.solids.push(b || { x: p.x, z: p.z, r: r * 0.8 }); S++; }
+      const o = b || { x: p.x, z: p.z, r: r * 0.8 }; o.fit = true; level.solids.push(o); S++; }   // [fit] hitbox.js measures it as drawn
     for (let k = 0, m = Math.floor(rnd() * 2.5); k < m; k++) { const a = rnd() * 6.283, d = r * (1.4 + rnd()), c = sc * (0.12 + rnd() * 0.18), x2 = p.x + Math.cos(a) * d, z2 = p.z + Math.sin(a) * d; const q2 = tr.project(x2, z2, -1, {}); if (q2.d < tr.val('rw', q2.s) + railOff + 1) continue; lists[names[Math.floor(rnd() * 3)]].push([x2, T.height(x2, z2) - 0.3 * c, z2, rnd() * 6.283, c]); }
   }
   for (const [name, list] of Object.entries(lists)) if (list.length) await instProp(level, A, name, list, { chunk: 160, far: 700, cast: true });
