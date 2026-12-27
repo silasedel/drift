@@ -1,0 +1,30 @@
+{
+ "name": "drakensberg_solitary_mountain_puresky",
+ "source": "https://polyhaven.com/a/drakensberg_solitary_mountain_puresky",
+ "license": "CC0",
+ "sunEl": 33.462,
+ "sunAz": 0.06,
+ "sunRadius": 2.3,
+ "Esun": [
+  8.21296,
+  7.70583,
+  7.37874
+ ],
+ "EskyH": [
+  0.5686,
+  0.85314,
+  1.42565
+ ],
+ "keyFill": 5.15,
+ "light": {
+  "w": 2048,
+  "h": 546,
+  "lo": -4.75,
+  "hi": 3.25,
+  "elMin": -6
+ },
+ "display": {
+  "gain": 0.361639,
+  "gamma": 2.2
+ }
+}

@@ -1,0 +1,30 @@
+{
+ "name": "qwantani_late_afternoon_puresky",
+ "source": "https://polyhaven.com/a/qwantani_late_afternoon_puresky",
+ "license": "CC0",
+ "sunEl": 19.077,
+ "sunAz": 0.095,
+ "sunRadius": 2.9,
+ "Esun": [
+  9.30121,
+  7.49434,
+  5.31215
+ ],
+ "EskyH": [
+  1.02604,
+  1.33831,
+  1.8014
+ ],
+ "keyFill": 1.933,
+ "light": {
+  "w": 2048,
+  "h": 546,
+  "lo": -3.75,
+  "hi": 4.25,
+  "elMin": -6
+ },
+ "display": {
+  "gain": 0.169626,
+  "gamma": 2.2
+ }
+}

@@ -1,0 +1,30 @@
+{
+ "name": "kloofendal_43d_clear_puresky",
+ "source": "https://polyhaven.com/a/kloofendal_43d_clear_puresky",
+ "license": "CC0",
+ "sunEl": 42.927,
+ "sunAz": 0.041,
+ "sunRadius": 1.9,
+ "Esun": [
+  6.50382,
+  6.12379,
+  5.60736
+ ],
+ "EskyH": [
+  0.95225,
+  1.27472,
+  1.87339
+ ],
+ "keyFill": 3.362,
+ "light": {
+  "w": 2048,
+  "h": 546,
+  "lo": -4.75,
+  "hi": 4.25,
+  "elMin": -6
+ },
+ "display": {
+  "gain": 0.267092,
+  "gamma": 2.2
+ }
+}

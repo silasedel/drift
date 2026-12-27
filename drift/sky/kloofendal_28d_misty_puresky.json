@@ -1,0 +1,30 @@
+{
+ "name": "kloofendal_28d_misty_puresky",
+ "source": "https://polyhaven.com/a/kloofendal_28d_misty_puresky",
+ "license": "CC0",
+ "sunEl": 28.496,
+ "sunAz": -0.047,
+ "sunRadius": 3.3,
+ "Esun": [
+  1.31903,
+  1.32553,
+  1.25213
+ ],
+ "EskyH": [
+  3.51083,
+  3.57661,
+  3.83899
+ ],
+ "keyFill": 0.176,
+ "light": {
+  "w": 2048,
+  "h": 546,
+  "lo": -2.75,
+  "hi": 5.25,
+  "elMin": -6
+ },
+ "display": {
+  "gain": 0.053771,
+  "gamma": 2.2
+ }
+}
